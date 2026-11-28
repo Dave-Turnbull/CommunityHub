@@ -105,7 +105,7 @@ export function NotificationFeed({ userId }: { userId: string }) {
     const filtered = filter === 'all' ? visible : visible.filter((n) => n.type === filter)
 
     return (
-        <div className="flex-1 flex flex-col min-h-0 bg-primary">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-primary">
             <div className="h-12 px-6 flex items-center justify-between border-b border-third flex-shrink-0">
                 <span className="font-semibold text-text-primary">Notifications</span>
                 {unreadCount > 0 && (
