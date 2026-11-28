@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react'
+import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
 import { DMSidebar } from '@/components/layout/DMSidebar'
 import { NotificationFeed } from '@/components/messages/NotificationFeed'
@@ -9,15 +10,13 @@ export default function DMIndex({ auth, rooms, conversations, recentCustomStatus
         <>
             <Head title="Messages" />
 
-            <div className="flex flex-col h-screen">
-                <RoomRail rooms={rooms} currentUserId={auth.user.id} />
-
-                <div className="flex flex-1 min-h-0">
-                    <DMSidebar conversations={conversations} currentUser={auth.user} recentCustomStatuses={recentCustomStatuses} />
-
-                    <NotificationFeed userId={auth.user.id} />
-                </div>
-            </div>
+            <AppShell
+                roomRail={<RoomRail rooms={rooms} currentUserId={auth.user.id} />}
+                sidebar={<DMSidebar conversations={conversations} currentUser={auth.user} recentCustomStatuses={recentCustomStatuses} />}
+                wrapMain={false}
+            >
+                <NotificationFeed userId={auth.user.id} />
+            </AppShell>
         </>
     )
 }

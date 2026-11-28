@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
 import { Head } from '@inertiajs/react'
+import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
 import { ChannelSidebar } from '@/components/layout/ChannelSidebar'
 import { MemberList } from '@/components/layout/MemberList'
@@ -81,10 +82,9 @@ export default function ChannelShow({
         <>
             <Head title={mainView.type === 'channel' ? `${descriptor.icon} ${channelName}` : channelName} />
 
-            <div className="flex flex-col h-screen">
-                <RoomRail rooms={rooms} currentUserId={auth.user.id} activeRoomId={room.id} />
-
-                <div className="flex flex-1 min-h-0">
+            <AppShell
+                roomRail={<RoomRail rooms={rooms} currentUserId={auth.user.id} activeRoomId={room.id} />}
+                sidebar={
                     <ChannelSidebar
                         room={room}
                         channels={room.channels ?? []}
@@ -100,116 +100,9 @@ export default function ChannelShow({
                         onSelectInvite={() => setMainView({ type: 'invite' })}
                         onSelectRoomSettings={() => setMainView({ type: 'room-settings' })}
                     />
-
-                    <main className="flex-1 flex flex-col bg-primary min-w-0">
-                        {mainView.type === 'channel' ? (
-                            <div ref={headerRef} className="relative border-b border-third flex-shrink-0">
-                                <header className="h-12 px-4 flex items-center gap-3">
-                                    <span className="text-text-muted font-bold text-lg">{descriptor.icon}</span>
-                                    <span className="font-semibold text-text-primary">{channelName}</span>
-
-                                    {channel.topic && (
-                                        <>
-                                            <span className="w-px h-4 bg-sixth" />
-                                            <span className="text-sm text-text-muted truncate">{channel.topic}</span>
-                                        </>
-                                    )}
-
-                                    {can_manage_channel_visibility && (
-                                        <button
-                                            onClick={() => setVisibilityOpen((open) => !open)}
-                                            className={clsx(
-                                                'p-1.5 rounded transition-colors duration-100',
-                                                visibilityOpen
-                                                    ? 'bg-sixth text-text-primary'
-                                                    : 'text-text-muted hover:text-text-primary hover:bg-fifth',
-                                            )}
-                                            title="Channel permissions"
-                                        >
-                                            🔒
-                                        </button>
-                                    )}
-
-                                    <button
-                                        onClick={toggleMemberList}
-                                        className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
-                                        title="Toggle member list"
-                                    >
-                                        👥
-                                    </button>
-                                </header>
-
-                                {visibilityOpen && (
-                                    <div className="absolute top-full left-0 right-0 z-20 shadow-lg">
-                                        <ChannelPermissionsPanel
-                                            channel={channel}
-                                            roomRoles={room.roles ?? []}
-                                            onUpdated={setChannel}
-                                            onClose={() => setVisibilityOpen(false)}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
-                                <span className="font-bold text-lg">
-                                    {VIEW_ICONS[mainView.type]}
-                                </span>
-                                <span className="font-semibold text-text-primary">
-                                    {VIEW_LABELS[mainView.type]}
-                                </span>
-
-                                <button
-                                    onClick={showChannel}
-                                    className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
-                                    title={`Back to ${channelName}`}
-                                >
-                                    ✕
-                                </button>
-                            </header>
-                        )}
-
-                        {mainView.type === 'channel' && (
-                            Content ? (
-                                <Content
-                                    channel={channel}
-                                    currentUser={auth.user}
-                                    initialMessages={initial}
-                                    initialHighlightMessageId={highlight_message_id}
-                                    memberNames={memberNames}
-                                    selfUsername={auth.user.username}
-                                    mentionables={mentionables}
-                                />
-                            ) : (
-                                <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
-                                    This channel type has no features enabled.
-                                </div>
-                            )
-                        )}
-                        {mainView.type === 'roles' && <RoomRolesPanel room={room} />}
-                        {mainView.type === 'create-channel' && (
-                            <CreateChannelPanel
-                                room={room}
-                                creatableTypes={creatable_channel_types}
-                                onClose={showChannel}
-                                onCreated={(created) => {
-                                    addChannel(room.id, created)
-                                    showChannel()
-                                }}
-                            />
-                        )}
-                        {mainView.type === 'invite' && <InvitePanel room={room} onClose={showChannel} />}
-                        {mainView.type === 'room-settings' && (
-                            <RoomSettingsPanel
-                                room={room}
-                                currentUserId={auth.user.id}
-                                canManageRoom={can_manage_room}
-                                canDeleteRoom={can_delete_room}
-                            />
-                        )}
-                    </main>
-
-                    {memberListOpen && (
+                }
+                rightPanel={
+                    memberListOpen && (
                         <MemberList
                             members={members}
                             roomId={room.id}
@@ -217,9 +110,115 @@ export default function ChannelShow({
                             canManageMembers={can_manage_members}
                             canBanMembers={can_ban_members}
                         />
-                    )}
-                </div>
-            </div>
+                    )
+                }
+            >
+                {mainView.type === 'channel' ? (
+                    <div ref={headerRef} className="relative border-b border-third flex-shrink-0">
+                        <header className="h-12 px-4 flex items-center gap-3">
+                            <span className="text-text-muted font-bold text-lg">{descriptor.icon}</span>
+                            <span className="font-semibold text-text-primary">{channelName}</span>
+
+                            {channel.topic && (
+                                <>
+                                    <span className="w-px h-4 bg-sixth" />
+                                    <span className="text-sm text-text-muted truncate">{channel.topic}</span>
+                                </>
+                            )}
+
+                            {can_manage_channel_visibility && (
+                                <button
+                                    onClick={() => setVisibilityOpen((open) => !open)}
+                                    className={clsx(
+                                        'p-1.5 rounded transition-colors duration-100',
+                                        visibilityOpen
+                                            ? 'bg-sixth text-text-primary'
+                                            : 'text-text-muted hover:text-text-primary hover:bg-fifth',
+                                    )}
+                                    title="Channel permissions"
+                                >
+                                    🔒
+                                </button>
+                            )}
+
+                            <button
+                                onClick={toggleMemberList}
+                                className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
+                                title="Toggle member list"
+                            >
+                                👥
+                            </button>
+                        </header>
+
+                        {visibilityOpen && (
+                            <div className="absolute top-full left-0 right-0 z-20 shadow-lg">
+                                <ChannelPermissionsPanel
+                                    channel={channel}
+                                    roomRoles={room.roles ?? []}
+                                    onUpdated={setChannel}
+                                    onClose={() => setVisibilityOpen(false)}
+                                />
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
+                        <span className="font-bold text-lg">
+                            {VIEW_ICONS[mainView.type]}
+                        </span>
+                        <span className="font-semibold text-text-primary">
+                            {VIEW_LABELS[mainView.type]}
+                        </span>
+
+                        <button
+                            onClick={showChannel}
+                            className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
+                            title={`Back to ${channelName}`}
+                        >
+                            ✕
+                        </button>
+                    </header>
+                )}
+
+                {mainView.type === 'channel' && (
+                    Content ? (
+                        <Content
+                            channel={channel}
+                            currentUser={auth.user}
+                            initialMessages={initial}
+                            initialHighlightMessageId={highlight_message_id}
+                            memberNames={memberNames}
+                            selfUsername={auth.user.username}
+                            mentionables={mentionables}
+                        />
+                    ) : (
+                        <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
+                            This channel type has no features enabled.
+                        </div>
+                    )
+                )}
+                {mainView.type === 'roles' && <RoomRolesPanel room={room} />}
+                {mainView.type === 'create-channel' && (
+                    <CreateChannelPanel
+                        room={room}
+                        creatableTypes={creatable_channel_types}
+                        onClose={showChannel}
+                        onCreated={(created) => {
+                            addChannel(room.id, created)
+                            showChannel()
+                        }}
+                    />
+                )}
+                {mainView.type === 'invite' && <InvitePanel room={room} onClose={showChannel} />}
+                {mainView.type === 'room-settings' && (
+                    <RoomSettingsPanel
+                        room={room}
+                        currentUserId={auth.user.id}
+                        canManageRoom={can_manage_room}
+                        canDeleteRoom={can_delete_room}
+                    />
+                )}
+            </AppShell>
         </>
     )
 }
