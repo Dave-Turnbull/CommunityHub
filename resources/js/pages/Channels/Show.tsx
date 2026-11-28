@@ -10,7 +10,9 @@ import { CreateChannelPanel } from '@/components/layout/CreateChannelPanel'
 import { InvitePanel } from '@/components/layout/InvitePanel'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
+import { SidebarToggleButton } from '@/components/layout/SidebarToggleButton'
 import { useChannelFocus } from '@/hooks/useChannelFocus'
+import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
 import { useMarkRead } from '@/hooks/useMarkRead'
 import { useChannels, useUI } from '@/stores'
 import { channelTypeDescriptor, isTextCapableChannelType } from '@/services/channelTypes'
@@ -48,6 +50,7 @@ export default function ChannelShow({
     const Content = descriptor.Content
 
     const { memberListOpen, toggleMemberList } = useUI()
+    const { leftSidebarInline } = useLayoutBreakpoints()
     const { addChannel } = useChannels()
     const channelName = useChannels((s) => s.channels[room.id]?.find((c) => c.id === channel.id)?.name ?? channel.name)
 
@@ -116,6 +119,7 @@ export default function ChannelShow({
                 {mainView.type === 'channel' ? (
                     <div ref={headerRef} className="relative border-b border-third flex-shrink-0">
                         <header className="h-12 px-4 flex items-center gap-3">
+                            {!leftSidebarInline && <SidebarToggleButton />}
                             <span className="text-text-muted font-bold text-lg">{descriptor.icon}</span>
                             <span className="font-semibold text-text-primary">{channelName}</span>
 
@@ -163,6 +167,7 @@ export default function ChannelShow({
                     </div>
                 ) : (
                     <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
+                        {!leftSidebarInline && <SidebarToggleButton />}
                         <span className="font-bold text-lg">
                             {VIEW_ICONS[mainView.type]}
                         </span>

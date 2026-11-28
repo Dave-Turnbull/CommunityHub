@@ -4,7 +4,9 @@ import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
 import { DMSidebar } from '@/components/layout/DMSidebar'
 import { AddParticipantsModal } from '@/components/messages/AddParticipantsModal'
+import { SidebarToggleButton } from '@/components/layout/SidebarToggleButton'
 import { Avatar } from '@/components/ui/Avatar'
+import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
 import { useMarkRead } from '@/hooks/useMarkRead'
 import { channelTypeDescriptor } from '@/services/channelTypes'
 import type { DMPageProps } from '@/types'
@@ -13,6 +15,7 @@ export default function DMShow({
     auth, rooms, conversations, conversation, messages: initial, highlight_message_id, recentCustomStatuses,
 }: DMPageProps) {
     const [addingPeople, setAddingPeople] = useState(false)
+    const { leftSidebarInline } = useLayoutBreakpoints()
 
     useMarkRead('conversation', conversation.id)
 
@@ -56,6 +59,7 @@ export default function DMShow({
                 }
             >
                 <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
+                    {!leftSidebarInline && <SidebarToggleButton />}
                     {conversation.type === 'dm' && other?.user ? (
                         <Avatar user={other.user} size="sm" showStatus />
                     ) : (
