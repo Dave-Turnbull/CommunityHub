@@ -10,7 +10,12 @@ string, the edit box shows and saves that source, and nothing on the backend kno
   returning a `MessageToken[]`. No DOM, no dependencies.
 - `resources/js/components/chat/MessageContent.tsx` — maps tokens to React elements. Used
   for `MessageRow`'s body, `CommentThread`'s comment body (not the `[deleted]` tombstone),
-  and `ForumChannelContent`'s post detail body.
+  and `ForumChannelContent`'s post detail body. Takes two optional props, `memberNames`
+  (username → display name) and `selfUsername`, used to resolve `mention` tokens — see
+  "Mentions" below. Every call site threads these down from the page (`Channels/Show`
+  builds `memberNames` from its `members` prop, `DM/Show` from the conversation's
+  `participants`), through `TextChannelContent`/`MessageList`/`MessageRow`/`CommentThread`/
+  `ForumChannelContent`.
 
 Compact previews stay plain text: the line-clamped post-list preview in
 `ForumChannelContent` and `ReplyPreviewContent` render `content` as a raw string, because
@@ -31,6 +36,7 @@ render as they did before formatting existed.
 | `*italic*`, `_italic_` | `<em>` |
 | `~~strike~~` | `<del>` |
 | line starting `> ` | `<blockquote>`; consecutive quote lines form one quote; inline formatting applies inside |
+| `@username` (1-32 of `[a-z0-9_.]`, not preceded by a letter/digit) | a display-name chip when `username` resolves in `memberNames`; otherwise the raw `@username` text |
 
 Emphasis may nest (`***both***`, `**bold *and italic***`) and may contain links and inline
 code. There are no headings, lists, tables, images, `[text](url)` links or HTML; `<`/`>` are
@@ -60,6 +66,23 @@ ordinary text.
 - **Quotes.** The `> ` prefix needs the space; `>x` and mid-line `>` are text. The newline
   adjoining a block (fence or quote) is consumed; every other newline stays in the text.
 - **Nesting** is capped at 8 open emphasis levels; an opener beyond that is literal.
+- **Mentions.** `@` opens a mention only when not preceded by a letter/digit (so
+  `a@b.com` stays text); the username run is 1-32 characters of `[a-z0-9_.]` (matching
+  the registration username charset). A run longer than 32 characters is left as
+  literal text rather than truncated. `@` inside a URL, inline code, or a fenced block
+  is never a mention — those are consumed before the mention check runs.
+
+## Mentions
+
+The tokenizer always emits a `mention` token for a syntactically valid `@username`,
+independent of whether that user actually exists — `formatMessage` has no access to
+member data. `MessageContent`'s `memberNames` prop (username → display name) is what
+turns a token into a chip: resolved renders the display name as a chip (`bg-accent-
+tertiary text-accent-primary`, or `bg-accent-secondary text-inverse` when `username ===
+selfUsername`); unresolved renders the mention's raw `@username` text unchanged,
+indistinguishable from plain text. This means a mention of someone outside the current
+member/participant list (e.g. a removed member) silently falls back to text rather than
+erroring.
 
 ## Safety model
 

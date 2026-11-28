@@ -2,6 +2,7 @@ export type InlineToken =
     | { type: 'text'; value: string }
     | { type: 'link'; href: string }
     | { type: 'code'; value: string }
+    | { type: 'mention'; username: string; raw: string }
     | { type: 'bold' | 'italic' | 'strike'; children: InlineToken[] }
 
 export type BlockToken =
@@ -21,6 +22,8 @@ const URL_TRAILING_PUNCTUATION = '.,!?:;*_~'
 const URL_TERMINATORS = new Set(['<', '>', '"', '`'])
 const WORD_CHAR = /[\p{L}\p{N}]/u
 const URL_HOST_START = /[\p{L}\p{N}]/u
+const MENTION_CHAR = /[a-z0-9_.]/
+const MENTION_MAX_LENGTH = 32
 
 function isSpace(ch: string): boolean {
     return /\s/.test(ch)
@@ -171,6 +174,25 @@ function parseInline(s: string): InlineToken[] {
                     flush(i)
                     out.push({ type: 'link', href: url })
                     i += url.length
+                    textStart = i
+                    continue
+                }
+            }
+            i++
+            continue
+        }
+
+        if (ch === '@') {
+            const prev = i > 0 ? s[i - 1] : ''
+            if (!WORD_CHAR.test(prev)) {
+                let end = i + 1
+                while (end < s.length && MENTION_CHAR.test(s[end])) end++
+                const nameLength = end - i - 1
+                if (nameLength >= 1 && nameLength <= MENTION_MAX_LENGTH) {
+                    flush(i)
+                    const raw = s.slice(i, end)
+                    out.push({ type: 'mention', username: raw.slice(1), raw })
+                    i = end
                     textStart = i
                     continue
                 }

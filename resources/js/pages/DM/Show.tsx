@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Head } from '@inertiajs/react'
 import { RoomRail } from '@/components/layout/RoomRail'
 import { DMSidebar } from '@/components/layout/DMSidebar'
@@ -14,6 +14,14 @@ export default function DMShow({
     const [addingPeople, setAddingPeople] = useState(false)
 
     useMarkRead('conversation', conversation.id)
+
+    const memberNames = useMemo(() => {
+        const map: Record<string, string> = {}
+        for (const participant of conversation.participants ?? []) {
+            if (participant.user?.username) map[participant.user.username] = participant.user.display_name
+        }
+        return map
+    }, [conversation.participants])
 
     const other = conversation.participants?.find((p) => p.user_id !== auth.user.id)
 
@@ -78,6 +86,8 @@ export default function DMShow({
                                 currentUser={auth.user}
                                 initialMessages={initial}
                                 initialHighlightMessageId={highlight_message_id}
+                                memberNames={memberNames}
+                                selfUsername={auth.user.username}
                             />
                         )}
                     </main>

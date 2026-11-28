@@ -37,6 +37,10 @@ interface CommentThreadProps {
      * shows no composer.
      */
     parentTombstoned?: boolean
+    /** username → display name, threaded down to MessageContent for @mention chips. */
+    memberNames?: Record<string, string>
+    /** The viewer's own username — see MessageContent. */
+    selfUsername?: string
 }
 
 /**
@@ -49,6 +53,7 @@ interface CommentThreadProps {
  */
 export function CommentThread({
     parentId, parentDepth, initial, broadcastScope, currentUserId, canComment, maxDepth = null, parentTombstoned = false,
+    memberNames, selfUsername,
 }: CommentThreadProps) {
     const { messages, hasOlder, loadOlder, commitSent } = useChat({
         scopeId: parentId,
@@ -79,6 +84,8 @@ export function CommentThread({
                     currentUserId={currentUserId}
                     canComment={canComment}
                     maxDepth={maxDepth}
+                    memberNames={memberNames}
+                    selfUsername={selfUsername}
                 />
             ))}
 
@@ -102,12 +109,16 @@ function CommentRow({
     currentUserId,
     canComment,
     maxDepth,
+    memberNames,
+    selfUsername,
 }: {
     comment: Message
     broadcastScope: BroadcastScope
     currentUserId: string
     canComment: boolean
     maxDepth: number | null
+    memberNames?: Record<string, string>
+    selfUsername?: string
 }) {
     const [expanded, setExpanded] = useState(false)
     const [childInitial, setChildInitial] = useState<PaginatedMessages | null>(null)
@@ -156,7 +167,7 @@ function CommentRow({
                     <div className="text-sm text-text-secondary leading-relaxed break-words whitespace-pre-wrap">
                         {comment.is_tombstoned
                             ? <DeletedPlaceholder />
-                            : <MessageContent content={comment.content ?? ''} />}
+                            : <MessageContent content={comment.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} />}
                     </div>
                     {canNestFurther && !(comment.is_tombstoned && !comment.comment_count) && (
                         <button
@@ -181,6 +192,8 @@ function CommentRow({
                     canComment={canComment}
                     maxDepth={maxDepth}
                     parentTombstoned={comment.is_tombstoned}
+                    memberNames={memberNames}
+                    selfUsername={selfUsername}
                 />
             )}
         </div>

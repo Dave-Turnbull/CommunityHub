@@ -27,6 +27,10 @@ interface Props {
     commentsEnabled?: boolean
     maxCommentDepth?: number | null
     broadcastScope?: { id: string; type: 'channel' | 'conversation' }
+    /** username → display name, forwarded to MessageRow/MessageContent for @mention chips. */
+    memberNames?: Record<string, string>
+    /** The viewer's own username — see MessageContent. */
+    selfUsername?: string
 }
 
 const FLASH_DURATION_MS = 2000
@@ -83,6 +87,7 @@ function firstVisibleRow(container: HTMLElement): HTMLElement | null {
 export function MessageList({
     messages, scopeId, currentUser, hasOlder, hasNewer, onLoadOlder, onLoadNewer, jumpToken = 0,
     onReply, onJumpToMessage, scrollTo, emptyState, commentsEnabled = false, maxCommentDepth = null, broadcastScope,
+    memberNames, selfUsername,
 }: Props) {
     const { ref, onScroll, stickToBottom } = useAutoScroll(messages.length, !hasNewer)
     const topSentinel = useRef<HTMLDivElement>(null)
@@ -208,6 +213,8 @@ export function MessageList({
                             commentsEnabled={commentsEnabled}
                             maxCommentDepth={maxCommentDepth}
                             broadcastScope={broadcastScope}
+                            memberNames={memberNames}
+                            selfUsername={selfUsername}
                         />
                     </div>
                 )

@@ -86,3 +86,41 @@ describe('MessageContent', () => {
         expect(screen.getByTestId('root').textContent).toBe('')
     })
 })
+
+describe('MessageContent mentions', () => {
+    it('renders a resolved mention as a chip with the display name', () => {
+        const { container } = render(
+            <div data-testid="root">
+                <MessageContent content="hey @dave" memberNames={{ dave: 'Dave T' }} />
+            </div>,
+        )
+        const chip = container.querySelector('span')!
+        expect(chip).toHaveTextContent('@Dave T')
+        expect(chip.className).toContain('bg-accent-tertiary')
+    })
+
+    it('renders a stronger variant for a self-mention', () => {
+        const { container } = render(
+            <div data-testid="root">
+                <MessageContent content="hey @dave" memberNames={{ dave: 'Dave T' }} selfUsername="dave" />
+            </div>,
+        )
+        const chip = container.querySelector('span')!
+        expect(chip.className).toContain('bg-accent-secondary')
+    })
+
+    it('renders an unresolved mention as plain text', () => {
+        const { container } = render(
+            <div data-testid="root">
+                <MessageContent content="hey @ghost" memberNames={{ dave: 'Dave T' }} />
+            </div>,
+        )
+        expect(screen.getByTestId('root').textContent).toBe('hey @ghost')
+        expect(container.querySelector('span')).toBeNull()
+    })
+
+    it('renders a mention as plain text when no memberNames is given', () => {
+        renderContent('hey @dave')
+        expect(screen.getByTestId('root').textContent).toBe('hey @dave')
+    })
+})

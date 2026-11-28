@@ -86,12 +86,14 @@ const EMPTY_PAGE: PaginatedMessages = {
 }
 
 function TextChannelTypeContent({
-    channel, currentUser, initialMessages, initialHighlightMessageId,
+    channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername,
 }: {
     channel: Channel
     currentUser: User
     initialMessages: PaginatedMessages | null
     initialHighlightMessageId?: string | null
+    memberNames?: Record<string, string>
+    selfUsername?: string
 }) {
     return (
         <TextChannelContent
@@ -102,6 +104,8 @@ function TextChannelTypeContent({
             initialHighlightMessageId={initialHighlightMessageId}
             canPost={channel.can_post ?? true}
             placeholder={`Message #${channel.name}`}
+            memberNames={memberNames}
+            selfUsername={selfUsername}
             emptyState={
                 <div className="text-center">
                     <p className="text-3xl mb-2">👋</p>
@@ -118,12 +122,14 @@ function TextChannelTypeContent({
 // max_comment_depth), not hardcoded, so a future settings UI change takes
 // effect without a frontend change. See docs/comments-and-voting.md.
 function MessageAndCommentChannelTypeContent({
-    channel, currentUser, initialMessages, initialHighlightMessageId,
+    channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername,
 }: {
     channel: Channel
     currentUser: User
     initialMessages: PaginatedMessages | null
     initialHighlightMessageId?: string | null
+    memberNames?: Record<string, string>
+    selfUsername?: string
 }) {
     const settings = channel.settings ?? {}
 
@@ -138,6 +144,8 @@ function MessageAndCommentChannelTypeContent({
             placeholder={`Message #${channel.name}`}
             commentsEnabled={(settings.comments_enabled as boolean | undefined) ?? true}
             maxCommentDepth={(settings.max_comment_depth as number | null | undefined) ?? 1}
+            memberNames={memberNames}
+            selfUsername={selfUsername}
             emptyState={
                 <div className="text-center">
                     <p className="text-3xl mb-2">💬</p>
