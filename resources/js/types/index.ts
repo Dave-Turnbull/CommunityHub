@@ -558,6 +558,34 @@ export interface NotificationPreference {
     in_app: boolean
 }
 
+// Channel-level per-user overrides and room-level per-category defaults for
+// the two channel-scoped categories (`room_message`, `mention`) — see
+// docs/notifications.md. Distinct from NotificationPreference above, which
+// is the instance-wide, all-category user setting.
+export type ChannelNotificationCategory = 'room_message' | 'mention'
+
+export interface NotificationToggleState {
+    email: boolean
+    in_app: boolean
+}
+
+export interface ChannelNotificationSettings {
+    overrides: Record<ChannelNotificationCategory, NotificationToggleState | null>
+    effective: Record<ChannelNotificationCategory, NotificationToggleState>
+}
+
+export interface RoomNotificationDefaults {
+    defaults: Record<ChannelNotificationCategory, NotificationToggleState | null>
+}
+
+// Mirrors NotificationPreference::DEFAULTS on the backend for just the two
+// channel-scoped categories — the room-tier fallback RoomSettingsPanel's
+// "Notification defaults" section shows (grayed) when a room has set none.
+export const APP_NOTIFICATION_DEFAULTS: Record<ChannelNotificationCategory, NotificationToggleState> = {
+    room_message: { email: false, in_app: false },
+    mention: { email: false, in_app: true },
+}
+
 // ── Inertia shared props ─────────────────────────────────────────────────
 // Which signup paths are currently open — see App\Models\InstanceSetting,
 // HandleInertiaRequests::share(). Gates whether Login.tsx shows a "Register"
@@ -619,6 +647,9 @@ export interface ChannelPageProps extends SharedProps {
     // Each gates a section of RoomSettingsPanel.
     can_manage_room: boolean
     can_delete_room: boolean
+    // Gates RoomSettingsPanel's "Notification defaults" section — see
+    // docs/notifications.md.
+    can_manage_notification_defaults: boolean
 }
 
 export interface DMPageProps extends SharedProps {

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { router } from '@inertiajs/react'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
 import * as api from '@/services/api'
-import type { Room } from '@/types'
+import type { Room, RoomNotificationDefaults } from '@/types'
 
 vi.mock('@inertiajs/react', () => ({
     router: { visit: vi.fn(), reload: vi.fn() },
@@ -14,6 +14,9 @@ vi.mock('@/services/api', () => ({
     updateRoom: vi.fn(),
     deleteRoom: vi.fn(),
     leaveRoom: vi.fn(),
+    fetchRoomNotificationDefaults: vi.fn(),
+    updateRoomNotificationDefaults: vi.fn(),
+    resetRoomNotificationDefaults: vi.fn(),
 }))
 
 const room: Room = {
@@ -24,8 +27,8 @@ const room: Room = {
     invite_code: 'abc12345',
 }
 
-const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false }
-const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true }
+const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageNotificationDefaults: false }
+const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageNotificationDefaults: false }
 
 const axiosError = (status: number, data: object) =>
     Object.assign(new Error('request failed'), { isAxiosError: true, response: { status, data } })
@@ -193,6 +196,62 @@ describe('RoomSettingsPanel', () => {
 
             expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
             expect(router.visit).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('notification defaults', () => {
+        const noDefaults: RoomNotificationDefaults = { defaults: { room_message: null, mention: null } }
+
+        it('is hidden when canManageNotificationDefaults is false', () => {
+            render(<RoomSettingsPanel room={room} {...member} />)
+
+            expect(screen.queryByText('Notification defaults')).not.toBeInTheDocument()
+            expect(api.fetchRoomNotificationDefaults).not.toHaveBeenCalled()
+        })
+
+        it('shows app-default values, disabled, when the room has no override', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue(noDefaults)
+            render(<RoomSettingsPanel room={room} {...member} canManageNotificationDefaults />)
+
+            expect(await screen.findByText('Notification defaults')).toBeInTheDocument()
+            expect(screen.getByLabelText('In-app default for Messages')).not.toBeChecked()
+            expect(screen.getByLabelText('In-app default for Messages')).toBeDisabled()
+            expect(screen.getByLabelText('In-app default for Mentions')).toBeChecked()
+            expect(screen.getByLabelText('In-app default for Mentions')).toBeDisabled()
+        })
+
+        it('Customize PUTs the current default values', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue(noDefaults)
+            vi.mocked(api.updateRoomNotificationDefaults).mockResolvedValue({
+                defaults: { room_message: null, mention: { email: false, in_app: true } },
+            })
+            render(<RoomSettingsPanel room={room} {...member} canManageNotificationDefaults />)
+
+            await screen.findByText('Notification defaults')
+            await u.click(screen.getAllByText('Customize')[1])
+
+            await waitFor(() =>
+                expect(api.updateRoomNotificationDefaults).toHaveBeenCalledWith('room-1', {
+                    category: 'mention',
+                    email: false,
+                    in_app: true,
+                })
+            )
+        })
+
+        it('Reset clears the room default via DELETE', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue({
+                defaults: { room_message: { email: true, in_app: true }, mention: null },
+            })
+            vi.mocked(api.resetRoomNotificationDefaults).mockResolvedValue(noDefaults)
+            render(<RoomSettingsPanel room={room} {...member} canManageNotificationDefaults />)
+
+            await screen.findByText('Reset to default')
+            await u.click(screen.getByText('Reset to default'))
+
+            await waitFor(() => expect(api.resetRoomNotificationDefaults).toHaveBeenCalledWith('room-1', 'room_message'))
         })
     })
 })

@@ -1,14 +1,152 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
-import { deleteRoom, leaveRoom, updateRoom } from '@/services/api'
+import { Toggle } from '@/components/ui/Toggle'
+import {
+    deleteRoom,
+    fetchRoomNotificationDefaults,
+    leaveRoom,
+    resetRoomNotificationDefaults,
+    updateRoom,
+    updateRoomNotificationDefaults,
+} from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
-import type { Room } from '@/types'
+import { APP_NOTIFICATION_DEFAULTS } from '@/types'
+import type { ChannelNotificationCategory, NotificationToggleState, Room, RoomNotificationDefaults } from '@/types'
 
 interface Props {
     room: Room
     currentUserId: string
     canManageRoom: boolean
     canDeleteRoom: boolean
+    canManageNotificationDefaults: boolean
+}
+
+const NOTIFICATION_CATEGORY_ORDER: ChannelNotificationCategory[] = ['room_message', 'mention']
+const NOTIFICATION_CATEGORY_LABELS: Record<ChannelNotificationCategory, string> = {
+    room_message: 'Messages',
+    mention: 'Mentions',
+}
+
+/**
+ * The room's "Notification defaults" section — the fallback `{email,
+ * in_app}` pair for the two channel-scoped categories (`room_message`,
+ * `mention`) any member without their own channel override inherits. See
+ * docs/notifications.md and ChannelNotificationPanel (the per-member,
+ * per-channel override this backs up).
+ */
+function NotificationDefaultsSection({ roomId }: { roomId: string }) {
+    const [defaults, setDefaults] = useState<RoomNotificationDefaults | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [busy, setBusy] = useState<ChannelNotificationCategory | null>(null)
+
+    useEffect(() => {
+        fetchRoomNotificationDefaults(roomId)
+            .then(setDefaults)
+            .catch((e) => setError(describeApiError(e, 'Notification defaults')))
+    }, [roomId])
+
+    const setToggle = async (
+        category: ChannelNotificationCategory,
+        current: NotificationToggleState,
+        field: 'email' | 'in_app',
+        value: boolean
+    ) => {
+        setBusy(category)
+        setError(null)
+        try {
+            const next = { ...current, [field]: value }
+            const updated = await updateRoomNotificationDefaults(roomId, { category, ...next })
+            setDefaults(updated)
+        } catch (e) {
+            setError(describeApiError(e, 'Notification defaults'))
+        } finally {
+            setBusy(null)
+        }
+    }
+
+    const customize = (category: ChannelNotificationCategory, current: NotificationToggleState) =>
+        setToggle(category, current, 'in_app', current.in_app)
+
+    const reset = async (category: ChannelNotificationCategory) => {
+        setBusy(category)
+        setError(null)
+        try {
+            const updated = await resetRoomNotificationDefaults(roomId, category)
+            setDefaults(updated)
+        } catch (e) {
+            setError(describeApiError(e, 'Notification defaults'))
+        } finally {
+            setBusy(null)
+        }
+    }
+
+    return (
+        <section>
+            <p className={labelClass}>Notification defaults</p>
+            <p className="text-sm text-text-muted mb-3">
+                The fallback members get for this room's channels unless they set their own override.
+            </p>
+
+            {!defaults && !error && <p className="text-sm text-text-muted">Loading…</p>}
+
+            {defaults && (
+                <div className="space-y-4">
+                    {NOTIFICATION_CATEGORY_ORDER.map((category) => {
+                        const override = defaults.defaults[category]
+                        const current = override ?? APP_NOTIFICATION_DEFAULTS[category]
+                        const isCustom = override !== null
+
+                        return (
+                            <div key={category} className="flex items-center justify-between gap-3">
+                                <span className="text-sm text-text-secondary">{NOTIFICATION_CATEGORY_LABELS[category]}</span>
+
+                                <div className="flex items-center gap-4">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-text-muted">In-app</span>
+                                        <Toggle
+                                            checked={current.in_app}
+                                            disabled={!isCustom || busy === category}
+                                            onChange={(checked) => setToggle(category, current, 'in_app', checked)}
+                                            label={`In-app default for ${NOTIFICATION_CATEGORY_LABELS[category]}`}
+                                        />
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-text-muted">Email</span>
+                                        <Toggle
+                                            checked={current.email}
+                                            disabled={!isCustom || busy === category}
+                                            onChange={(checked) => setToggle(category, current, 'email', checked)}
+                                            label={`Email default for ${NOTIFICATION_CATEGORY_LABELS[category]}`}
+                                        />
+                                    </div>
+
+                                    {isCustom ? (
+                                        <button
+                                            onClick={() => reset(category)}
+                                            disabled={busy === category}
+                                            className="text-xs text-text-muted hover:text-text-primary underline disabled:opacity-50"
+                                        >
+                                            Reset to default
+                                        </button>
+                                    ) : (
+                                        <button
+                                            onClick={() => customize(category, current)}
+                                            disabled={busy === category}
+                                            className="text-xs text-accent-primary hover:text-accent-secondary underline disabled:opacity-50"
+                                        >
+                                            Customize
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        )
+                    })}
+                </div>
+            )}
+
+            {error && <p className="text-xs text-danger mt-1.5">{error}</p>}
+        </section>
+    )
 }
 
 type Section = 'save' | 'leave' | 'delete'
@@ -23,7 +161,7 @@ const inputClass =
  * only renders when the server said the viewer may use it — see
  * ChannelPageProps.can_manage_room/can_delete_room.
  */
-export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDeleteRoom }: Props) {
+export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDeleteRoom, canManageNotificationDefaults }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
     const [saved, setSaved] = useState(false)
@@ -143,6 +281,8 @@ export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDelet
                     )}
                     {errorFor('leave') && <p className="text-xs text-danger mt-1.5">{errorFor('leave')}</p>}
                 </section>
+
+                {canManageNotificationDefaults && <NotificationDefaultsSection roomId={room.id} />}
 
                 {canDeleteRoom && (
                     <section className="rounded border border-danger/30 bg-danger/10 p-4">

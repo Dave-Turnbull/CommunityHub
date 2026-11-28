@@ -5,6 +5,7 @@ import { RoomRail } from '@/components/layout/RoomRail'
 import { ChannelSidebar } from '@/components/layout/ChannelSidebar'
 import { MemberList } from '@/components/layout/MemberList'
 import { ChannelPermissionsPanel } from '@/components/layout/ChannelPermissionsPanel'
+import { ChannelNotificationPanel } from '@/components/layout/ChannelNotificationPanel'
 import { CreateChannelPanel } from '@/components/layout/CreateChannelPanel'
 import { InvitePanel } from '@/components/layout/InvitePanel'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
@@ -21,11 +22,13 @@ const VIEW_LABELS = { roles: 'Roles', 'create-channel': 'Create channel', invite
 export default function ChannelShow({
     auth, rooms, room, channel: initialChannel, members, messages: initial, highlight_message_id, creatable_channel_types,
     can_manage_roles, can_manage_channels, can_manage_channel_visibility, can_manage_members, can_ban_members, can_manage_room, can_delete_room,
+    can_manage_notification_defaults,
     recentCustomStatuses,
 }: ChannelPageProps) {
     const [channel, setChannel] = useState(initialChannel)
     const [mainView, setMainView] = useState<MainView>({ type: 'channel' })
     const [visibilityOpen, setVisibilityOpen] = useState(false)
+    const [notificationsOpen, setNotificationsOpen] = useState(false)
     const headerRef = useRef<HTMLDivElement>(null)
 
     const memberNames = useMemo(() => {
@@ -59,22 +62,26 @@ export default function ChannelShow({
     // normal block in the document flow (not a Radix Popover/Portal), so
     // there's no built-in dismiss-on-outside-click to lean on.
     useEffect(() => {
-        if (!visibilityOpen) return
+        if (!visibilityOpen && !notificationsOpen) return
 
         const handleClick = (e: MouseEvent) => {
             if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
                 setVisibilityOpen(false)
+                setNotificationsOpen(false)
             }
         }
 
         document.addEventListener('mousedown', handleClick)
         return () => document.removeEventListener('mousedown', handleClick)
-    }, [visibilityOpen])
+    }, [visibilityOpen, notificationsOpen])
 
-    // The visibility panel only has a header to attach to on the 'channel'
-    // view — collapse it when swapping to one of the other mainView panels.
+    // The visibility/notifications panels only have a header to attach to on
+    // the 'channel' view — collapse them when swapping to another mainView panel.
     useEffect(() => {
-        if (mainView.type !== 'channel') setVisibilityOpen(false)
+        if (mainView.type !== 'channel') {
+            setVisibilityOpen(false)
+            setNotificationsOpen(false)
+        }
     }, [mainView.type])
 
     return (
@@ -117,7 +124,10 @@ export default function ChannelShow({
 
                                     {can_manage_channel_visibility && (
                                         <button
-                                            onClick={() => setVisibilityOpen((open) => !open)}
+                                            onClick={() => {
+                                                setVisibilityOpen((open) => !open)
+                                                setNotificationsOpen(false)
+                                            }}
                                             className={clsx(
                                                 'p-1.5 rounded transition-colors duration-100',
                                                 visibilityOpen
@@ -129,6 +139,22 @@ export default function ChannelShow({
                                             🔒
                                         </button>
                                     )}
+
+                                    <button
+                                        onClick={() => {
+                                            setNotificationsOpen((open) => !open)
+                                            setVisibilityOpen(false)
+                                        }}
+                                        className={clsx(
+                                            'p-1.5 rounded transition-colors duration-100',
+                                            notificationsOpen
+                                                ? 'bg-sixth text-text-primary'
+                                                : 'text-text-muted hover:text-text-primary hover:bg-fifth',
+                                        )}
+                                        title="Channel notifications"
+                                    >
+                                        🔔
+                                    </button>
 
                                     <button
                                         onClick={toggleMemberList}
@@ -146,6 +172,15 @@ export default function ChannelShow({
                                             roomRoles={room.roles ?? []}
                                             onUpdated={setChannel}
                                             onClose={() => setVisibilityOpen(false)}
+                                        />
+                                    </div>
+                                )}
+
+                                {notificationsOpen && (
+                                    <div className="absolute top-full left-0 right-0 z-20 shadow-lg">
+                                        <ChannelNotificationPanel
+                                            channelId={channel.id}
+                                            onClose={() => setNotificationsOpen(false)}
                                         />
                                     </div>
                                 )}
@@ -205,6 +240,7 @@ export default function ChannelShow({
                                 currentUserId={auth.user.id}
                                 canManageRoom={can_manage_room}
                                 canDeleteRoom={can_delete_room}
+                                canManageNotificationDefaults={can_manage_notification_defaults}
                             />
                         )}
                     </main>

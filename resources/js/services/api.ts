@@ -4,6 +4,8 @@ import type {
     AppNotification,
     Attachment,
     Channel,
+    ChannelNotificationCategory,
+    ChannelNotificationSettings,
     Conversation,
     IceServer,
     Message,
@@ -11,6 +13,7 @@ import type {
     PaginatedMessages,
     PermissionKey,
     Room,
+    RoomNotificationDefaults,
     ReactionSummary,
     RecentCustomStatus,
     Role,
@@ -538,6 +541,58 @@ export async function updateThemePreference(preference: ThemePreference): Promis
 
 // One endpoint for all 5 statuses — `custom_status`/`custom_status_color` are
 // only meaningful (and required backend-side) when status is 'custom'.
+// ── Channel notification settings ───────────────────────────────────────
+// Per-user, per-channel overrides of the two channel-scoped categories —
+// see docs/notifications.md and ChannelNotificationPanel.
+
+export async function fetchChannelNotificationSettings(
+    channelId: string
+): Promise<ChannelNotificationSettings> {
+    const { data } = await axios.get(`/api/channels/${channelId}/notification-settings`)
+    return data
+}
+
+export async function updateChannelNotificationSettings(
+    channelId: string,
+    payload: { category: ChannelNotificationCategory; email: boolean; in_app: boolean }
+): Promise<ChannelNotificationSettings> {
+    const { data } = await axios.put(`/api/channels/${channelId}/notification-settings`, payload)
+    return data
+}
+
+export async function resetChannelNotificationSettings(
+    channelId: string,
+    category: ChannelNotificationCategory
+): Promise<ChannelNotificationSettings> {
+    const { data } = await axios.delete(`/api/channels/${channelId}/notification-settings/${category}`)
+    return data
+}
+
+// ── Room notification defaults ──────────────────────────────────────────
+// Room-wide fallback for the same two categories, used when a member has no
+// channel-level override — see docs/notifications.md and RoomSettingsPanel.
+
+export async function fetchRoomNotificationDefaults(roomId: string): Promise<RoomNotificationDefaults> {
+    const { data } = await axios.get(`/api/rooms/${roomId}/notification-defaults`)
+    return data
+}
+
+export async function updateRoomNotificationDefaults(
+    roomId: string,
+    payload: { category: ChannelNotificationCategory; email: boolean; in_app: boolean }
+): Promise<RoomNotificationDefaults> {
+    const { data } = await axios.put(`/api/rooms/${roomId}/notification-defaults`, payload)
+    return data
+}
+
+export async function resetRoomNotificationDefaults(
+    roomId: string,
+    category: ChannelNotificationCategory
+): Promise<RoomNotificationDefaults> {
+    const { data } = await axios.delete(`/api/rooms/${roomId}/notification-defaults/${category}`)
+    return data
+}
+
 export async function updateUserStatus(
     status: UserStatus,
     customStatus?: string | null,
