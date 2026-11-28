@@ -109,7 +109,12 @@ type PresencePayload = {
 /** Subscribe to the global presence channel. Returns a cleanup function. */
 export function subscribePresence(): () => void {
     const e = getEcho()
-    const { setPresence } = usePresence.getState()
+    const { setPresence, setRosterLoaded, resetRoster } = usePresence.getState()
+
+    // Start from a clean slate — a resubscribe (e.g. reconnect after a drop)
+    // must go through the "fallback to seeded props until .here() answers
+    // again" phase, not keep showing a now-stale roster as if it were live.
+    resetRoster()
 
     const apply = (u: PresencePayload) =>
         setPresence(u.user_id, {
@@ -119,7 +124,12 @@ export function subscribePresence(): () => void {
         })
 
     e.join('presence.global')
-        .here((users: PresencePayload[]) => users.forEach(apply))
+        .here((users: PresencePayload[]) => {
+            users.forEach(apply)
+            // Only now is `statuses` a trustworthy roster — see
+            // resolvePresence() in stores/index.ts for what this flips on.
+            setRosterLoaded(true)
+        })
         // Use the joining member's actual configured status (idle/dnd/invisible),
         // not a hardcoded 'online' — a member showing up here is merely "has a tab
         // open," which isn't the same thing as their chosen status.
@@ -132,9 +142,24 @@ export function subscribePresence(): () => void {
         // the user's own) never sees the change until it reconnects.
         // UserStatusService::setStatus() always broadcasts the full snapshot,
         // so this always applies a self-consistent PresenceEntry.
-        .listen('.UserStatusChanged', (e: PresencePayload) => apply(e))
+        //
+        // Deliberately gated on already having a roster entry: a broadcast
+        // for a user this tab has never seen `.here()`/`.joining()` for is
+        // not currently connected from this tab's point of view (e.g. a stale
+        // event, or a race on disconnect) — applying it anyway would plant a
+        // live 'online' entry for someone who isn't actually in the roster,
+        // defeating the whole point of deriving online-ness from presence.
+        // Keeps the store itself simple (setPresence stays a plain
+        // overwrite) by pushing this one judgment call into the one place
+        // that already decides what counts as "in the roster."
+        .listen('.UserStatusChanged', (payload: PresencePayload) => {
+            if (usePresence.getState().statuses[payload.user_id]) apply(payload)
+        })
 
-    return () => e.leave('presence.global')
+    return () => {
+        e.leave('presence.global')
+        resetRoster()
+    }
 }
 
 /**

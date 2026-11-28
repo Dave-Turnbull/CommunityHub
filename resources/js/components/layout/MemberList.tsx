@@ -5,7 +5,7 @@ import { DropdownMenu } from '@/components/ui/DropdownMenu'
 import { OwnerTransferModal } from '@/components/rooms/OwnerTransferModal'
 import { banRoomMember, fetchRoomBans, kickRoomMember, OwnerTransferRequiredError, unbanRoomMember } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
-import { usePresence } from '@/stores'
+import { resolvePresence, usePresence } from '@/stores'
 import type { RoomBan, RoomMember } from '@/types'
 
 interface Props {
@@ -20,6 +20,7 @@ interface Props {
 
 export function MemberList({ members, roomId, currentUserId, canManageMembers, canBanMembers }: Props) {
     const statuses = usePresence((s) => s.statuses)
+    const rosterLoaded = usePresence((s) => s.rosterLoaded)
     const [pendingTransfer, setPendingTransfer] = useState<{ action: 'kick' | 'ban'; userId: string; message: string } | null>(null)
     const [busy, setBusy] = useState(false)
     const [bansOpen, setBansOpen] = useState(false)
@@ -61,8 +62,25 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
         }
     }
 
-    const isOnline = (m: RoomMember) =>
-        (statuses[m.user_id]?.status ?? m.user?.status) !== 'offline'
+    // resolvePresence, not a raw statuses[...] read — once the roster has
+    // loaded, a member with no live presence entry is not connected and
+    // renders offline regardless of their seeded `status` column (the fix
+    // this store derivation exists for). Before the roster loads, this
+    // still falls back to the seeded prop to avoid an offline flash.
+    const resolvedFor = (m: RoomMember) =>
+        resolvePresence(
+            statuses,
+            rosterLoaded,
+            m.user_id,
+            {
+                status: m.user?.status ?? 'offline',
+                customStatus: m.user?.custom_status ?? null,
+                customStatusColor: m.user?.custom_status_color ?? null,
+            },
+            m.user_id === currentUserId,
+        )
+
+    const isOnline = (m: RoomMember) => resolvedFor(m).status !== 'offline'
 
     const online  = members.filter(isOnline)
     const offline = members.filter((m) => !isOnline(m))
@@ -100,8 +118,9 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
                 {list.map((m) => {
                     if (!m.user) return null
 
-                    const status = statuses[m.user_id]?.status ?? m.user.status
-                    const customStatus = statuses[m.user_id]?.customStatus ?? m.user.custom_status
+                    const resolved = resolvedFor(m)
+                    const status = resolved.status
+                    const customStatus = resolved.customStatus
                     const label = status === 'custom' ? customStatus : null
                     const canAct = roomId && m.user_id !== currentUserId && (canManageMembers || canBanMembers)
 
@@ -111,7 +130,7 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
                             className={`group flex items-center gap-2 px-3 py-1.5 mx-1 rounded
                                         hover:bg-fifth cursor-pointer ${dim ? 'opacity-40' : ''}`}
                         >
-                            <Avatar user={m.user} size="sm" showStatus />
+                            <Avatar user={m.user} size="sm" showStatus self={m.user_id === currentUserId} />
                             <div className="min-w-0 flex-1">
                                 <p className="text-sm text-text-secondary truncate leading-tight">
                                     {m.nickname ?? m.user.display_name}

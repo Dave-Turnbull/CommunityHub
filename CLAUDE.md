@@ -925,7 +925,11 @@ short version, by group — read the full entry before touching adjacent code:
   `--denied-peer-ip` list, an `AudioContext` created after an `await` starting
   `suspended` on mobile.
 - **Status** (see also [docs/status.md](docs/status.md)) — presence events
-  firing once per connection, the status/custom-status data-model history.
+  firing once per connection, the status/custom-status data-model history,
+  stored `users.status` is not online-ness (it persists past disconnect) —
+  online-ness is derived from the `presence.global` roster via
+  `resolvePresence()`/`rosterLoaded`, never read off `statuses`/the seeded
+  prop directly for anyone but the viewer themself.
 - **Messages & pagination** (see also
   [docs/messages-and-pagination.md](docs/messages-and-pagination.md)) —
   recording *why* something is missing rather than inferring it, the

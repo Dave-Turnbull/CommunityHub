@@ -141,12 +141,40 @@ null, customStatusColor: null }`. `setPresence` is a plain overwrite — the new
 call always wins, no merge, no ordering guard, because every write (broadcast or
 optimistic) always carries the complete three-field snapshot already.
 
-Anything reading live presence (`Avatar`, `MemberList`, `UserPanel`) reads
-`.status`/`.customStatus`/`.customStatusColor` off this entry, falling back to the
-seeded prop values (`user.status`/`user.custom_status`/`user.custom_status_color`)
-when there's no live entry yet — and branches on `status === 'custom'` before using
-the custom fields at all, the frontend mirror of the same invariant the backend
-enforces:
+**Derived online-ness, not the stored `status` column.** `users.status` persists —
+once set `online` it stays `online` in the DB after the tab disconnects, and the
+Inertia-seeded prop on the next page load is just that stale DB value. So `statuses`
+alone is not "is this user online," and reading it (or the seeded prop) directly for
+anyone but yourself is a trap: a disconnected user whose stored status is `online`
+would render online forever. `usePresence` additionally tracks `rosterLoaded: boolean`
+— false until `presence.global`'s `.here()` has delivered its initial snapshot for the
+current subscription, flipped back to false by `resetRoster()` whenever
+`subscribePresence()` (re)starts or its cleanup runs (reconnects go through the same
+fallback phase again, never show a stale roster as live). `resolvePresence(statuses,
+rosterLoaded, userId, fallback, isSelf?)` (`stores/index.ts`) is the one rule every
+*other*-user consumer applies instead of reading `statuses` directly:
+
+- a live roster entry always wins;
+- no live entry and the roster hasn't loaded yet → the seeded fallback (avoids an
+  offline flash on first paint, before `.here()` has answered);
+- no live entry and the roster has loaded → **offline**, regardless of the seeded
+  `status` — the actual fix; a stored `online` no longer outlives the disconnect.
+- `isSelf: true` skips that last rule and always uses the live entry or the fallback
+  — the viewer's own display (`UserPanel`, their own `Avatar`) is by definition
+  connected, so "no live entry yet" just means an optimistic write hasn't landed, not
+  that they're offline.
+
+`echo.ts` also gates `.UserStatusChanged` on the user already having a roster entry —
+a broadcast for someone this tab has never seen via `.here()`/`.joining()` is not
+applied, so it can't plant a live "online" entry for someone outside the roster
+(keeps `resolvePresence`'s "no entry after roster load = offline" rule sound, and
+keeps `setPresence` itself a dumb overwrite with no membership logic of its own).
+
+`Avatar` takes a `self?: boolean` prop for this (`UserPanel` passes `self`, `MemberList`
+passes `self={m.user_id === currentUserId}`); `MemberList`'s online/offline grouping
+and `UserPanel`'s own status line both call `resolvePresence` directly. All of them
+still branch on `status === 'custom'` before using the custom fields at all, the
+frontend mirror of the same invariant the backend enforces:
 
 - `Avatar`'s status dot shows one of the 4 plain status colors when `status !==
   'custom'`, or `customStatusColor` directly when it is — never both, never neither.

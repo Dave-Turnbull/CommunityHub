@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\Concerns\AcceptsPendingRoomInvite;
 use App\Models\User;
 use App\Services\AuthentikLoginService;
 use App\Services\DefaultRoomService;
+use App\Services\UserStatusService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,6 +33,10 @@ use Throwable;
 class AuthentikController extends Controller
 {
     use AcceptsPendingRoomInvite;
+
+    public function __construct(
+        private readonly UserStatusService $status,
+    ) {}
 
     public function redirect(): RedirectResponse
     {
@@ -110,6 +115,7 @@ class AuthentikController extends Controller
     {
         Auth::login($user);
         $request->session()->regenerate();
+        $this->status->setStatus($user, 'online');
 
         if ($redirect = $this->acceptPendingInvite($request)) {
             return $redirect;
