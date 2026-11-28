@@ -214,11 +214,39 @@ describe('usePresence', () => {
 })
 
 describe('useUI', () => {
+    beforeEach(() => {
+        useUI.setState({ leftSidebarOpen: false, memberListOpen: true })
+    })
+
     it('toggleMemberList flips the boolean', () => {
         useUI.setState({ memberListOpen: true })
         useUI.getState().toggleMemberList()
 
         expect(useUI.getState().memberListOpen).toBe(false)
+    })
+
+    it('setMemberListOpen sets the boolean directly', () => {
+        useUI.getState().setMemberListOpen(false)
+        expect(useUI.getState().memberListOpen).toBe(false)
+
+        useUI.getState().setMemberListOpen(true)
+        expect(useUI.getState().memberListOpen).toBe(true)
+    })
+
+    it('toggleLeftSidebar flips the boolean', () => {
+        useUI.getState().toggleLeftSidebar()
+        expect(useUI.getState().leftSidebarOpen).toBe(true)
+
+        useUI.getState().toggleLeftSidebar()
+        expect(useUI.getState().leftSidebarOpen).toBe(false)
+    })
+
+    it('setLeftSidebarOpen sets the boolean directly', () => {
+        useUI.getState().setLeftSidebarOpen(true)
+        expect(useUI.getState().leftSidebarOpen).toBe(true)
+
+        useUI.getState().setLeftSidebarOpen(false)
+        expect(useUI.getState().leftSidebarOpen).toBe(false)
     })
 })
 

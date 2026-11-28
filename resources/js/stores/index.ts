@@ -332,13 +332,21 @@ export function resolvePresence(
 // ── UI ───────────────────────────────────────────────────────────────────
 
 interface UIStore {
+    leftSidebarOpen: boolean
     memberListOpen: boolean
+    toggleLeftSidebar: () => void
+    setLeftSidebarOpen: (open: boolean) => void
     toggleMemberList: () => void
+    setMemberListOpen: (open: boolean) => void
 }
 
 export const useUI = create<UIStore>((set) => ({
+    leftSidebarOpen: false,
     memberListOpen: true,
+    toggleLeftSidebar: () => set((s) => ({ leftSidebarOpen: !s.leftSidebarOpen })),
+    setLeftSidebarOpen: (open) => set({ leftSidebarOpen: open }),
     toggleMemberList: () => set((s) => ({ memberListOpen: !s.memberListOpen })),
+    setMemberListOpen: (open) => set({ memberListOpen: open }),
 }))
 
 // ── Typing ───────────────────────────────────────────────────────────────
