@@ -267,14 +267,67 @@ export interface PresenceEntry {
 
 interface PresenceStore {
     statuses: Record<string, PresenceEntry>
+    // True once `.here()` has delivered the initial presence.global roster
+    // for the current subscription — see services/echo.ts's
+    // subscribePresence(). Before this fires, `statuses` is necessarily
+    // incomplete (we haven't heard from anyone yet), so readers fall back to
+    // each user's seeded Inertia prop rather than treating "no live entry"
+    // as "offline" — that would flash every user offline on every page load.
+    // After it fires, `statuses` is authoritative: a user with no entry is
+    // not in the roster, i.e. not connected, i.e. offline — regardless of
+    // what their stored `status` column says. See resolvePresence() below,
+    // which every "other user" consumer (Avatar, MemberList) should use
+    // instead of reading `statuses` directly.
+    rosterLoaded: boolean
     setPresence: (userId: string, entry: PresenceEntry) => void
+    setRosterLoaded: (loaded: boolean) => void
+    // Clears both statuses and rosterLoaded — called when a presence
+    // subscription is torn down or restarted, so a resubscribe goes through
+    // the same "fallback to seeded props until .here() fires again" phase
+    // rather than briefly showing everyone offline from a stale roster, or
+    // briefly showing a disconnected user's last-known live status as if it
+    // were still live.
+    resetRoster: () => void
 }
 
 export const usePresence = create<PresenceStore>((set) => ({
     statuses: {},
+    rosterLoaded: false,
     setPresence: (userId, entry) =>
         set((s) => ({ statuses: { ...s.statuses, [userId]: entry } })),
+    setRosterLoaded: (loaded) => set({ rosterLoaded: loaded }),
+    resetRoster: () => set({ statuses: {}, rosterLoaded: false }),
 }))
+
+/**
+ * The single rule every "other user" presence consumer (Avatar, MemberList)
+ * should apply, rather than reading `statuses`/`rosterLoaded` directly:
+ *
+ * - A live roster entry for this user always wins (connected, authoritative).
+ * - No live entry, roster not loaded yet: fall back to the seeded prop —
+ *   avoids an offline flash on first paint, before `.here()` has had a
+ *   chance to answer.
+ * - No live entry, roster loaded, not self: the user is not connected —
+ *   render offline regardless of their stored `status` column. This is the
+ *   actual fix: a stale 'online' in the DB no longer persists past a
+ *   disconnect.
+ * - `isSelf` (the viewer's own display, e.g. UserPanel/their own avatar)
+ *   always skips that last rule and uses the fallback — the current user is
+ *   by definition connected, so "no live entry yet" just means the optimistic
+ *   write/broadcast hasn't landed, not that they're offline.
+ */
+export function resolvePresence(
+    statuses: Record<string, PresenceEntry>,
+    rosterLoaded: boolean,
+    userId: string,
+    fallback: PresenceEntry,
+    isSelf = false,
+): PresenceEntry {
+    const live = statuses[userId]
+    if (live) return live
+    if (isSelf || !rosterLoaded) return fallback
+    return { status: 'offline', customStatus: null, customStatusColor: null }
+}
 
 // ── UI ───────────────────────────────────────────────────────────────────
 

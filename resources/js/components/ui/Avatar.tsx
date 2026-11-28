@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { usePresence } from '@/stores'
+import { resolvePresence, usePresence } from '@/stores'
 import type { User, UserStatus } from '@/types'
 
 const SIZES = {
@@ -28,13 +28,25 @@ interface Props {
     size?: keyof typeof SIZES
     showStatus?: boolean
     className?: string
+    // The viewer's own avatar (UserPanel) — skips the "no roster entry means
+    // offline" rule, since the current user is by definition connected. See
+    // resolvePresence() in stores/index.ts.
+    self?: boolean
 }
 
-export function Avatar({ user, size = 'md', showStatus = false, className }: Props) {
-    // Live status from the presence store, falling back to the seeded value
-    const live = usePresence((s) => s.statuses[user.id]?.status) ?? user.status
+export function Avatar({ user, size = 'md', showStatus = false, className, self = false }: Props) {
+    const statuses = usePresence((s) => s.statuses)
+    const rosterLoaded = usePresence((s) => s.rosterLoaded)
+    const resolved = resolvePresence(
+        statuses,
+        rosterLoaded,
+        user.id,
+        { status: user.status, customStatus: user.custom_status ?? null, customStatusColor: user.custom_status_color ?? null },
+        self,
+    )
+    const live = resolved.status
     // Only meaningful when live === 'custom' — see UserStatusService.
-    const liveCustomColor = usePresence((s) => s.statuses[user.id]?.customStatusColor) ?? user.custom_status_color
+    const liveCustomColor = resolved.customStatusColor
 
     const initials = user.display_name
         .split(' ')

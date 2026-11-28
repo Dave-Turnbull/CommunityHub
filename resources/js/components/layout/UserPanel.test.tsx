@@ -26,7 +26,7 @@ const user: User = {
 
 describe('UserPanel', () => {
     beforeEach(() => {
-        usePresence.setState({ statuses: {} })
+        usePresence.setState({ statuses: {}, rosterLoaded: false })
     })
 
     it('renders the avatar and display name as a single clickable trigger', () => {
@@ -60,6 +60,14 @@ describe('UserPanel', () => {
 
         expect(screen.getByText('Live status')).toBeInTheDocument()
         expect(screen.queryByText('Stale')).not.toBeInTheDocument()
+    })
+
+    it('keeps reflecting the seeded own status after the roster has loaded, even with no live presence entry', () => {
+        usePresence.setState({ rosterLoaded: true })
+
+        render(<UserPanel user={{ ...user, status: 'online' }} recentCustomStatuses={[]} />)
+
+        expect(screen.getByText('@alice')).toBeInTheDocument()
     })
 
     it('does not show a custom status message when the live status is a plain one, even if custom_status is stale-populated', () => {

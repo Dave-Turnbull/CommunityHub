@@ -14,7 +14,7 @@ const user: User = {
 
 describe('Avatar', () => {
     beforeEach(() => {
-        usePresence.setState({ statuses: {} })
+        usePresence.setState({ statuses: {}, rosterLoaded: false })
     })
 
     it('renders initials when there is no avatar_url', () => {
@@ -45,10 +45,37 @@ describe('Avatar', () => {
         expect(container.querySelector('.bg-status-offline')).toBeNull()
     })
 
-    it('falls back to the seeded status when there is no live presence entry', () => {
+    it('falls back to the seeded status when there is no live presence entry and the roster has not loaded yet', () => {
         const { container } = render(<Avatar user={{ ...user, status: 'dnd' }} showStatus />)
 
         expect(container.querySelector('.bg-status-dnd')).not.toBeNull()
+    })
+
+    it('renders offline once the roster has loaded, for a disconnected user whose seeded status is online', () => {
+        usePresence.setState({ rosterLoaded: true })
+
+        const { container } = render(<Avatar user={{ ...user, status: 'online' }} showStatus />)
+
+        expect(container.querySelector('.bg-status-offline')).not.toBeNull()
+        expect(container.querySelector('.bg-status-online')).toBeNull()
+    })
+
+    it('still renders the live status for a connected user once the roster has loaded', () => {
+        usePresence.setState({ rosterLoaded: true })
+        usePresence.getState().setPresence('user-1', { status: 'idle', customStatus: null, customStatusColor: null })
+
+        const { container } = render(<Avatar user={{ ...user, status: 'online' }} showStatus />)
+
+        expect(container.querySelector('.bg-status-idle')).not.toBeNull()
+    })
+
+    it('self=true keeps reflecting the seeded/fallback status after roster load even with no live entry', () => {
+        usePresence.setState({ rosterLoaded: true })
+
+        const { container } = render(<Avatar user={{ ...user, status: 'online' }} showStatus self />)
+
+        expect(container.querySelector('.bg-status-online')).not.toBeNull()
+        expect(container.querySelector('.bg-status-offline')).toBeNull()
     })
 
     it('shows the custom status color on the dot instead of any plain status class, when status is custom', () => {

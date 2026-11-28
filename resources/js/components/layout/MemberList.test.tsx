@@ -41,7 +41,7 @@ const entry = (overrides: Partial<PresenceEntry> = {}): PresenceEntry => ({
 
 describe('MemberList', () => {
     beforeEach(() => {
-        usePresence.setState({ statuses: {} })
+        usePresence.setState({ statuses: {}, rosterLoaded: false })
         vi.clearAllMocks()
     })
 
@@ -66,6 +66,28 @@ describe('MemberList', () => {
         render(<MemberList members={[makeMember({ user: makeUser({ status: 'offline' }) })]} />)
 
         expect(screen.getByText(/Offline — 1/)).toBeInTheDocument()
+    })
+
+    it('renders offline once the roster has loaded, for a disconnected member whose seeded status is online', () => {
+        usePresence.setState({ rosterLoaded: true })
+
+        render(<MemberList members={[makeMember({ user: makeUser({ status: 'online' }) })]} />)
+
+        expect(screen.getByText(/Offline — 1/)).toBeInTheDocument()
+        expect(screen.queryByText(/Online — 1/)).not.toBeInTheDocument()
+    })
+
+    it('keeps the current user online from their seeded status after roster load, with no live entry', () => {
+        usePresence.setState({ rosterLoaded: true })
+
+        render(
+            <MemberList
+                members={[makeMember({ user: makeUser({ status: 'online' }) })]}
+                currentUserId="user-1"
+            />
+        )
+
+        expect(screen.getByText(/Online — 1/)).toBeInTheDocument()
     })
 
     it('shows the live custom status text over the stale seeded prop, when status is custom', () => {

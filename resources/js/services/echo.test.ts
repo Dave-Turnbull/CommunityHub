@@ -58,7 +58,7 @@ describe('echo service', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         useMessages.setState({ messages: {}, windows: {}, typing: {} })
-        usePresence.setState({ statuses: {} })
+        usePresence.setState({ statuses: {}, rosterLoaded: false })
         useNotifications.setState({ notifications: [] })
         useChannels.setState({ channels: {} })
         useTyping.setState({ expiries: {} })
@@ -188,6 +188,45 @@ describe('echo service', () => {
         expect(usePresence.getState().statuses['user-1']).toEqual({
             status: 'custom', customStatus: 'Deep in code', customStatusColor: '#112233',
         })
+    })
+
+    it('marks the roster loaded once .here() delivers the initial snapshot, not before', async () => {
+        const { subscribePresence } = await import('@/services/echo')
+
+        subscribePresence()
+        expect(usePresence.getState().rosterLoaded).toBe(false)
+
+        hereCallbacks[0]([{ user_id: 'user-1', status: 'online' }])
+
+        expect(usePresence.getState().rosterLoaded).toBe(true)
+    })
+
+    it('resets statuses and rosterLoaded on resubscribe, and on cleanup', async () => {
+        const { subscribePresence } = await import('@/services/echo')
+
+        const cleanup = subscribePresence()
+        hereCallbacks[0]([{ user_id: 'user-1', status: 'online' }])
+        expect(usePresence.getState().rosterLoaded).toBe(true)
+        expect(usePresence.getState().statuses['user-1']).toBeDefined()
+
+        cleanup()
+        expect(usePresence.getState().rosterLoaded).toBe(false)
+        expect(usePresence.getState().statuses).toEqual({})
+
+        subscribePresence()
+        expect(usePresence.getState().rosterLoaded).toBe(false)
+        expect(usePresence.getState().statuses).toEqual({})
+    })
+
+    it('ignores a UserStatusChanged broadcast for a user with no live roster entry, rather than planting one', async () => {
+        const { subscribePresence } = await import('@/services/echo')
+
+        subscribePresence()
+        hereCallbacks[0]([{ user_id: 'user-1', status: 'online' }])
+
+        listeners['.UserStatusChanged']({ user_id: 'user-404', status: 'online' })
+
+        expect(usePresence.getState().statuses['user-404']).toBeUndefined()
     })
 
     it('subscribeNotifications joins the private per-user channel', async () => {
