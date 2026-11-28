@@ -228,6 +228,12 @@ class TextMessageService
 
         if ($this->entity instanceof Message) {
             broadcast(new MessageSent($message, 'message', $this->entity->id))->toOthers();
+
+            $scopeEntity = $this->entity->scopeEntity();
+            if ($scopeEntity instanceof Channel) {
+                $this->notifyMentions($scopeEntity, $message, $user, $this->entity->author_id);
+            }
+
             $this->notifyParentAuthor($this->entity, $message, $user);
 
             return $message;
@@ -238,9 +244,12 @@ class TextMessageService
         $scopeType = $this->entity instanceof Channel ? 'channel' : 'conversation';
         broadcast(new MessageSent($message, $scopeType, $this->entity->id))->toOthers();
 
-        $this->entity instanceof Channel
-            ? $this->notifyOtherRoomMembers($this->entity, $message, $user)
-            : $this->notifyOtherParticipants($this->entity, $message, $user);
+        if ($this->entity instanceof Channel) {
+            $mentionedIds = $this->notifyMentions($this->entity, $message, $user);
+            $this->notifyOtherRoomMembers($this->entity, $message, $user, $mentionedIds);
+        } else {
+            $this->notifyOtherParticipants($this->entity, $message, $user);
+        }
 
         return $message;
     }
@@ -465,15 +474,22 @@ class TextMessageService
 
     /**
      * Unlike DMs, channel notifications are suppressed for a recipient
-     * actively looking at the channel — see ChannelFocus.
+     * actively looking at the channel — see ChannelFocus. $excludeIds are
+     * resolved mention targets from notifyMentions() — they get `mention`
+     * instead of `room_message`, win or lose that notification to focus/
+     * visibility suppression, so they're skipped here either way.
      */
-    private function notifyOtherRoomMembers(Channel $channel, Message $message, User $sender): void
+    private function notifyOtherRoomMembers(Channel $channel, Message $message, User $sender, ?Collection $excludeIds = null): void
     {
         $recipientIds = $channel->room->members()
             ->where('user_id', '!=', $sender->id)
             ->pluck('user_id');
 
         foreach ($recipientIds as $recipientId) {
+            if ($excludeIds?->contains($recipientId)) {
+                continue;
+            }
+
             if (ChannelFocus::isFocused($recipientId, $channel->id)) {
                 continue;
             }
@@ -489,6 +505,83 @@ class TextMessageService
                 'preview'      => Str::limit((string) $message->content, 80),
             ]);
         }
+    }
+
+    /**
+     * Resolves @-mentions in $message's content to channel-room members and
+     * notifies each with category `mention`, skipping a focused recipient
+     * (see ChannelFocus), a recipient the channel isn't currently visible to,
+     * and — for a comment — the parent message's author (comment_reply
+     * already covers them). Returns every resolved target's id regardless of
+     * whether it was actually notified, so notifyOtherRoomMembers() can
+     * exclude them from `room_message` too — a mention replaces room_message
+     * for its recipient, never both.
+     *
+     * @return Collection<int, string>
+     */
+    private function notifyMentions(Channel $channel, Message $message, User $sender, ?string $skipAuthorId = null): Collection
+    {
+        $usernames = self::extractMentionCandidates((string) $message->content);
+
+        if (empty($usernames)) {
+            return collect();
+        }
+
+        $candidates = User::query()
+            ->whereIn('username', $usernames)
+            ->where('id', '!=', $sender->id)
+            ->get(['id', 'username']);
+
+        $targetIds = collect();
+
+        foreach ($candidates as $candidate) {
+            if (! $channel->room->hasMember($candidate->id)) {
+                continue;
+            }
+
+            $targetIds->push($candidate->id);
+
+            if ($candidate->id === $skipAuthorId) {
+                continue;
+            }
+
+            if (ChannelFocus::isFocused($candidate->id, $channel->id)) {
+                continue;
+            }
+
+            if (! $channel->isVisibleTo($candidate)) {
+                continue;
+            }
+
+            Notification::notify($candidate->id, 'mention', [
+                'room_id'      => $channel->room_id,
+                'room_name'    => $channel->room->name,
+                'channel_id'   => $channel->id,
+                'channel_name' => $channel->name,
+                'message_id'   => $message->id,
+                'sender_id'    => $sender->id,
+                'sender_name'  => $sender->display_name,
+                'preview'      => Str::limit((string) $message->content, 80),
+            ]);
+        }
+
+        return $targetIds;
+    }
+
+    /**
+     * An `@` not preceded by a letter/digit (so "foo@bar" doesn't match),
+     * followed by the full run of 1-32 `[a-z0-9_.]` chars. A run longer than
+     * 32 is not a mention at all — it's not truncated to the first 32 chars.
+     *
+     * @return array<int, string>
+     */
+    private static function extractMentionCandidates(string $content): array
+    {
+        preg_match_all('/(?<![a-zA-Z0-9])@([a-z0-9_.]+)/', $content, $matches);
+
+        $candidates = array_filter($matches[1], fn ($candidate) => strlen($candidate) <= 32);
+
+        return array_values(array_unique($candidates));
     }
 
     private static function hydrate(Message $message, string $userId): Message
