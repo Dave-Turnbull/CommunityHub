@@ -49,6 +49,8 @@ interface Props {
     memberNames?: Record<string, string>
     /** The viewer's own username — see MessageContent. */
     selfUsername?: string
+    /** Candidates for the composer's @mention autocomplete — see MessageInput. */
+    mentionables?: { username: string; displayName: string }[]
 }
 
 /**
@@ -61,7 +63,7 @@ interface Props {
  */
 export function TextChannelContent({
     scopeId, scopeType, currentUser, initialMessages, placeholder, emptyState, initialHighlightMessageId, canPost = true,
-    commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername,
+    commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername, mentionables,
 }: Props) {
     const [replyTo, setReplyTo] = useState<Message | null>(null)
     // Bumped per jump so MessageList re-pins to the bottom even when two jumps
@@ -161,6 +163,7 @@ export function TextChannelContent({
                     onSent={commitSent}
                     leading={jumpButton}
                     onTyping={announceTyping}
+                    mentionables={mentionables}
                 />
             ) : (
                 // No composer at all when the viewer can't post — but the

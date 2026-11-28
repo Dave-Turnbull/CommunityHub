@@ -41,6 +41,8 @@ interface CommentThreadProps {
     memberNames?: Record<string, string>
     /** The viewer's own username — see MessageContent. */
     selfUsername?: string
+    /** Candidates for the reply composer's @mention autocomplete — see MessageInput. */
+    mentionables?: { username: string; displayName: string }[]
 }
 
 /**
@@ -53,7 +55,7 @@ interface CommentThreadProps {
  */
 export function CommentThread({
     parentId, parentDepth, initial, broadcastScope, currentUserId, canComment, maxDepth = null, parentTombstoned = false,
-    memberNames, selfUsername,
+    memberNames, selfUsername, mentionables,
 }: CommentThreadProps) {
     const { messages, hasOlder, loadOlder, commitSent } = useChat({
         scopeId: parentId,
@@ -86,6 +88,7 @@ export function CommentThread({
                     maxDepth={maxDepth}
                     memberNames={memberNames}
                     selfUsername={selfUsername}
+                    mentionables={mentionables}
                 />
             ))}
 
@@ -97,6 +100,7 @@ export function CommentThread({
                     replyTo={null}
                     onClearReply={() => {}}
                     onSent={commitSent}
+                    mentionables={mentionables}
                 />
             )}
         </div>
@@ -111,6 +115,7 @@ function CommentRow({
     maxDepth,
     memberNames,
     selfUsername,
+    mentionables,
 }: {
     comment: Message
     broadcastScope: BroadcastScope
@@ -119,6 +124,7 @@ function CommentRow({
     maxDepth: number | null
     memberNames?: Record<string, string>
     selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }) {
     const [expanded, setExpanded] = useState(false)
     const [childInitial, setChildInitial] = useState<PaginatedMessages | null>(null)
@@ -194,6 +200,7 @@ function CommentRow({
                     parentTombstoned={comment.is_tombstoned}
                     memberNames={memberNames}
                     selfUsername={selfUsername}
+                    mentionables={mentionables}
                 />
             )}
         </div>

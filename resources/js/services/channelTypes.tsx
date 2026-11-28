@@ -86,7 +86,7 @@ const EMPTY_PAGE: PaginatedMessages = {
 }
 
 function TextChannelTypeContent({
-    channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername,
+    channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername, mentionables,
 }: {
     channel: Channel
     currentUser: User
@@ -94,6 +94,7 @@ function TextChannelTypeContent({
     initialHighlightMessageId?: string | null
     memberNames?: Record<string, string>
     selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }) {
     return (
         <TextChannelContent
@@ -106,6 +107,7 @@ function TextChannelTypeContent({
             placeholder={`Message #${channel.name}`}
             memberNames={memberNames}
             selfUsername={selfUsername}
+            mentionables={mentionables}
             emptyState={
                 <div className="text-center">
                     <p className="text-3xl mb-2">👋</p>
@@ -122,7 +124,7 @@ function TextChannelTypeContent({
 // max_comment_depth), not hardcoded, so a future settings UI change takes
 // effect without a frontend change. See docs/comments-and-voting.md.
 function MessageAndCommentChannelTypeContent({
-    channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername,
+    channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername, mentionables,
 }: {
     channel: Channel
     currentUser: User
@@ -130,6 +132,7 @@ function MessageAndCommentChannelTypeContent({
     initialHighlightMessageId?: string | null
     memberNames?: Record<string, string>
     selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }) {
     const settings = channel.settings ?? {}
 
@@ -146,6 +149,7 @@ function MessageAndCommentChannelTypeContent({
             maxCommentDepth={(settings.max_comment_depth as number | null | undefined) ?? 1}
             memberNames={memberNames}
             selfUsername={selfUsername}
+            mentionables={mentionables}
             emptyState={
                 <div className="text-center">
                     <p className="text-3xl mb-2">💬</p>

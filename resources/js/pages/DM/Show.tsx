@@ -23,6 +23,12 @@ export default function DMShow({
         return map
     }, [conversation.participants])
 
+    const mentionables = useMemo(() => {
+        return (conversation.participants ?? [])
+            .filter((participant) => participant.user?.username)
+            .map((participant) => ({ username: participant.user!.username, displayName: participant.user!.display_name }))
+    }, [conversation.participants])
+
     const other = conversation.participants?.find((p) => p.user_id !== auth.user.id)
 
     const name = conversation.type === 'group'
@@ -88,6 +94,7 @@ export default function DMShow({
                                 initialHighlightMessageId={highlight_message_id}
                                 memberNames={memberNames}
                                 selfUsername={auth.user.username}
+                                mentionables={mentionables}
                             />
                         )}
                     </main>

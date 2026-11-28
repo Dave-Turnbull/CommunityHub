@@ -16,6 +16,7 @@ interface Props {
     currentUser: User
     memberNames?: Record<string, string>
     selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }
 
 const PERIODS: { value: TopSortPeriod; label: string }[] = [
@@ -37,7 +38,7 @@ const fullTime = (iso: string) =>
  * text channel uses); 'top' switches to the score-ranked, timeframe-filtered
  * offset contract (see services/api.ts's fetchTopPosts).
  */
-export function ForumChannelContent({ channel, currentUser, memberNames, selfUsername }: Props) {
+export function ForumChannelContent({ channel, currentUser, memberNames, selfUsername, mentionables }: Props) {
     const [sort, setSort] = useState<'new' | 'top'>('new')
     const [period, setPeriod] = useState<TopSortPeriod>('day')
     const [posts, setPosts] = useState<Message[]>([])
@@ -71,6 +72,7 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                 onVoteChange={(next) => onPostVoteChange(selected.id, next)}
                 memberNames={memberNames}
                 selfUsername={selfUsername}
+                mentionables={mentionables}
             />
         )
     }
@@ -131,6 +133,7 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                             setPosts((p) => [post, ...p])
                             setComposing(false)
                         }}
+                        mentionables={mentionables}
                     />
                 </div>
             )}
@@ -191,6 +194,7 @@ function PostDetail({
     onVoteChange,
     memberNames,
     selfUsername,
+    mentionables,
 }: {
     channel: Channel
     post: Message
@@ -199,6 +203,7 @@ function PostDetail({
     onVoteChange: (next: VoteSummary) => void
     memberNames?: Record<string, string>
     selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }) {
     const [commentsInitial, setCommentsInitial] = useState<PaginatedMessages | null>(null)
 
@@ -250,6 +255,7 @@ function PostDetail({
                         parentTombstoned={post.is_tombstoned}
                         memberNames={memberNames}
                         selfUsername={selfUsername}
+                        mentionables={mentionables}
                     />
                 )}
             </div>

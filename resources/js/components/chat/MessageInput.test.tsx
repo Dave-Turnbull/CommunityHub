@@ -238,6 +238,87 @@ describe('MessageInput', () => {
         expect(screen.getByAltText('vacation.png')).toBeInTheDocument()
     })
 
+    describe('@mention autocomplete', () => {
+        const MENTIONABLES = [
+            { username: 'alice', displayName: 'Alice Anderson' },
+            { username: 'bob_b', displayName: 'Bobby' },
+            { username: 'carol', displayName: 'Carol' },
+        ]
+
+        it('does not show a panel when mentionables is absent', async () => {
+            render(
+                <MessageInput scopeId="chan-1" scopeType="channel" placeholder="Message" replyTo={null} onClearReply={vi.fn()} />
+            )
+
+            await userEvent.type(screen.getByPlaceholderText('Message'), 'hey @al')
+
+            expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+        })
+
+        it('opens the panel on @ and filters by username', async () => {
+            render(
+                <MessageInput
+                    scopeId="chan-1" scopeType="channel" placeholder="Message" replyTo={null} onClearReply={vi.fn()}
+                    mentionables={MENTIONABLES}
+                />
+            )
+
+            await userEvent.type(screen.getByPlaceholderText('Message'), 'hey @bob')
+
+            expect(screen.getByRole('listbox')).toBeInTheDocument()
+            expect(screen.getByText('Bobby')).toBeInTheDocument()
+            expect(screen.queryByText('Alice Anderson')).not.toBeInTheDocument()
+            expect(screen.queryByText('Carol')).not.toBeInTheDocument()
+        })
+
+        it('filters by display name too', async () => {
+            render(
+                <MessageInput
+                    scopeId="chan-1" scopeType="channel" placeholder="Message" replyTo={null} onClearReply={vi.fn()}
+                    mentionables={MENTIONABLES}
+                />
+            )
+
+            await userEvent.type(screen.getByPlaceholderText('Message'), 'hey @ander')
+
+            expect(screen.getByText('Alice Anderson')).toBeInTheDocument()
+            expect(screen.queryByText('Bobby')).not.toBeInTheDocument()
+        })
+
+        it('inserts the canonical @username on Enter and does not send', async () => {
+            render(
+                <MessageInput
+                    scopeId="chan-1" scopeType="channel" placeholder="Message" replyTo={null} onClearReply={vi.fn()}
+                    mentionables={MENTIONABLES}
+                />
+            )
+
+            const box = screen.getByPlaceholderText('Message')
+            await userEvent.type(box, 'hey @bob')
+            await userEvent.keyboard('{Enter}')
+
+            expect(box).toHaveValue('hey @bob_b ')
+            expect(api.sendChannelMessage).not.toHaveBeenCalled()
+            expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+        })
+
+        it('closes the panel on Escape without inserting', async () => {
+            render(
+                <MessageInput
+                    scopeId="chan-1" scopeType="channel" placeholder="Message" replyTo={null} onClearReply={vi.fn()}
+                    mentionables={MENTIONABLES}
+                />
+            )
+
+            const box = screen.getByPlaceholderText('Message')
+            await userEvent.type(box, 'hey @bob')
+            await userEvent.keyboard('{Escape}')
+
+            expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+            expect(box).toHaveValue('hey @bob')
+        })
+    })
+
     describe('onTyping', () => {
         const renderTyping = (scopeType: 'channel' | 'conversation' | 'message', onTyping = vi.fn()) => {
             render(

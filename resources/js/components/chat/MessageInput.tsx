@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
 import { usePage } from '@inertiajs/react'
@@ -10,6 +10,22 @@ import { uploadFile, sendChannelMessage, sendComment, sendConversationMessage } 
 import { useMessages } from '@/stores'
 import type { Message, SharedProps } from '@/types'
 import type { SendPayload } from '@/services/api'
+
+interface Mentionable {
+    username: string
+    displayName: string
+}
+
+// The "@" must not be glued onto a preceding letter/digit (so "foo@bar"
+// doesn't trigger), and the partial run matches the same charset usernames
+// are made of — see docs/ or MessageContent's `@username` token grammar.
+const MENTION_TRIGGER_RE = /(?<![a-zA-Z0-9])@([a-zA-Z0-9_.]{0,32})$/
+
+function detectMention(value: string, caret: number): { start: number; query: string } | null {
+    const match = value.slice(0, caret).match(MENTION_TRIGGER_RE)
+    if (!match) return null
+    return { start: caret - match[0].length, query: match[1] }
+}
 
 interface Props {
     scopeId?: string
@@ -38,6 +54,8 @@ interface Props {
     showTitleField?: boolean
     /** Called as the text changes to a non-empty value; never for a 'message' (comment/forum) scope. */
     onTyping?: () => void
+    /** Candidates for @mention autocomplete. Omitted entirely disables the feature. */
+    mentionables?: Mentionable[]
 }
 
 interface ComposerError {
@@ -52,6 +70,7 @@ class ComposerFriendlyError extends Error {}
 
 export function MessageInput({
     scopeId, scopeType, placeholder, replyTo, onClearReply, onSend, onSent, leading, showTitleField, onTyping,
+    mentionables,
 }: Props) {
     const [text, setText] = useState('')
     const [title, setTitle] = useState('')
@@ -60,6 +79,38 @@ export function MessageInput({
     const [errors, setErrors] = useState<ComposerError[]>([])
     const areaRef = useRef<HTMLTextAreaElement>(null)
     const nextErrorId = useRef(0)
+    const [mention, setMention] = useState<{ start: number; query: string } | null>(null)
+    const [mentionIndex, setMentionIndex] = useState(0)
+    const pendingCaret = useRef<number | null>(null)
+
+    const mentionMatches = useMemo(() => {
+        if (!mention || !mentionables) return []
+        const q = mention.query.toLowerCase()
+        return mentionables
+            .filter((m) => m.username.toLowerCase().includes(q) || m.displayName.toLowerCase().includes(q))
+            .slice(0, 8)
+    }, [mention, mentionables])
+
+    const mentionOpen = mentionMatches.length > 0
+
+    useEffect(() => {
+        if (pendingCaret.current != null && areaRef.current) {
+            areaRef.current.focus()
+            areaRef.current.setSelectionRange(pendingCaret.current, pendingCaret.current)
+            pendingCaret.current = null
+        }
+    }, [text])
+
+    const insertMention = (m: Mentionable) => {
+        if (!mention) return
+        const before = text.slice(0, mention.start)
+        const after = text.slice(mention.start + 1 + mention.query.length)
+        const insertion = `@${m.username} `
+        pendingCaret.current = before.length + insertion.length
+        setText(before + insertion + after)
+        setMention(null)
+        setMentionIndex(0)
+    }
 
     // The one server-configured upload ceiling (config/uploads.php) — see CLAUDE.md.
     // SharedProps lacks the index signature usePage's generic constraint wants, so
@@ -145,6 +196,7 @@ export function MessageInput({
             setText('')
             setTitle('')
             setFiles([])
+            setMention(null)
             onClearReply()
             if (areaRef.current) areaRef.current.style.height = 'auto'
         } catch (e) {
@@ -158,7 +210,32 @@ export function MessageInput({
         <div className="px-4 pb-6 pt-1 flex-shrink-0 flex items-end gap-2">
             {leading}
 
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 relative">
+                {mentionOpen && (
+                    <div
+                        role="listbox"
+                        className="absolute bottom-full left-0 right-0 mb-1 bg-third border-panel border-panel-border
+                                   rounded-lg shadow-lg max-h-56 overflow-y-auto z-20"
+                    >
+                        {mentionMatches.map((m, i) => (
+                            <div
+                                key={m.username}
+                                role="option"
+                                aria-selected={i === mentionIndex}
+                                onMouseEnter={() => setMentionIndex(i)}
+                                onClick={() => insertMention(m)}
+                                className={clsx(
+                                    'flex items-center gap-2 px-3 py-1.5 cursor-pointer',
+                                    i === mentionIndex ? 'bg-fifth' : 'hover:bg-fifth',
+                                )}
+                            >
+                                <span className="text-sm text-text-primary truncate">{m.displayName}</span>
+                                <span className="text-xs text-text-muted truncate">@{m.username}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
                 {!!errors.length && (
                     <div className="flex flex-col gap-1.5 mb-1.5">
                         {errors.map((e) => (
@@ -273,8 +350,35 @@ export function MessageInput({
                             setText(e.target.value)
                             grow()
                             if (e.target.value.trim() && scopeType !== 'message') onTyping?.()
+                            if (mentionables) {
+                                const caret = e.target.selectionStart ?? e.target.value.length
+                                setMention(detectMention(e.target.value, caret))
+                                setMentionIndex(0)
+                            }
                         }}
                         onKeyDown={(e) => {
+                            if (mentionOpen) {
+                                if (e.key === 'ArrowDown') {
+                                    e.preventDefault()
+                                    setMentionIndex((i) => (i + 1) % mentionMatches.length)
+                                    return
+                                }
+                                if (e.key === 'ArrowUp') {
+                                    e.preventDefault()
+                                    setMentionIndex((i) => (i - 1 + mentionMatches.length) % mentionMatches.length)
+                                    return
+                                }
+                                if (e.key === 'Enter' || e.key === 'Tab') {
+                                    e.preventDefault()
+                                    insertMention(mentionMatches[mentionIndex])
+                                    return
+                                }
+                                if (e.key === 'Escape') {
+                                    e.preventDefault()
+                                    setMention(null)
+                                    return
+                                }
+                            }
                             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
                         }}
                         className="flex-1 bg-transparent py-3 text-sm text-text-primary
