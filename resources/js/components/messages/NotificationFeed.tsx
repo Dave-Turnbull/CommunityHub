@@ -36,6 +36,12 @@ function present(notification: AppNotification): { href: string; title: string; 
                 title: `${notification.data.replier_name} replied`,
                 subtitle: notification.data.preview,
             }
+        case 'mention':
+            return {
+                href: `/channels/${notification.data.channel_id}`,
+                title: `${notification.data.sender_name} mentioned you`,
+                subtitle: `#${notification.data.channel_name}: ${notification.data.preview}`,
+            }
     }
 }
 

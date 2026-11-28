@@ -495,6 +495,17 @@ export interface RoomMessageNotificationData {
     preview: string
 }
 
+export interface MentionNotificationData {
+    room_id: string
+    room_name: string
+    channel_id: string
+    channel_name: string
+    message_id: string
+    sender_id: string
+    sender_name: string
+    preview: string
+}
+
 export interface RoomInviteNotificationData {
     room_id: string
     room_name: string
@@ -517,11 +528,12 @@ export type AppNotification =
     | (NotificationBase & { type: 'room_message'; data: RoomMessageNotificationData })
     | (NotificationBase & { type: 'room_invite'; data: RoomInviteNotificationData })
     | (NotificationBase & { type: 'comment_reply'; data: CommentReplyNotificationData })
+    | (NotificationBase & { type: 'mention'; data: MentionNotificationData })
 
 // User-level notification preference categories. Room-by-room and
 // channel-by-channel categories/overrides are planned but not implemented —
 // see CLAUDE.md "## Planned work".
-export type NotificationCategory = 'room_invite' | 'room_message' | 'direct_message' | 'comment_reply'
+export type NotificationCategory = 'room_invite' | 'room_message' | 'direct_message' | 'comment_reply' | 'mention'
 
 // Shared between Settings' NotificationPreferences panel and the Messages
 // page's NotificationFeed filter chips, so a label never drifts between the
@@ -532,6 +544,7 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> 
     room_message: 'Room Messages',
     direct_message: 'Messages',
     comment_reply: 'Comment Replies',
+    mention: 'Mentions',
 }
 
 // Mirrors NotificationPreference::IN_APP_LOCKED on the backend, which is the
