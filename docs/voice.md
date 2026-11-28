@@ -447,6 +447,15 @@ tapping the same stream. `computeThresholds({ threshold, closeGap,
 autoGainControl })` converts the raw 0-100/0-30 preference values into a
 `ThresholdPair`.
 
+`startVoiceActivation` creates its own `AudioContext`, and on mobile browsers that
+context can start `suspended`: by the time it is constructed, `joinVoice` has already
+awaited several fetches and `getUserMedia`, so the construction no longer counts as
+being inside the join tap. A suspended context analyses pure silence — the gate never
+opens past a non-zero threshold and the self speaking ring never lights. The monitor
+therefore calls `resume()` immediately when it finds the context suspended and keeps
+retrying on `pointerdown`/`keydown` (iOS only honors `resume()` during a user gesture),
+removing those listeners once the context reports `running` or on `stop()`.
+
 `AudioSettings.tsx`'s "Hysteresis band" select (the field itself and every
 other reference in this doc still call it "close threshold" — only the
 Settings-page label reads "Hysteresis band") deliberately shows *labels*
@@ -639,6 +648,21 @@ image's `detect-external-ip` resolves it at container start (DNS lookups against
 resolvers, IPv4). If detection fails, coturn exits at startup rather than running with a
 private relay address; set `TURN_EXTERNAL_IP` in that case, or whenever detection returns
 an address other than the one clients reach the host on.
+
+`--external-ip` must be the two-part `public/private` form (`compose.yaml` appends
+`/$(hostname -i)`), not the public IP alone. coturn reverse-maps a requested peer address
+equal to the public IP back to the private half before checking it against the peer
+ACL, and the two-part form whitelists that private address ("Whitelisting external-ip
+private part" in the startup log). With only the public half, the reverse-mapped address
+is the container IP, which the `172.16/12` entry in the `--denied-peer-ip` list rejects —
+every `CreatePermission` targeting the server's own public IP then fails with 403. That
+403 kills exactly the candidate pairs relay exists for: relay↔relay always (each side's
+relay candidate is the server's public IP), and any pair involving a srflx candidate when
+both clients sit behind the same NAT as the server — e.g. two devices on the server's own
+LAN, whose host candidates the deny list also (correctly) blocks and whose srflx
+candidates are the same public IP. The observable failure is both participants visible in
+the roster with connection quality stuck at `unknown` and no audio, while STUN binding
+and TURN allocation both succeed.
 
 Relay also depends on the network path to the host, none of which `compose.yaml` can
 provide:
