@@ -2,6 +2,8 @@ import { Link } from '@inertiajs/react'
 import { clsx } from 'clsx'
 import { VoiceParticipantList } from '@/components/sidebar/VoiceParticipantList'
 import { useVoiceChannel } from '@/hooks/useVoiceChannel'
+import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
+import { useUI } from '@/stores'
 import type { Channel, User } from '@/types'
 
 interface Props {
@@ -20,6 +22,16 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
     const { participants, selfMuted, selfSpeaking, isActive, connectionState, join, leave } = useVoiceChannel(
         'channel', channel.id, currentUser, channel.voice_mode
     )
+    const { leftSidebarInline } = useLayoutBreakpoints()
+    const { setLeftSidebarOpen } = useUI()
+
+    // Joining shows VoiceBar/the voice panel in the main pane, underneath a
+    // drawer — close it. Leaving/muting only change in-sidebar state, so
+    // they don't.
+    const joinAndCloseDrawer = () => {
+        if (!leftSidebarInline) setLeftSidebarOpen(false)
+        void join()
+    }
 
     // useVoiceChannel's `participants` deliberately excludes the current user (so
     // VoiceChannelPanel/VoiceBar can render "you" separately from the roster) — the
@@ -58,7 +70,7 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
                         // call the moment you land back on its own page, which reads as
                         // the sidebar randomly kicking you out. Leaving still has its own
                         // explicit affordance — the hover button below.
-                        if (!isActive) void join()
+                        if (!isActive) joinAndCloseDrawer()
                     }}
                     title={isActive ? undefined : 'Double-click to join voice'}
                     className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
@@ -74,7 +86,7 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
                         if (isActive) {
                             leave()
                         } else {
-                            void join()
+                            joinAndCloseDrawer()
                         }
                     }}
                     title={isActive ? 'Leave voice' : 'Join voice'}

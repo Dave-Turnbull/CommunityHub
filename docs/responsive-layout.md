@@ -51,9 +51,10 @@ A drawer closes on any of:
 - Clicking its backdrop.
 - Pressing Escape (a `keydown` listener scoped to the open `Drawer`).
 - Navigating to a new page (`AppShell` subscribes to Inertia's `router.on('navigate', …)`
-  while `leftSidebarInline` is false, and closes the left drawer on every
-  navigation — this only applies to the left sidebar, since navigating is how
-  a user picks a channel/DM from it).
+  and closes whichever drawer is currently non-inline — the left sidebar
+  because navigating is how a user picks a channel/DM from it, and the member
+  list because a navigation elsewhere should never leave a stale drawer open
+  over the new page).
 
 Opening either drawer is a `useUI` store action (`setLeftSidebarOpen`,
 `toggleLeftSidebar`, `setMemberListOpen`) — no component reads breakpoints
