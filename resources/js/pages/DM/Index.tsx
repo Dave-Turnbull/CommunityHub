@@ -19,7 +19,7 @@ export default function DMIndex({ auth, rooms, conversations, recentCustomStatus
                 sidebar={<DMSidebar conversations={conversations} currentUser={auth.user} recentCustomStatuses={recentCustomStatuses} />}
                 wrapMain={false}
             >
-                <div className="flex-1 flex flex-col min-h-0">
+                <div className="flex-1 flex flex-col min-h-0 min-w-0">
                     {!leftSidebarInline && (
                         <div className="h-12 px-4 flex items-center border-b border-third flex-shrink-0">
                             <SidebarToggleButton />
