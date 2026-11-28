@@ -76,25 +76,26 @@ above (toggle button, backdrop, Escape, navigation), attached by `AppShell`
 whenever either drawer isn't inline. Listeners are passive and attach
 nothing when disabled.
 
-- **Open** requires the touch to start within `EDGE_ZONE` (24px) of a screen
-  edge: starting at the left edge and moving right opens the left sidebar;
-  starting at the right edge and moving left opens the member list. The
-  edge-zone requirement is deliberate — without it, a horizontal swipe
-  anywhere in content (code blocks, image strips, the notification filter
-  row) would get hijacked as a drawer gesture.
-- **Close** has no edge requirement — a swipe anywhere moving toward an open
-  drawer's edge (leftward closes the left drawer, rightward closes the
-  right one) closes it, since the open drawer + backdrop already cover the
-  screen.
+- **Open** is an anywhere-on-screen horizontal swipe: right-to-left opens
+  the left sidebar, left-to-right opens the member list. An edge-anchored
+  variant was tried first and does not work on real devices — iOS
+  back/forward and Android gesture navigation own the outermost strip of
+  the screen, so touches starting there rarely reach the page.
+- Content that legitimately scrolls on x is protected instead by a guard:
+  a gesture starting inside an element whose `overflow-x` is
+  `auto`/`scroll` and whose content actually overflows (code blocks, the
+  notification filter strip, tab bars) is ignored entirely.
+- **Close** is the mirror direction while a drawer is open: left-to-right
+  closes the left sidebar, right-to-left closes the member list.
 - A gesture commits at `COMMIT` (60px) of horizontal travel, triggered at
   threshold-crossing during `touchmove` rather than waiting for
-  `touchend`. Axis lock: within the first `AXIS_LOCK` (10px) of movement, if
-  vertical displacement exceeds horizontal the gesture is abandoned for the
-  rest of that touch — it's a scroll, not a drawer swipe.
+  `touchend`, and fires at most once per touch. Axis lock: within the
+  first `AXIS_LOCK` (10px) of movement, if vertical displacement exceeds
+  horizontal the gesture is abandoned for the rest of that touch — it's a
+  scroll, not a drawer swipe.
 - Multi-touch is ignored. If a drawer is open, the gesture is always
   interpreted as a close candidate first; opening is only considered when
-  both drawers are closed — so if both are somehow open at once, a leftward
-  swipe closes the left drawer rather than opening the right one.
+  both drawers are closed.
 - The open-direction mapping is centralized in one small function
   (`resolveOpenTarget`) so it can be flipped later without touching the
   gesture state machine.
