@@ -49,8 +49,18 @@ export default function ChannelShow({
     const descriptor = channelTypeDescriptor(channel.type)
     const Content = descriptor.Content
 
-    const { memberListOpen, toggleMemberList } = useUI()
+    const { memberListOpen, toggleMemberList, setLeftSidebarOpen } = useUI()
     const { leftSidebarInline } = useLayoutBreakpoints()
+
+    // A sidebar affordance that only swaps `mainView` (Roles, + Add channel,
+    // Invite people, ⚙ Room settings) doesn't navigate, so AppShell's
+    // navigate-closes-the-drawer handling never fires — close it ourselves
+    // when it's a drawer, since the panel it opens renders in the main pane
+    // underneath it.
+    const closeDrawerThen = (fn: () => void) => () => {
+        if (!leftSidebarInline) setLeftSidebarOpen(false)
+        fn()
+    }
     const { addChannel } = useChannels()
     const channelName = useChannels((s) => s.channels[room.id]?.find((c) => c.id === channel.id)?.name ?? channel.name)
 
@@ -98,10 +108,10 @@ export default function ChannelShow({
                         creatableChannelTypes={creatable_channel_types}
                         canManageRoles={can_manage_roles}
                         canManageChannels={can_manage_channels}
-                        onSelectRoles={() => setMainView({ type: 'roles' })}
-                        onSelectCreateChannel={() => setMainView({ type: 'create-channel' })}
-                        onSelectInvite={() => setMainView({ type: 'invite' })}
-                        onSelectRoomSettings={() => setMainView({ type: 'room-settings' })}
+                        onSelectRoles={closeDrawerThen(() => setMainView({ type: 'roles' }))}
+                        onSelectCreateChannel={closeDrawerThen(() => setMainView({ type: 'create-channel' }))}
+                        onSelectInvite={closeDrawerThen(() => setMainView({ type: 'invite' }))}
+                        onSelectRoomSettings={closeDrawerThen(() => setMainView({ type: 'room-settings' }))}
                     />
                 }
                 rightPanel={

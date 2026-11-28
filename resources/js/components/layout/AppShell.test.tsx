@@ -183,6 +183,21 @@ describe('AppShell', () => {
             expect(useUI.getState().leftSidebarOpen).toBe(false)
         })
 
+        it('makes the drawer content stretch to full height, not just its own content size', () => {
+            setBreakpoints({ leftSidebarInline: false })
+            useUI.setState({ leftSidebarOpen: true })
+
+            render(
+                <AppShell roomRail={<div />} sidebar={<div data-testid="sidebar" />}>
+                    <div />
+                </AppShell>,
+            )
+
+            const wrapper = screen.getByTestId('sidebar').parentElement as HTMLElement
+            expect(wrapper).toHaveClass('h-full', 'flex')
+            expect(wrapper).not.toHaveClass('flex-col')
+        })
+
         it('renders the member list as a right drawer when not inline', () => {
             setBreakpoints({ memberListInline: false })
             useUI.setState({ memberListOpen: true })
@@ -239,6 +254,36 @@ describe('AppShell', () => {
             expect(useUI.getState().leftSidebarOpen).toBe(true)
             navigateHandlers.forEach((handler) => handler())
             expect(useUI.getState().leftSidebarOpen).toBe(false)
+        })
+
+        it('closes the right (member list) drawer on an Inertia navigate event', () => {
+            setBreakpoints({ leftSidebarInline: true, memberListInline: false })
+            useUI.setState({ leftSidebarOpen: false, memberListOpen: true })
+
+            render(
+                <AppShell roomRail={<div />} sidebar={<div />} rightPanel={<div data-testid="right-panel" />}>
+                    <div />
+                </AppShell>,
+            )
+
+            expect(useUI.getState().memberListOpen).toBe(true)
+            navigateHandlers.forEach((handler) => handler())
+            expect(useUI.getState().memberListOpen).toBe(false)
+        })
+
+        it('leaves an inline member list untouched on navigate', () => {
+            setBreakpoints({ leftSidebarInline: false, memberListInline: true })
+            useUI.setState({ leftSidebarOpen: true, memberListOpen: true })
+
+            render(
+                <AppShell roomRail={<div />} sidebar={<div />} rightPanel={<div data-testid="right-panel" />}>
+                    <div />
+                </AppShell>,
+            )
+
+            navigateHandlers.forEach((handler) => handler())
+            expect(useUI.getState().leftSidebarOpen).toBe(false)
+            expect(useUI.getState().memberListOpen).toBe(true)
         })
     })
 })

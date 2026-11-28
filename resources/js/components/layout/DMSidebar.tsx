@@ -4,6 +4,8 @@ import { Link } from '@inertiajs/react'
 import { Avatar } from '@/components/ui/Avatar'
 import { NewConversationModal } from '@/components/messages/NewConversationModal'
 import { UserPanel } from './UserPanel'
+import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
+import { useUI } from '@/stores'
 import type { Conversation, RecentCustomStatus, User } from '@/types'
 
 interface Props {
@@ -23,6 +25,16 @@ function title(c: Conversation, meId: string): string {
 
 export function DMSidebar({ conversations, currentUser, recentCustomStatuses, activeConversationId }: Props) {
     const [composing, setComposing] = useState(false)
+    const { leftSidebarInline } = useLayoutBreakpoints()
+    const { setLeftSidebarOpen } = useUI()
+
+    // The modal renders above the drawer's z-index — leaving the drawer open
+    // behind it is still wrong, since it's the main-pane surface this
+    // affordance opens.
+    const openComposing = () => {
+        if (!leftSidebarInline) setLeftSidebarOpen(false)
+        setComposing(true)
+    }
 
     const dms    = conversations.filter((c) => c.type === 'dm')
     const groups = conversations.filter((c) => c.type === 'group')
@@ -87,7 +99,7 @@ export function DMSidebar({ conversations, currentUser, recentCustomStatuses, ac
             <div className="h-12 px-3 flex items-center justify-between border-b border-third flex-shrink-0">
                 <span className="font-semibold text-text-primary">Messages</span>
                 <button
-                    onClick={() => setComposing(true)}
+                    onClick={openComposing}
                     title="New message"
                     className="text-text-muted hover:text-text-primary transition-colors duration-100 flex-shrink-0"
                 >

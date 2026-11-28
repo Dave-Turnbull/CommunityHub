@@ -147,8 +147,8 @@ export function RoleCard({
 
     return (
         <div className="bg-second rounded-lg p-5 mb-4">
-            <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
                     {onMove && (
                         <div className="flex flex-col -my-1 mr-1">
                             <button

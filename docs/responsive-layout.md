@@ -51,9 +51,10 @@ A drawer closes on any of:
 - Clicking its backdrop.
 - Pressing Escape (a `keydown` listener scoped to the open `Drawer`).
 - Navigating to a new page (`AppShell` subscribes to Inertia's `router.on('navigate', …)`
-  while `leftSidebarInline` is false, and closes the left drawer on every
-  navigation — this only applies to the left sidebar, since navigating is how
-  a user picks a channel/DM from it).
+  and closes whichever drawer is currently non-inline — the left sidebar
+  because navigating is how a user picks a channel/DM from it, and the member
+  list because a navigation elsewhere should never leave a stale drawer open
+  over the new page).
 
 Opening either drawer is a `useUI` store action (`setLeftSidebarOpen`,
 `toggleLeftSidebar`, `setMemberListOpen`) — no component reads breakpoints
@@ -70,8 +71,30 @@ from the existing per-page "members" affordance already wired to
 
 ## Swipe gestures
 
-Deliberately not implemented. Drawers open and close only through explicit
-controls (toggle button, backdrop, Escape, navigation) — no `touchstart`/
-`touchmove` tracking, no edge-swipe-to-open. Keeps the drawer's open/close
-surface small and avoids conflicting with native browser back-swipe gestures
-on mobile.
+`hooks/useEdgeSwipe.ts` adds touch gestures on top of the explicit controls
+above (toggle button, backdrop, Escape, navigation), attached by `AppShell`
+whenever either drawer isn't inline. Listeners are passive and attach
+nothing when disabled.
+
+- **Open** requires the touch to start within `EDGE_ZONE` (24px) of a screen
+  edge: starting at the left edge and moving right opens the left sidebar;
+  starting at the right edge and moving left opens the member list. The
+  edge-zone requirement is deliberate — without it, a horizontal swipe
+  anywhere in content (code blocks, image strips, the notification filter
+  row) would get hijacked as a drawer gesture.
+- **Close** has no edge requirement — a swipe anywhere moving toward an open
+  drawer's edge (leftward closes the left drawer, rightward closes the
+  right one) closes it, since the open drawer + backdrop already cover the
+  screen.
+- A gesture commits at `COMMIT` (60px) of horizontal travel, triggered at
+  threshold-crossing during `touchmove` rather than waiting for
+  `touchend`. Axis lock: within the first `AXIS_LOCK` (10px) of movement, if
+  vertical displacement exceeds horizontal the gesture is abandoned for the
+  rest of that touch — it's a scroll, not a drawer swipe.
+- Multi-touch is ignored. If a drawer is open, the gesture is always
+  interpreted as a close candidate first; opening is only considered when
+  both drawers are closed — so if both are somehow open at once, a leftward
+  swipe closes the left drawer rather than opening the right one.
+- The open-direction mapping is centralized in one small function
+  (`resolveOpenTarget`) so it can be flipped later without touching the
+  gesture state machine.

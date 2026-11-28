@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { forwardRef } from 'react'
+import type { ReactNode } from 'react'
+import ChannelShow from '@/pages/Channels/Show'
+import { useUI } from '@/stores'
+import type { Channel, ChannelPageProps, Room, User } from '@/types'
+
+vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
+    Link: forwardRef<HTMLAnchorElement, { href: string; className?: string; children: ReactNode }>(
+        ({ href, className, children }, ref) => (
+            <a href={href} className={className} onClick={(e) => e.preventDefault()} ref={ref}>
+                {children}
+            </a>
+        ),
+    ),
+    router: { on: () => () => {}, visit: vi.fn() },
+}))
+
+const breakpoints = { leftSidebarInline: false, memberListInline: true, memberListDefaultOpen: true }
+
+vi.mock('@/hooks/useBreakpoint', () => ({
+    useLayoutBreakpoints: () => breakpoints,
+}))
+
+vi.mock('@/services/api', () => ({
+    focusChannel: vi.fn(),
+    blurChannel: vi.fn(),
+    markChannelRead: vi.fn(),
+    markConversationRead: vi.fn(),
+    updateChannel: vi.fn(),
+    reorderChannels: vi.fn(),
+    deleteChannel: vi.fn(),
+}))
+
+vi.mock('@/services/echo', () => ({
+    subscribeRoomChannels: vi.fn(() => () => {}),
+}))
+
+vi.mock('@/services/channelTypes', () => ({
+    channelTypeDescriptor: () => ({
+        key: 'text', label: 'Text Channels', icon: '#', order: 0, category: 'standard', description: '',
+        isTextCapable: true, Content: () => <div data-testid="channel-content" />,
+    }),
+    isTextCapableChannelType: () => true,
+    orderedTypesIn: (types: string[]) => [...new Set(types)],
+}))
+
+vi.mock('@/components/layout/MemberList', () => ({ MemberList: () => null }))
+vi.mock('@/components/layout/ChannelPermissionsPanel', () => ({ ChannelPermissionsPanel: () => null }))
+vi.mock('@/components/layout/CreateChannelPanel', () => ({ CreateChannelPanel: () => null }))
+vi.mock('@/components/layout/InvitePanel', () => ({ InvitePanel: () => null }))
+vi.mock('@/components/layout/RoomSettingsPanel', () => ({ RoomSettingsPanel: () => null }))
+vi.mock('@/components/roles/RoomRolesPanel', () => ({ RoomRolesPanel: () => <div data-testid="roles-panel" /> }))
+vi.mock('@/components/layout/UserPanel', () => ({ UserPanel: () => null }))
+vi.mock('@/components/layout/SidebarToggleButton', () => ({ SidebarToggleButton: () => null }))
+vi.mock('@/components/layout/RoomRail', () => ({ RoomRail: () => null }))
+
+const currentUser: User = { id: 'user-1', username: 'alice', display_name: 'Alice', avatar_url: null, status: 'online' }
+
+const channel: Channel = {
+    id: 'chan-1', room_id: 'room-1', name: 'general', type: 'text', topic: null, position: 0,
+    voice_mode: 'auto', settings: null,
+}
+
+const room: Room = { id: 'room-1', name: 'Room', icon_url: null, channels: [channel], roles: [] } as unknown as Room
+
+function baseProps(): ChannelPageProps {
+    return {
+        appName: 'CommunityHub',
+        maxUploadSizeBytes: 100_000_000,
+        auth: { user: currentUser },
+        rooms: [room],
+        conversations: [],
+        recentCustomStatuses: [],
+        registrationPaths: { manual: true, emailInvite: false, oauth: false },
+        authentikEnabled: false,
+        flash: {},
+        room,
+        channel,
+        members: [],
+        custom_emojis: [],
+        messages: null,
+        highlight_message_id: null,
+        creatable_channel_types: [],
+        can_manage_roles: true,
+        can_manage_channels: false,
+        can_manage_channel_visibility: false,
+        can_manage_members: false,
+        can_ban_members: false,
+        can_manage_room: false,
+        can_delete_room: false,
+    }
+}
+
+describe('Channels/Show — drawer dismissal on mainView-swapping affordances', () => {
+    beforeEach(() => {
+        breakpoints.leftSidebarInline = false
+        useUI.setState({ leftSidebarOpen: true, memberListOpen: true })
+    })
+
+    afterEach(() => {
+        vi.clearAllMocks()
+    })
+
+    it('closes the left drawer when Roles is selected while the sidebar is a drawer', async () => {
+        const user = userEvent.setup()
+        render(<ChannelShow {...baseProps()} />)
+
+        await user.click(screen.getByTitle('Manage roles'))
+
+        expect(useUI.getState().leftSidebarOpen).toBe(false)
+        expect(screen.getByTestId('roles-panel')).toBeInTheDocument()
+    })
+
+    it('does not touch the drawer state when the sidebar is already inline', async () => {
+        breakpoints.leftSidebarInline = true
+        const user = userEvent.setup()
+        render(<ChannelShow {...baseProps()} />)
+
+        await user.click(screen.getByTitle('Manage roles'))
+
+        expect(useUI.getState().leftSidebarOpen).toBe(true)
+        expect(screen.getByTestId('roles-panel')).toBeInTheDocument()
+    })
+})

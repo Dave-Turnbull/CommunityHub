@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { router } from '@inertiajs/react'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
+import { useEdgeSwipe } from '@/hooks/useEdgeSwipe'
 import { useUI } from '@/stores'
 
 interface AppShellProps {
@@ -31,7 +32,7 @@ function Drawer({ side, onClose, children }: { side: 'left' | 'right'; onClose: 
             <div
                 className={`fixed inset-y-0 top-room-rail z-40 shadow-lg ${side === 'left' ? 'left-0' : 'right-0'}`}
             >
-                <div className="h-full flex flex-col">{children}</div>
+                <div className="h-full flex">{children}</div>
             </div>
         </>
     )
@@ -61,12 +62,26 @@ export function AppShell({ roomRail, sidebar, children, rightPanel = null, wrapM
     }, [memberListDefaultOpen, setMemberListOpen])
 
     useEffect(() => {
-        if (leftSidebarInline) return
-        return router.on('navigate', () => setLeftSidebarOpen(false))
-    }, [leftSidebarInline, setLeftSidebarOpen])
+        return router.on('navigate', () => {
+            if (!leftSidebarInline) setLeftSidebarOpen(false)
+            if (!memberListInline) setMemberListOpen(false)
+        })
+    }, [leftSidebarInline, memberListInline, setLeftSidebarOpen, setMemberListOpen])
 
     const showLeftDrawer = !leftSidebarInline && leftSidebarOpen
     const showRightDrawer = !memberListInline && memberListOpen && !!rightPanel
+
+    useEdgeSwipe({
+        enabled: !leftSidebarInline || !memberListInline,
+        leftOpen: showLeftDrawer,
+        rightOpen: showRightDrawer,
+        onOpenLeft: () => setLeftSidebarOpen(true),
+        onOpenRight: () => {
+            if (rightPanel) setMemberListOpen(true)
+        },
+        onCloseLeft: () => setLeftSidebarOpen(false),
+        onCloseRight: () => setMemberListOpen(false),
+    })
 
     return (
         <div className="flex flex-col h-screen">

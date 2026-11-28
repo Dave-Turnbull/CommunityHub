@@ -115,7 +115,7 @@ export function NotificationFeed({ userId }: { userId: string }) {
                 )}
             </div>
 
-            <div className="flex items-center gap-2 px-6 py-3 border-b border-third overflow-x-auto flex-shrink-0">
+            <div className="min-w-0 flex items-center gap-2 px-6 py-3 border-b border-third overflow-x-auto flex-nowrap flex-shrink-0">
                 <FilterChip active={filter === 'all'} onClick={() => setFilter('all')}>All</FilterChip>
                 {enabledCategories.map((category) => (
                     <FilterChip key={category} active={filter === category} onClick={() => setFilter(category)}>
