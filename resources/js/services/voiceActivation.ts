@@ -114,6 +114,25 @@ export function startVoiceActivation(
     getTimeoutMs: () => number | null = () => null
 ): VoiceActivationHandle {
     const context = new AudioContext()
+    // Mobile browsers start an AudioContext 'suspended' when its creation no
+    // longer counts as being inside the join click (joinVoice awaits several
+    // fetches and getUserMedia first) — a suspended context analyses pure
+    // silence, so the gate and the speaking ring never react. resume() only
+    // sticks during a user gesture on iOS, so keep retrying on interactions
+    // until the context actually runs.
+    const resumeOnGesture = () => { void context.resume() }
+    const removeResumeListeners = () => {
+        document.removeEventListener('pointerdown', resumeOnGesture)
+        document.removeEventListener('keydown', resumeOnGesture)
+    }
+    if (context.state === 'suspended') {
+        void context.resume()
+        document.addEventListener('pointerdown', resumeOnGesture)
+        document.addEventListener('keydown', resumeOnGesture)
+        context.addEventListener('statechange', () => {
+            if (context.state === 'running') removeResumeListeners()
+        })
+    }
     const analyser = context.createAnalyser()
     analyser.fftSize = 512
     context.createMediaStreamSource(stream).connect(analyser)
@@ -149,6 +168,7 @@ export function startVoiceActivation(
     return {
         stop() {
             cancelAnimationFrame(raf)
+            removeResumeListeners()
             context.close()
         },
     }

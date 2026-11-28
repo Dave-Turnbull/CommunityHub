@@ -306,13 +306,22 @@ services:
     # The denied-peer-ip list stops authenticated clients from allocating
     # relays that target private/special address ranges — without it, coturn
     # is a proxy from the internet into whatever networks this host can
-    # reach. Real calls are unaffected: ICE just skips the denied candidate
-    # pairs and connects via the public ones. Keep the image pinned — the
-    # deny rules' robustness (e.g. against IPv4-mapped-IPv6 bypasses) is
-    # version-dependent, so bump deliberately, not via :latest.
+    # reach. Keep the image pinned — the deny rules' robustness (e.g. against
+    # IPv4-mapped-IPv6 bypasses) is version-dependent, so bump deliberately,
+    # not via :latest.
     # --external-ip: the image's entrypoint evaluates $(...) in each arg, so
-    # the default is resolved at container start; `$$` is compose's escape for
-    # that literal `$`. See the voice note at the top of this file.
+    # both halves are resolved at container start; `$$` is compose's escape
+    # for that literal `$`. See the voice note at the top of this file.
+    # The `/$$(hostname -i)` private half is REQUIRED alongside the deny
+    # list: coturn reverse-maps a requested peer address equal to the public
+    # IP back to the private half before checking permissions, and the X/Y
+    # form whitelists that private address ("Whitelisting external-ip
+    # private part" in the logs). With only the public half, that reverse-
+    # mapped address is the container IP, which the 172.16/12 deny rule
+    # 403s — killing every candidate pair that targets this host's own
+    # public IP: relay<->relay always, and srflx/relay pairs whenever both
+    # clients sit behind the same NAT as the server (e.g. two devices on the
+    # host's own LAN).
     command: >
       -n --log-file=stdout --fingerprint
       --listening-port=${TURN_PORT:-3478}
@@ -320,7 +329,7 @@ services:
       --use-auth-secret
       --static-auth-secret=${TURN_SECRET:?set TURN_SECRET}
       --min-port=49160 --max-port=49200
-      --external-ip=${TURN_EXTERNAL_IP:-$$(detect-external-ip)}
+      --external-ip=${TURN_EXTERNAL_IP:-$$(detect-external-ip)}/$$(hostname -i)
       --no-cli
       --no-multicast-peers
       --denied-peer-ip=0.0.0.0-0.255.255.255

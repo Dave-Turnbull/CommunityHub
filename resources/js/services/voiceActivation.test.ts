@@ -10,9 +10,11 @@ function writeSamples(data: Uint8Array, amplitude: number): void {
     }
 }
 
-function stubAudioContext(amplitudes: number[]) {
+function stubAudioContext(amplitudes: number[], state?: string) {
     let call = 0
     const close = vi.fn()
+    const resume = vi.fn()
+    const listeners = new Map<string, () => void>()
     const analyser = {
         fftSize: 0,
         getByteTimeDomainData: vi.fn((data: Uint8Array) => {
@@ -21,9 +23,13 @@ function stubAudioContext(amplitudes: number[]) {
         }),
     }
     const audioContext = {
+        state,
         createAnalyser: vi.fn(() => analyser),
         createMediaStreamSource: vi.fn(() => ({ connect: vi.fn() })),
         close,
+        resume,
+        addEventListener: vi.fn((event: string, cb: () => void) => listeners.set(event, cb)),
+        removeEventListener: vi.fn(),
     }
     vi.stubGlobal('AudioContext', vi.fn().mockImplementation(function (this: unknown) {
         return audioContext
@@ -38,6 +44,9 @@ function stubAudioContext(amplitudes: number[]) {
 
     return {
         close,
+        resume,
+        audioContext,
+        listeners,
         // Runs the next scheduled frame, feeding the next amplitude in the
         // list. `timestamp`, when given, is what drives peak-hold decay
         // (services/audioLevel.ts's createPeakHold) — omit it (or call twice
@@ -63,6 +72,40 @@ function amplitudeForLevel(level: number): number {
 describe('voiceActivation', () => {
     afterEach(() => {
         vi.unstubAllGlobals()
+    })
+
+    it('resumes a suspended AudioContext and retries on user gestures until it runs (mobile)', () => {
+        const ctx = stubAudioContext([0.5], 'suspended')
+        const addSpy = vi.spyOn(document, 'addEventListener')
+        const removeSpy = vi.spyOn(document, 'removeEventListener')
+
+        const handle = startVoiceActivation({} as MediaStream, () => fixed(0), vi.fn())
+
+        expect(ctx.resume).toHaveBeenCalled()
+        expect(addSpy).toHaveBeenCalledWith('pointerdown', expect.any(Function))
+        expect(addSpy).toHaveBeenCalledWith('keydown', expect.any(Function))
+
+        // Once the context actually runs, the gesture listeners come off.
+        ;(ctx.audioContext as { state: string }).state = 'running'
+        ctx.listeners.get('statechange')?.()
+        expect(removeSpy).toHaveBeenCalledWith('pointerdown', expect.any(Function))
+
+        handle.stop()
+        addSpy.mockRestore()
+        removeSpy.mockRestore()
+    })
+
+    it('does not touch resume or gesture listeners when the context starts running', () => {
+        const ctx = stubAudioContext([0.5], 'running')
+        const addSpy = vi.spyOn(document, 'addEventListener')
+
+        const handle = startVoiceActivation({} as MediaStream, () => fixed(0), vi.fn())
+
+        expect(ctx.resume).not.toHaveBeenCalled()
+        expect(addSpy).not.toHaveBeenCalledWith('pointerdown', expect.any(Function))
+
+        handle.stop()
+        addSpy.mockRestore()
     })
 
     it('reports open regardless of level when the open threshold is 0 (always-on)', () => {
