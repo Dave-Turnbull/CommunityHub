@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-export const EDGE_ZONE = 24
 export const COMMIT = 60
 export const AXIS_LOCK = 10
 
@@ -20,26 +19,33 @@ type GestureState = {
     axisLocked: boolean
     abandoned: boolean
     consumed: boolean
-    fromLeftEdge: boolean
-    fromRightEdge: boolean
+}
+
+// Edge-anchored opening was tried first and doesn't work on real devices:
+// iOS back/forward and Android gesture navigation own the outermost strip of
+// the screen, so a touch starting there rarely reaches the page. Opening is
+// therefore an anywhere-on-screen horizontal swipe instead, and content that
+// legitimately scrolls on x is protected by hasHorizontalScrollAncestor.
+function hasHorizontalScrollAncestor(start: EventTarget | null): boolean {
+    let el = start instanceof Element ? start : null
+    while (el && el !== document.body) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+            const overflowX = getComputedStyle(el).overflowX
+            if (overflowX === 'auto' || overflowX === 'scroll') return true
+        }
+        el = el.parentElement
+    }
+    return false
 }
 
 /**
- * Edge-anchored swipe-to-open + swipe-to-close for the left sidebar / right
- * member-list drawers. Opening requires starting the touch within
- * `EDGE_ZONE` of the relevant screen edge — that's what keeps a horizontal
- * swipe inside content (code blocks, image strips, the notification filter
- * row) from being hijacked as a drawer gesture. Closing has no edge
- * requirement since the open drawer + backdrop already cover the screen.
- *
- * The open-direction mapping (left edge + rightward = open left, right edge
- * + leftward = open right) is centralized in `resolveOpenTarget` below so it
- * can be flipped in one place if it tests badly on-device.
+ * Swipe-to-open + swipe-to-close for the left sidebar / right member-list
+ * drawers. Direction mapping: swiping right-to-left opens the left sidebar,
+ * left-to-right opens the member list; the mirror direction closes, and with
+ * a drawer open closing always wins over opening the other one.
  */
-function resolveOpenTarget(fromLeftEdge: boolean, fromRightEdge: boolean, dx: number): 'left' | 'right' | null {
-    if (fromLeftEdge && dx > 0) return 'left'
-    if (fromRightEdge && dx < 0) return 'right'
-    return null
+function resolveOpenTarget(dx: number): 'left' | 'right' {
+    return dx < 0 ? 'left' : 'right'
 }
 
 export function useEdgeSwipe({
@@ -59,7 +65,7 @@ export function useEdgeSwipe({
         if (!enabled) return
 
         const handleTouchStart = (e: TouchEvent) => {
-            if (e.touches.length !== 1) {
+            if (e.touches.length !== 1 || hasHorizontalScrollAncestor(e.target)) {
                 gesture.current = null
                 return
             }
@@ -70,8 +76,6 @@ export function useEdgeSwipe({
                 axisLocked: false,
                 abandoned: false,
                 consumed: false,
-                fromLeftEdge: touch.clientX <= EDGE_ZONE,
-                fromRightEdge: touch.clientX >= window.innerWidth - EDGE_ZONE,
             }
         }
 
@@ -101,24 +105,22 @@ export function useEdgeSwipe({
             const { leftOpen: isLeftOpen, rightOpen: isRightOpen, onOpenLeft: openLeft, onOpenRight: openRight, onCloseLeft: closeLeft, onCloseRight: closeRight } = latest.current
 
             if (isLeftOpen || isRightOpen) {
-                if (dx < 0 && isLeftOpen) {
+                if (dx > 0 && isLeftOpen) {
                     closeLeft()
                     state.consumed = true
-                } else if (dx > 0 && isRightOpen) {
+                } else if (dx < 0 && isRightOpen) {
                     closeRight()
                     state.consumed = true
                 }
                 return
             }
 
-            const target = resolveOpenTarget(state.fromLeftEdge, state.fromRightEdge, dx)
-            if (target === 'left') {
+            if (resolveOpenTarget(dx) === 'left') {
                 openLeft()
-                state.consumed = true
-            } else if (target === 'right') {
+            } else {
                 openRight()
-                state.consumed = true
             }
+            state.consumed = true
         }
 
         const handleTouchEnd = () => {
