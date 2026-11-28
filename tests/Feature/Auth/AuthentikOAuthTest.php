@@ -68,6 +68,7 @@ class AuthentikOAuthTest extends TestCase
 
         $response->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
+        $this->assertSame('online', $user->refresh()->status);
     }
 
     public function test_a_matching_email_with_no_linked_identity_requires_manual_link(): void
@@ -90,6 +91,7 @@ class AuthentikOAuthTest extends TestCase
         $link->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
         $this->assertDatabaseHas('user_oauth_identities', ['user_id' => $user->id, 'provider_user_id' => 'sub-123']);
+        $this->assertSame('online', $user->refresh()->status);
     }
 
     public function test_an_incorrect_password_on_the_link_step_is_rejected(): void
@@ -121,6 +123,7 @@ class AuthentikOAuthTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertNull($user->password);
         $this->assertDatabaseHas('user_oauth_identities', ['user_id' => $user->id, 'provider_user_id' => 'sub-123']);
+        $this->assertSame('online', $user->refresh()->status);
     }
 
     public function test_a_provisioned_account_joins_the_default_room_and_lands_in_it(): void
