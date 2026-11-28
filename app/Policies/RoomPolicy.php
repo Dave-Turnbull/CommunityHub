@@ -43,4 +43,10 @@ class RoomPolicy
     {
         return $room->owner_id === $user->id;
     }
+
+    /** Whether $user may view/edit $room's room-level notification defaults — see docs/notifications.md. */
+    public function manageNotificationDefaults(User $user, Room $room): bool
+    {
+        return PermissionChecker::can($user, Permission::ManageRoom, $room);
+    }
 }

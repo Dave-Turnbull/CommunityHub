@@ -23,8 +23,10 @@ class NotificationPreference extends Model
 
     /**
      * The only categories that exist today, at the user (global) level.
-     * Room-by-room and channel-by-channel categories/defaults are planned
-     * but not implemented — see CLAUDE.md "## Planned work".
+     * `room_message` and `mention` also support a per-user-per-channel
+     * override (ChannelNotificationSetting) and a room-level default
+     * (RoomNotificationDefault) — see `for()`'s resolution order and
+     * docs/notifications.md's "Preferences".
      */
     public const DEFAULTS = [
         'room_invite'    => ['email' => true,  'in_app' => true],
@@ -48,14 +50,50 @@ class NotificationPreference extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** Effective preference for a user/category: their override, or the default. */
-    public static function for(string $userId, string $category): array
+    /**
+     * Effective preference for a user/category. Resolution order, most to
+     * least specific:
+     *   1. the user's channel override ($channel given)
+     *   2. the user's global override row
+     *   3. the room default, keyed by $channel->room_id ($channel given)
+     *   4. DEFAULTS
+     * IN_APP_LOCKED is a floor applied on top regardless of which tier
+     * resolved. See docs/notifications.md's "Preferences".
+     */
+    public static function for(string $userId, string $category, ?Channel $channel = null): array
     {
-        $override = static::where('user_id', $userId)->where('category', $category)->first();
+        $preference = null;
 
-        $preference = $override
-            ? ['email' => $override->email, 'in_app' => $override->in_app]
-            : static::DEFAULTS[$category];
+        if ($channel !== null) {
+            $channelOverride = ChannelNotificationSetting::where('user_id', $userId)
+                ->where('channel_id', $channel->id)
+                ->where('category', $category)
+                ->first();
+
+            if ($channelOverride) {
+                $preference = ['email' => $channelOverride->email, 'in_app' => $channelOverride->in_app];
+            }
+        }
+
+        if ($preference === null) {
+            $override = static::where('user_id', $userId)->where('category', $category)->first();
+
+            if ($override) {
+                $preference = ['email' => $override->email, 'in_app' => $override->in_app];
+            }
+        }
+
+        if ($preference === null && $channel !== null) {
+            $roomDefault = RoomNotificationDefault::where('room_id', $channel->room_id)
+                ->where('category', $category)
+                ->first();
+
+            if ($roomDefault) {
+                $preference = ['email' => $roomDefault->email, 'in_app' => $roomDefault->in_app];
+            }
+        }
+
+        $preference ??= static::DEFAULTS[$category];
 
         if (in_array($category, static::IN_APP_LOCKED, true)) {
             $preference['in_app'] = true;

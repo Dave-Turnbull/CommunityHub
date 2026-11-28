@@ -503,7 +503,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $channel);
         }
     }
 
@@ -562,7 +562,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $channel);
         }
 
         return $targetIds;

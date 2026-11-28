@@ -72,15 +72,55 @@ before calling `Notification::notify()`.
 `NotificationPreference` (`app/Models/NotificationPreference.php`) is a sparse override
 table, not a fully-seeded one — a user with zero rows gets `NotificationPreference::DEFAULTS`
 for every category; a row only exists once they have changed something.
-`NotificationPreference::for($userId, $category)` resolves the effective `{email,
-in_app}` pair (override-or-default) and is what both `Notification::notify()` (gates
-the `in_app` row+broadcast) and `RoomInviteController::store` (gates the `Mail::send`)
-consult. There is no separate "send the email" pathway for other categories yet.
+`NotificationPreference::for($userId, $category, ?$channel)` resolves the effective
+`{email, in_app}` pair and is what both `Notification::notify()` (gates the `in_app`
+row+broadcast) and `RoomInviteController::store` (gates the `Mail::send`) consult.
+There is no separate "send the email" pathway for other categories yet.
 
 API: `GET/PUT /api/notification-preferences` (`NotificationPreferenceController`,
 delegating to `UserSettingsService` — see `docs/service-layer.md`). Frontend panel:
 `components/settings/NotificationPreferences.tsx`, rendered inside `Settings/Index.tsx`'s
 "Notifications" tab.
+
+### Channel overrides and room defaults
+
+The two channel-scoped categories (`room_message`, `mention`) support two further
+tiers of override, both scoped to just those two categories:
+
+- `ChannelNotificationSetting` — a per-user-per-channel override
+  (`user_id`, `channel_id`, `category`, unique together).
+- `RoomNotificationDefault` — a room-wide fallback (`room_id`, `category`, unique
+  together), set by whoever can manage the room.
+
+`NotificationPreference::for()`'s resolution order, most to least specific, when a
+`$channel` is given:
+
+1. the user's `ChannelNotificationSetting` row for that channel/category
+2. the user's global `NotificationPreference` override
+3. the room's `RoomNotificationDefault`, keyed by `$channel->room_id`
+4. `NotificationPreference::DEFAULTS`
+
+`IN_APP_LOCKED` is a floor applied on top of whichever tier resolved, same as before.
+`Notification::notify()` takes an optional `?Channel $channel` and threads it straight
+into `NotificationPreference::for()`, so `TextMessageService`'s `notifyOtherRoomMembers`
+and `notifyMentions` pass the channel through — the single gate both still go through.
+
+API:
+- `GET/PUT /api/channels/{channel}/notification-settings`,
+  `DELETE /api/channels/{channel}/notification-settings/{category}` —
+  `ChannelNotificationSettingController`, delegating to
+  `NotificationSettingsService`. Any room member with visibility into the channel
+  (mirrors `ReadMarkerService::markChannelRead`'s authorize pattern). GET returns
+  `{ overrides: {category: {email,in_app}|null}, effective: {category: {email,in_app}} }`;
+  PUT/DELETE return the same shape after the write.
+- `GET/PUT /api/rooms/{room}/notification-defaults`,
+  `DELETE /api/rooms/{room}/notification-defaults/{category}` —
+  `RoomNotificationDefaultController`, gated by `RoomPolicy::manageNotificationDefaults`
+  (`Permission::ManageRoom`). Returns `{ defaults: {category: {email,in_app}|null} }`.
+
+`Web\ChannelController::show` exposes `can_manage_notification_defaults` (via
+`Gate::allows('manageNotificationDefaults', $room)`) alongside the page's other
+`can_*` room booleans.
 
 ### `direct_message`'s `in_app` cannot be turned off
 

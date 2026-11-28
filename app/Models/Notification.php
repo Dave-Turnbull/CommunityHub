@@ -33,11 +33,15 @@ class Notification extends Model
      * Creates and broadcasts an in-app notification — unless the recipient's
      * NotificationPreference for this category has in_app turned off, in
      * which case this is a no-op. $category doubles as the `type` column;
-     * see NotificationPreference::DEFAULTS for the valid values.
+     * see NotificationPreference::DEFAULTS for the valid values. $channel,
+     * when given, threads channel context into NotificationPreference::for()
+     * so a channel override/room default can take precedence over the
+     * user's global preference — the single gate every channel-scoped
+     * notification (room_message, mention) goes through.
      */
-    public static function notify(string $userId, string $category, array $data): ?self
+    public static function notify(string $userId, string $category, array $data, ?Channel $channel = null): ?self
     {
-        if (! NotificationPreference::for($userId, $category)['in_app']) {
+        if (! NotificationPreference::for($userId, $category, $channel)['in_app']) {
             return null;
         }
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChannelFocusController;
+use App\Http\Controllers\Api\ChannelNotificationSettingController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\InstanceSettingsController;
 use App\Http\Controllers\Api\MessageController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Api\RoleRoomCeilingController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomInviteController;
 use App\Http\Controllers\Api\RoomMemberController;
+use App\Http\Controllers\Api\RoomNotificationDefaultController;
 use App\Http\Controllers\Api\ServerInviteController;
 use App\Http\Controllers\Api\ThemePreferenceController;
 use App\Http\Controllers\Api\UploadController;
@@ -129,6 +131,17 @@ Route::middleware('auth')->group(function () {
     // Notification preferences
     Route::get('/notification-preferences', [NotificationPreferenceController::class, 'index']);
     Route::put('/notification-preferences', [NotificationPreferenceController::class, 'update']);
+
+    // Per-channel notification overrides — any room member with channel visibility,
+    // see NotificationSettingsService
+    Route::get('/channels/{channel}/notification-settings',             [ChannelNotificationSettingController::class, 'index']);
+    Route::put('/channels/{channel}/notification-settings',             [ChannelNotificationSettingController::class, 'update']);
+    Route::delete('/channels/{channel}/notification-settings/{category}', [ChannelNotificationSettingController::class, 'destroy']);
+
+    // Room-level notification defaults — gated by RoomPolicy::manageNotificationDefaults (ManageRoom)
+    Route::get('/rooms/{room}/notification-defaults',             [RoomNotificationDefaultController::class, 'index']);
+    Route::put('/rooms/{room}/notification-defaults',             [RoomNotificationDefaultController::class, 'update']);
+    Route::delete('/rooms/{room}/notification-defaults/{category}', [RoomNotificationDefaultController::class, 'destroy']);
 
     // Theme preference — Settings' Appearance panel, see App\Support\Theme\ThemeTokens
     Route::get('/theme-preference', [ThemePreferenceController::class, 'show']);

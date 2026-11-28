@@ -160,6 +160,12 @@ app/
                                ChannelFocusController is the focus/blur heartbeat
                                endpoint (see docs/notifications.md); ReadMarkerController
                                is channel/conversation mark-read (see docs/unread-counts.md);
+                               ChannelNotificationSettingController is
+                               index/update/destroy for a user's per-channel notification
+                               overrides, RoomNotificationDefaultController is the same
+                               trio for a room's notification defaults (gated by
+                               RoomPolicy::manageNotificationDefaults) — both delegate to
+                               NotificationSettingsService (see docs/notifications.md);
                                ConversationController
                                (distinct from Web\ConversationController) handles
                                candidates/resolve/store/addParticipants (see docs/
@@ -233,7 +239,13 @@ app/
                                only enforced when EnsureEmailIsVerifiedIfRequired's runtime
                                config check is on, see config/verification.php.
                                NotificationPreference/VoiceDevicePreference — see docs/
-                               notifications.md and docs/voice.md; ReadMarker (per-user
+                               notifications.md and docs/voice.md; ChannelNotificationSetting
+                               (per-user-per-channel notification override) and
+                               RoomNotificationDefault (room-wide notification fallback),
+                               both scoped to the `room_message`/`mention` categories, sit
+                               between NotificationPreference's global override and
+                               NotificationPreference::DEFAULTS in `for()`'s resolution
+                               chain — see docs/notifications.md; ReadMarker (per-user
                                last-read time per channel/conversation) — see docs/
                                unread-counts.md; Role/RolePermission/
                                RoleAssignment, ChannelRoleVisibility, RoomBan,
@@ -315,7 +327,10 @@ app/
                                AuthentikLoginService — OAuth identity resolution
                                (linked/linkable/provision), see docs/auth-and-sso.md;
                                ReadMarkerService — mark-read + set-based unread counts
-                               (conversations, channels, rooms), see docs/unread-counts.md
+                               (conversations, channels, rooms), see docs/unread-counts.md;
+                               NotificationSettingsService — per-user-per-channel
+                               notification overrides + room-level notification defaults,
+                               see docs/notifications.md
   Support/                    ChannelFocus (see docs/notifications.md); Permission/
                                PermissionChecker/PermissionCeiling (the last is the
                                grant-time "can only grant what you hold" primitive, room
@@ -1104,22 +1119,6 @@ mechanism this app doesn't have yet) and deserves its own explicit go-ahead.
   native path), a `push` boolean column (or a normalized per-endpoint table if a third
   endpoint makes the flat-boolean shape awkward), browser permission UX, and a
   service-worker or push-gateway integration this app has none of today.
-- **Room-level notification preference defaults.** A room's owner/host sets the
-  room's default `{email, in_app}` (and eventually `push`) per category for members
-  who haven't overridden it themselves — i.e. a middle layer between
-  `NotificationPreference::DEFAULTS` (hardcoded, global) and a user's own override
-  row. Needs a `room_notification_defaults`-shaped table keyed by `(room_id,
-  category)`, a settings surface scoped to `RoomPolicy` (probably a new policy method,
-  same pattern as `RoomPolicy::invite`), and a resolution order — user override →
-  room default → hardcoded default — added to `NotificationPreference::for()`.
-- **Channel-level notification preference overrides**, per user per channel, with
-  their own category set: `general_message` and `mention`. The mention mechanics
-  themselves exist now — `@username` parsing/rendering (`services/messageFormat.ts`/
-  `MessageContent`), composer autocomplete (`MessageInput`'s `mentionables`), and the
-  focus-suppressed `mention` notification category (`TextMessageService::
-  notifyMentions`, see `docs/notifications.md`) — so this item is only the
-  per-channel override layer. These sit below the room-level defaults above in the
-  same resolution chain: user's channel override → room default → hardcoded default.
 - **Remaining `Permission` cases getting real enforcement.** `ManageMessages`
   (delete/pin others' messages) and `ManageEmojis` are declared in `App\Support\
   Permission` but have no `PermissionChecker::can()` call site anywhere yet — see the

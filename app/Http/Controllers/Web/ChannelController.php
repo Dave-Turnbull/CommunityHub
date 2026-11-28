@@ -76,6 +76,7 @@ class ChannelController extends Controller
             // in the member list at all.
             'can_manage_members'               => PermissionChecker::can($user, Permission::ManageMembers, $room),
             'can_ban_members'                  => PermissionChecker::can($user, Permission::BanMembers, $room),
+            'can_manage_notification_defaults' => Gate::allows('manageNotificationDefaults', $room),
         ]);
     }
 }
