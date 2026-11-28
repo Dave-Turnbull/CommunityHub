@@ -920,7 +920,10 @@ short version, by group — read the full entry before touching adjacent code:
   period, live vs. captured-at-join settings, peak-hold metering, `null` as
   a meaningful stored value, the activation gate analysing a clone of the mic
   track rather than the track it disables, remote audio playback living at app
-  level (`VoiceAudioHost`) rather than in a page's component tree.
+  level (`VoiceAudioHost`) rather than in a page's component tree, coturn's
+  `--external-ip` needing the two-part `public/private` form alongside the
+  `--denied-peer-ip` list, an `AudioContext` created after an `await` starting
+  `suspended` on mobile.
 - **Status** (see also [docs/status.md](docs/status.md)) — presence events
   firing once per connection, the status/custom-status data-model history.
 - **Messages & pagination** (see also

@@ -513,6 +513,28 @@ old references/commit messages still resolve.
     `RemoteParticipantAudio` from a page or a call-UI component again — it ties
     playback to whichever page happens to be showing.
 
+56. **(#57) coturn's `--external-ip` must be the two-part `public/private` form when a
+    `--denied-peer-ip` list is in play.** With the public IP alone, coturn reverse-maps a
+    requested peer address equal to that IP back to the relay's local (container)
+    address before checking the peer ACL, and the `172.16/12` deny entry 403s it — every
+    `CreatePermission` targeting the server's own public IP fails. That is precisely the
+    address relay↔relay pairs always use, and the address same-NAT srflx candidates use
+    (two devices on the server's own LAN), so calls fail outright there while STUN
+    binding and TURN allocation both look healthy. Symptom: both participants in the
+    roster, connection quality stuck `unknown`, no audio. The `/$(hostname -i)` half
+    makes coturn whitelist the private address ("Whitelisting external-ip private part"
+    in the startup log). See voice.md's "Production relay".
+57. **(#58) An `AudioContext` created inside `joinVoice()` starts `suspended` on mobile.**
+    By the time `startVoiceActivation` constructs it, several awaited fetches and
+    `getUserMedia` have passed since the join tap, so the construction is outside the
+    gesture's activation window and mobile browsers suspend it. A suspended context
+    analyses pure silence — the send gate can never open past a non-zero threshold and
+    the self speaking ring never lights, desktop unaffected. `startVoiceActivation` now
+    calls `resume()` when it finds the context suspended and retries on
+    `pointerdown`/`keydown` (iOS only honors `resume()` during a gesture), dropping the
+    listeners once it runs or on `stop()`. Any new code creating an `AudioContext`
+    after an `await` must do the same.
+
 ## Status — see [status.md](status.md)
 
 44. **(#39) `.here()`/`.joining()` only ever fire once, at the moment a tab's own
