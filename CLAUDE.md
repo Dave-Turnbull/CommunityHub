@@ -1113,14 +1113,13 @@ mechanism this app doesn't have yet) and deserves its own explicit go-ahead.
   same pattern as `RoomPolicy::invite`), and a resolution order — user override →
   room default → hardcoded default — added to `NotificationPreference::for()`.
 - **Channel-level notification preference overrides**, per user per channel, with
-  their own category set: `general_message` and `mention` (the user's display name
-  or `@username` appears in the message content, Discord/social-style — this app's
-  `MessageInput`/message rendering has no @-mention parsing today either, that's a
-  prerequisite). These sit below the room-level defaults above in the same
-  resolution chain: user's channel override → room default → hardcoded default.
-  The focus-suppression piece doesn't need inventing when this lands — `mention` is
-  channel-scoped, so it should check `App\Support\ChannelFocus::isFocused()` before
-  notifying, the same way `room_message` does (see `docs/notifications.md`).
+  their own category set: `general_message` and `mention`. The mention mechanics
+  themselves exist now — `@username` parsing/rendering (`services/messageFormat.ts`/
+  `MessageContent`), composer autocomplete (`MessageInput`'s `mentionables`), and the
+  focus-suppressed `mention` notification category (`TextMessageService::
+  notifyMentions`, see `docs/notifications.md`) — so this item is only the
+  per-channel override layer. These sit below the room-level defaults above in the
+  same resolution chain: user's channel override → room default → hardcoded default.
 - **Remaining `Permission` cases getting real enforcement.** `ManageMessages`
   (delete/pin others' messages) and `ManageEmojis` are declared in `App\Support\
   Permission` but have no `PermissionChecker::can()` call site anywhere yet — see the
