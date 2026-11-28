@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { router } from '@inertiajs/react'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
+import { useEdgeSwipe } from '@/hooks/useEdgeSwipe'
 import { useUI } from '@/stores'
 
 interface AppShellProps {
@@ -69,6 +70,18 @@ export function AppShell({ roomRail, sidebar, children, rightPanel = null, wrapM
 
     const showLeftDrawer = !leftSidebarInline && leftSidebarOpen
     const showRightDrawer = !memberListInline && memberListOpen && !!rightPanel
+
+    useEdgeSwipe({
+        enabled: !leftSidebarInline || !memberListInline,
+        leftOpen: showLeftDrawer,
+        rightOpen: showRightDrawer,
+        onOpenLeft: () => setLeftSidebarOpen(true),
+        onOpenRight: () => {
+            if (rightPanel) setMemberListOpen(true)
+        },
+        onCloseLeft: () => setLeftSidebarOpen(false),
+        onCloseRight: () => setMemberListOpen(false),
+    })
 
     return (
         <div className="flex flex-col h-screen">
