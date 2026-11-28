@@ -7,6 +7,7 @@ const code = (value: string): MessageToken => ({ type: 'code', value })
 const bold = (...children: any[]): MessageToken => ({ type: 'bold', children })
 const italic = (...children: any[]): MessageToken => ({ type: 'italic', children })
 const strike = (...children: any[]): MessageToken => ({ type: 'strike', children })
+const mention = (username: string): MessageToken => ({ type: 'mention', username, raw: `@${username}` })
 
 describe('formatMessage plain text', () => {
     it('returns nothing for empty content', () => {
@@ -236,6 +237,47 @@ describe('formatMessage emphasis', () => {
     })
 })
 
+describe('formatMessage mentions', () => {
+    it('tokenizes an @username mention', () => {
+        expect(formatMessage('hi @dave.turnbull_1 ok')).toEqual([t('hi '), mention('dave.turnbull_1'), t(' ok')])
+    })
+
+    it('allows a mention at the start of a string', () => {
+        expect(formatMessage('@dave hello')).toEqual([mention('dave'), t(' hello')])
+    })
+
+    it('allows a mention right after punctuation', () => {
+        expect(formatMessage('(@dave)')).toEqual([t('('), mention('dave'), t(')')])
+    })
+
+    it('does not treat an email-like @ as a mention', () => {
+        expect(formatMessage('a@b')).toEqual([t('a@b')])
+    })
+
+    it('leaves a run longer than 32 characters as literal text', () => {
+        const long = 'a'.repeat(33)
+        expect(formatMessage(`@${long}`)).toEqual([t(`@${long}`)])
+    })
+
+    it('treats a run of exactly 32 characters as a mention', () => {
+        const max = 'a'.repeat(32)
+        expect(formatMessage(`@${max}`)).toEqual([mention(max)])
+    })
+
+    it('does not mention inside inline code or a fenced block', () => {
+        expect(formatMessage('`@dave`')).toEqual([code('@dave')])
+        expect(formatMessage('```\n@dave\n```')).toEqual([{ type: 'codeBlock', value: '@dave' }])
+    })
+
+    it('does not mention inside a url', () => {
+        expect(formatMessage('https://a.com/@dave')).toEqual([link('https://a.com/@dave')])
+    })
+
+    it('does not mention a bare @ with nothing after it', () => {
+        expect(formatMessage('hi @ there')).toEqual([t('hi @ there')])
+    })
+})
+
 describe('formatMessage block quotes', () => {
     it('renders a line starting with "> " as a quote', () => {
         expect(formatMessage('> hello')).toEqual([{ type: 'quote', children: [t('hello')] }])
@@ -291,6 +333,8 @@ describe('formatMessage on hostile input', () => {
         ['trailing punctuation', 'https://a.com/' + '.'.repeat(50_000)],
         ['trailing parens', 'https://a.com/' + ')'.repeat(50_000)],
         ['mixed delimiters', '*_~`'.repeat(12_500)],
+        ['mentions', '@a'.repeat(25_000)],
+        ['long mention runs', '@' + 'a'.repeat(50_000)],
     ])('stays fast on %s', (_name, src) => {
         expect(time(src).ms).toBeLessThan(1000)
     })

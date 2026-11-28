@@ -45,6 +45,12 @@ interface Props {
      */
     commentsEnabled?: boolean
     maxCommentDepth?: number | null
+    /** username → display name, forwarded to MessageList for @mention chips. */
+    memberNames?: Record<string, string>
+    /** The viewer's own username — see MessageContent. */
+    selfUsername?: string
+    /** Candidates for the composer's @mention autocomplete — see MessageInput. */
+    mentionables?: { username: string; displayName: string }[]
 }
 
 /**
@@ -57,7 +63,7 @@ interface Props {
  */
 export function TextChannelContent({
     scopeId, scopeType, currentUser, initialMessages, placeholder, emptyState, initialHighlightMessageId, canPost = true,
-    commentsEnabled = false, maxCommentDepth = null,
+    commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername, mentionables,
 }: Props) {
     const [replyTo, setReplyTo] = useState<Message | null>(null)
     // Bumped per jump so MessageList re-pins to the bottom even when two jumps
@@ -141,6 +147,8 @@ export function TextChannelContent({
                 commentsEnabled={commentsEnabled}
                 maxCommentDepth={maxCommentDepth}
                 broadcastScope={{ id: scopeId, type: scopeType }}
+                memberNames={memberNames}
+                selfUsername={selfUsername}
             />
 
             <TypingIndicator scopeId={scopeId} currentUserId={currentUser.id} resolveName={resolveTypingName} />
@@ -155,6 +163,7 @@ export function TextChannelContent({
                     onSent={commitSent}
                     leading={jumpButton}
                     onTyping={announceTyping}
+                    mentionables={mentionables}
                 />
             ) : (
                 // No composer at all when the viewer can't post — but the

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
 import { Head } from '@inertiajs/react'
 import { RoomRail } from '@/components/layout/RoomRail'
@@ -27,6 +27,20 @@ export default function ChannelShow({
     const [mainView, setMainView] = useState<MainView>({ type: 'channel' })
     const [visibilityOpen, setVisibilityOpen] = useState(false)
     const headerRef = useRef<HTMLDivElement>(null)
+
+    const memberNames = useMemo(() => {
+        const map: Record<string, string> = {}
+        for (const member of members) {
+            if (member.user?.username) map[member.user.username] = member.user.display_name
+        }
+        return map
+    }, [members])
+
+    const mentionables = useMemo(() => {
+        return members
+            .filter((member) => member.user?.username)
+            .map((member) => ({ username: member.user!.username, displayName: member.user!.display_name }))
+    }, [members])
 
     const isTextCapable = isTextCapableChannelType(channel.type)
     const descriptor = channelTypeDescriptor(channel.type)
@@ -162,6 +176,9 @@ export default function ChannelShow({
                                     currentUser={auth.user}
                                     initialMessages={initial}
                                     initialHighlightMessageId={highlight_message_id}
+                                    memberNames={memberNames}
+                                    selfUsername={auth.user.username}
+                                    mentionables={mentionables}
                                 />
                             ) : (
                                 <div className="flex-1 flex items-center justify-center text-text-muted text-sm">

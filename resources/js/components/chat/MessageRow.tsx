@@ -29,6 +29,10 @@ interface Props {
     commentsEnabled?: boolean
     maxCommentDepth?: number | null
     broadcastScope?: { id: string; type: 'channel' | 'conversation' }
+    /** username → display name, threaded down to MessageContent for @mention chips. */
+    memberNames?: Record<string, string>
+    /** The viewer's own username — see MessageContent. */
+    selfUsername?: string
 }
 
 const time = (iso: string) =>
@@ -41,7 +45,7 @@ const fullTime = (iso: string) =>
 
 export function MessageRow({
     message, scopeId, grouped, currentUser, onReply, onJumpToMessage, highlighted,
-    commentsEnabled, maxCommentDepth = null, broadcastScope,
+    commentsEnabled, maxCommentDepth = null, broadcastScope, memberNames, selfUsername,
 }: Props) {
     const [editing, setEditing] = useState(false)
     const [draft, setDraft] = useState(message.content ?? '')
@@ -157,7 +161,7 @@ export function MessageRow({
                         </div>
                     ) : (
                         <div className="text-text-primary leading-relaxed break-words whitespace-pre-wrap">
-                            <MessageContent content={message.content ?? ''} />
+                            <MessageContent content={message.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} />
                             {message.is_edited && (
                                 <span className="text-[10px] text-text-muted ml-1">(edited)</span>
                             )}
@@ -215,6 +219,8 @@ export function MessageRow({
                                         canComment
                                         maxDepth={maxCommentDepth}
                                         parentTombstoned={tombstoned}
+                                        memberNames={memberNames}
+                                        selfUsername={selfUsername}
                                     />
                                 </div>
                             )}

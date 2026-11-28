@@ -7,6 +7,9 @@ interface Props {
     currentUser: User
     initialMessages: PaginatedMessages
     initialHighlightMessageId?: string | null
+    memberNames?: Record<string, string>
+    selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }
 
 /**
@@ -17,7 +20,7 @@ interface Props {
  * 'voice.all' via HybridConversationType, so both pieces always render.
  */
 export function HybridConversationContent({
-    conversation, currentUser, initialMessages, initialHighlightMessageId,
+    conversation, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername, mentionables,
 }: Props) {
     const other = conversation.participants?.find((p) => p.user_id !== currentUser.id)
     const name = conversation.type === 'group'
@@ -33,6 +36,9 @@ export function HybridConversationContent({
                 currentUser={currentUser}
                 initialMessages={initialMessages}
                 initialHighlightMessageId={initialHighlightMessageId}
+                memberNames={memberNames}
+                selfUsername={selfUsername}
+                mentionables={mentionables}
                 placeholder={`Message ${name}`}
                 emptyState={
                     <div className="text-center">

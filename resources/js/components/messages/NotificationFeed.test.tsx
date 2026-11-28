@@ -69,6 +69,18 @@ const commentReply = (id: string): AppNotification => ({
     created_at: '2026-01-01T00:00:00Z',
 })
 
+const mention = (id: string): AppNotification => ({
+    id,
+    user_id: 'user-1',
+    type: 'mention',
+    data: {
+        room_id: 'room-1', room_name: 'Cool Room', channel_id: 'chan-1', channel_name: 'general',
+        message_id: `msg-${id}`, sender_id: 'user-2', sender_name: 'Carol', preview: '@user-1 check this out',
+    },
+    read_at: null,
+    created_at: '2026-01-01T00:00:00Z',
+})
+
 describe('NotificationFeed', () => {
     afterEach(() => {
         vi.clearAllMocks()
@@ -104,6 +116,19 @@ describe('NotificationFeed', () => {
 
         expect(await screen.findByText('Dave replied')).toBeInTheDocument()
         expect(screen.getByText('nice post!')).toBeInTheDocument()
+    })
+
+    it('renders a mention notification', async () => {
+        vi.mocked(api.fetchNotifications).mockResolvedValue([mention('4')])
+        vi.mocked(api.fetchNotificationPreferences).mockResolvedValue([
+            ...allEnabled,
+            { category: 'mention', email: false, in_app: true },
+        ])
+
+        render(<NotificationFeed userId="user-1" />)
+
+        expect(await screen.findByText('Carol mentioned you')).toBeInTheDocument()
+        expect(screen.getByText('#general: @user-1 check this out')).toBeInTheDocument()
     })
 
     it('hides notifications for a category the user has disabled', async () => {

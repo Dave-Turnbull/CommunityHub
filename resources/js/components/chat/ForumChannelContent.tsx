@@ -14,6 +14,9 @@ import { DeletedPlaceholder } from '@/components/chat/DeletedPlaceholder'
 interface Props {
     channel: Channel
     currentUser: User
+    memberNames?: Record<string, string>
+    selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }
 
 const PERIODS: { value: TopSortPeriod; label: string }[] = [
@@ -35,7 +38,7 @@ const fullTime = (iso: string) =>
  * text channel uses); 'top' switches to the score-ranked, timeframe-filtered
  * offset contract (see services/api.ts's fetchTopPosts).
  */
-export function ForumChannelContent({ channel, currentUser }: Props) {
+export function ForumChannelContent({ channel, currentUser, memberNames, selfUsername, mentionables }: Props) {
     const [sort, setSort] = useState<'new' | 'top'>('new')
     const [period, setPeriod] = useState<TopSortPeriod>('day')
     const [posts, setPosts] = useState<Message[]>([])
@@ -67,6 +70,9 @@ export function ForumChannelContent({ channel, currentUser }: Props) {
                 currentUser={currentUser}
                 onBack={() => setSelected(null)}
                 onVoteChange={(next) => onPostVoteChange(selected.id, next)}
+                memberNames={memberNames}
+                selfUsername={selfUsername}
+                mentionables={mentionables}
             />
         )
     }
@@ -127,6 +133,7 @@ export function ForumChannelContent({ channel, currentUser }: Props) {
                             setPosts((p) => [post, ...p])
                             setComposing(false)
                         }}
+                        mentionables={mentionables}
                     />
                 </div>
             )}
@@ -185,12 +192,18 @@ function PostDetail({
     currentUser,
     onBack,
     onVoteChange,
+    memberNames,
+    selfUsername,
+    mentionables,
 }: {
     channel: Channel
     post: Message
     currentUser: User
     onBack: () => void
     onVoteChange: (next: VoteSummary) => void
+    memberNames?: Record<string, string>
+    selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
 }) {
     const [commentsInitial, setCommentsInitial] = useState<PaginatedMessages | null>(null)
 
@@ -222,7 +235,7 @@ function PostDetail({
                         <>
                             {post.title && <h2 className="text-lg font-semibold text-text-primary mb-1">{post.title}</h2>}
                             <div className="text-text-primary leading-relaxed whitespace-pre-wrap break-words">
-                                <MessageContent content={post.content ?? ''} />
+                                <MessageContent content={post.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} />
                             </div>
                             {!!post.attachments?.length && <MessageAttachments attachments={post.attachments} />}
                         </>
@@ -240,6 +253,9 @@ function PostDetail({
                         currentUserId={currentUser.id}
                         canComment
                         parentTombstoned={post.is_tombstoned}
+                        memberNames={memberNames}
+                        selfUsername={selfUsername}
+                        mentionables={mentionables}
                     />
                 )}
             </div>

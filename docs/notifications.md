@@ -36,6 +36,15 @@ relation is `appNotifications()`, not `notifications()`.
   category `comment_reply`, default `in_app` on. Not focus-suppressed. See
   [comments-and-voting.md](comments-and-voting.md) — that doc also covers
   `notification_mutes`, a per-message mute table that exists but isn't enforced yet.
+- `TextMessageService::send()` → `notifyMentions` — every @-mentioned, channel-room
+  member in a channel message (top-level or comment), category `mention`, default
+  `in_app` on. A username match requires room membership; the sender is never a
+  candidate. Skips a focused recipient (see below) and a recipient the channel isn't
+  currently visible to; for a comment, also skips the parent message's author
+  (`comment_reply` already covers them). A resolved mention target is excluded from
+  that same send's `notifyOtherRoomMembers` pass regardless of whether its own
+  notification was suppressed — `mention` replaces `room_message` for that recipient,
+  never both.
 
 **A category with no producer wired up is inert** — adding a category to
 `NotificationPreference::DEFAULTS` makes it visible and configurable, not functional.
@@ -44,7 +53,7 @@ the preference does nothing.
 
 ## Focus suppression
 
-Channel-scoped notifications (`room_message` today, `mention` when it is added) are
+Channel-scoped notifications (`room_message`, `mention`) are
 suppressed while the recipient is looking at the channel. DMs are not covered by this —
 they always notify immediately regardless of anything on the DM page.
 

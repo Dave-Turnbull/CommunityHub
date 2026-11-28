@@ -1,7 +1,13 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
+import { clsx } from 'clsx'
 import { formatMessage, type InlineToken, type MessageToken } from '@/services/messageFormat'
 
-function renderInline(tokens: InlineToken[]): ReactNode {
+interface MentionContext {
+    memberNames?: Record<string, string>
+    selfUsername?: string
+}
+
+function renderInline(tokens: InlineToken[], mentions: MentionContext): ReactNode {
     return tokens.map((token, i) => {
         switch (token.type) {
             case 'text':
@@ -24,17 +30,33 @@ function renderInline(tokens: InlineToken[]): ReactNode {
                         {token.value}
                     </code>
                 )
+            case 'mention': {
+                const displayName = mentions.memberNames?.[token.username]
+                if (!displayName) return <Fragment key={i}>{token.raw}</Fragment>
+                const isSelf = token.username === mentions.selfUsername
+                return (
+                    <span
+                        key={i}
+                        className={clsx(
+                            'rounded px-1 font-medium',
+                            isSelf ? 'bg-accent-secondary text-inverse' : 'bg-accent-tertiary text-accent-primary',
+                        )}
+                    >
+                        @{displayName}
+                    </span>
+                )
+            }
             case 'bold':
-                return <strong key={i} className="font-semibold">{renderInline(token.children)}</strong>
+                return <strong key={i} className="font-semibold">{renderInline(token.children, mentions)}</strong>
             case 'italic':
-                return <em key={i}>{renderInline(token.children)}</em>
+                return <em key={i}>{renderInline(token.children, mentions)}</em>
             case 'strike':
-                return <del key={i}>{renderInline(token.children)}</del>
+                return <del key={i}>{renderInline(token.children, mentions)}</del>
         }
     })
 }
 
-function renderBlock(token: MessageToken, key: number): ReactNode {
+function renderBlock(token: MessageToken, key: number, mentions: MentionContext): ReactNode {
     switch (token.type) {
         case 'codeBlock':
             return (
@@ -45,15 +67,26 @@ function renderBlock(token: MessageToken, key: number): ReactNode {
         case 'quote':
             return (
                 <blockquote key={key} className="border-l-4 border-sixth pl-3 my-1 text-text-secondary">
-                    {renderInline(token.children)}
+                    {renderInline(token.children, mentions)}
                 </blockquote>
             )
         default:
-            return <Fragment key={key}>{renderInline([token])}</Fragment>
+            return <Fragment key={key}>{renderInline([token], mentions)}</Fragment>
     }
 }
 
-export function MessageContent({ content }: { content: string }) {
+export function MessageContent({
+    content,
+    memberNames,
+    selfUsername,
+}: {
+    content: string
+    /** username → display name, used to resolve `@username` mentions into chips. */
+    memberNames?: Record<string, string>
+    /** The viewer's own username — renders a stronger chip variant for self-mentions. */
+    selfUsername?: string
+}) {
     const tokens = useMemo(() => formatMessage(content), [content])
-    return <>{tokens.map(renderBlock)}</>
+    const mentions: MentionContext = { memberNames, selfUsername }
+    return <>{tokens.map((token, i) => renderBlock(token, i, mentions))}</>
 }
