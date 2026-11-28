@@ -34,7 +34,7 @@ export default function SettingsIndex({ user, can_manage_global_roles, can_manag
             <Head title="Settings" />
 
             <div className="h-screen bg-primary overflow-y-auto">
-                <div className="max-w-2xl mx-auto px-6 py-12">
+                <div className="max-w-2xl mx-auto px-4 py-6 sm:px-6 sm:py-12">
                     <div className="flex items-center justify-between mb-8">
                         <h1 className="text-2xl font-bold text-text-primary">Settings</h1>
                         <Link

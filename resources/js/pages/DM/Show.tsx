@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Head } from '@inertiajs/react'
+import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
 import { DMSidebar } from '@/components/layout/DMSidebar'
 import { AddParticipantsModal } from '@/components/messages/AddParticipantsModal'
+import { SidebarToggleButton } from '@/components/layout/SidebarToggleButton'
 import { Avatar } from '@/components/ui/Avatar'
+import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
 import { useMarkRead } from '@/hooks/useMarkRead'
 import { channelTypeDescriptor } from '@/services/channelTypes'
 import type { DMPageProps } from '@/types'
@@ -12,6 +15,7 @@ export default function DMShow({
     auth, rooms, conversations, conversation, messages: initial, highlight_message_id, recentCustomStatuses,
 }: DMPageProps) {
     const [addingPeople, setAddingPeople] = useState(false)
+    const { leftSidebarInline } = useLayoutBreakpoints()
 
     useMarkRead('conversation', conversation.id)
 
@@ -43,63 +47,61 @@ export default function DMShow({
         <>
             <Head title={name} />
 
-            <div className="flex flex-col h-screen">
-                <RoomRail rooms={rooms} currentUserId={auth.user.id} />
-
-                <div className="flex flex-1 min-h-0">
+            <AppShell
+                roomRail={<RoomRail rooms={rooms} currentUserId={auth.user.id} />}
+                sidebar={
                     <DMSidebar
                         conversations={conversations}
                         currentUser={auth.user}
                         recentCustomStatuses={recentCustomStatuses}
                         activeConversationId={conversation.id}
                     />
+                }
+            >
+                <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
+                    {!leftSidebarInline && <SidebarToggleButton />}
+                    {conversation.type === 'dm' && other?.user ? (
+                        <Avatar user={other.user} size="sm" showStatus />
+                    ) : (
+                        <span className="text-xl">👥</span>
+                    )}
 
-                    <main className="flex-1 flex flex-col bg-primary min-w-0">
-                        <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
-                            {conversation.type === 'dm' && other?.user ? (
-                                <Avatar user={other.user} size="sm" showStatus />
-                            ) : (
-                                <span className="text-xl">👥</span>
-                            )}
+                    <span className="font-semibold text-text-primary">{name}</span>
 
-                            <span className="font-semibold text-text-primary">{name}</span>
+                    {conversation.type === 'group' && (
+                        <>
+                            <span className="text-xs text-text-muted">
+                                {conversation.participants?.length ?? 0} members
+                            </span>
+                            <button
+                                onClick={() => setAddingPeople(true)}
+                                className="ml-auto text-xs font-medium text-text-muted hover:text-text-primary transition-colors duration-100"
+                            >
+                                Add people
+                            </button>
+                        </>
+                    )}
+                </header>
 
-                            {conversation.type === 'group' && (
-                                <>
-                                    <span className="text-xs text-text-muted">
-                                        {conversation.participants?.length ?? 0} members
-                                    </span>
-                                    <button
-                                        onClick={() => setAddingPeople(true)}
-                                        className="ml-auto text-xs font-medium text-text-muted hover:text-text-primary transition-colors duration-100"
-                                    >
-                                        Add people
-                                    </button>
-                                </>
-                            )}
-                        </header>
+                {addingPeople && (
+                    <AddParticipantsModal
+                        conversation={conversation}
+                        onClose={() => setAddingPeople(false)}
+                    />
+                )}
 
-                        {addingPeople && (
-                            <AddParticipantsModal
-                                conversation={conversation}
-                                onClose={() => setAddingPeople(false)}
-                            />
-                        )}
-
-                        {Content && (
-                            <Content
-                                conversation={conversation}
-                                currentUser={auth.user}
-                                initialMessages={initial}
-                                initialHighlightMessageId={highlight_message_id}
-                                memberNames={memberNames}
-                                selfUsername={auth.user.username}
-                                mentionables={mentionables}
-                            />
-                        )}
-                    </main>
-                </div>
-            </div>
+                {Content && (
+                    <Content
+                        conversation={conversation}
+                        currentUser={auth.user}
+                        initialMessages={initial}
+                        initialHighlightMessageId={highlight_message_id}
+                        memberNames={memberNames}
+                        selfUsername={auth.user.username}
+                        mentionables={mentionables}
+                    />
+                )}
+            </AppShell>
         </>
     )
 }
