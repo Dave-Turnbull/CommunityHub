@@ -71,14 +71,14 @@ export function CreateChannelPanel({ room, creatableTypes, onClose, onCreated }:
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-2">
                                 {CHANNEL_CATEGORY_LABELS[category] ?? category}
                             </p>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 {descriptors.map((descriptor) => (
                                     <button
                                         key={descriptor.key}
                                         onClick={() => setType(descriptor.key)}
                                         title={descriptor.description}
                                         className={
-                                            'flex-1 flex flex-col items-center gap-1 py-2 rounded border text-sm transition-colors duration-100 ' +
+                                            'flex-1 min-w-[72px] flex flex-col items-center gap-1 py-2 rounded border text-sm transition-colors duration-100 ' +
                                             (type === descriptor.key
                                                 ? 'border-accent-primary bg-fifth text-text-primary'
                                                 : 'border-sixth text-text-muted hover:text-text-primary')

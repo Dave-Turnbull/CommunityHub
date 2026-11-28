@@ -74,6 +74,9 @@ encode the actual dependency graph between subsystems.
 - [e2ee-proposal.md](e2ee-proposal.md) — **proposal, not implemented/approved.**
   Requirements sketch for a purpose-built end-to-end-encrypted communication Feature
   and the multi-device key system it depends on.
+- [responsive-layout.md](responsive-layout.md) — the breakpoint contract
+  (`useBreakpoint.ts`), `AppShell`'s inline-vs-drawer rendering, how a drawer
+  closes, and the `SidebarToggleButton` affordance.
 - [theming.md](theming.md) — the CSS-variable-backed theme token system
   (backgrounds, panel borders, text, accent/status/feedback colors, radius,
   border width, typography), the

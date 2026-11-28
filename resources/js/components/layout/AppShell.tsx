@@ -66,7 +66,7 @@ export function AppShell({ roomRail, sidebar, children, rightPanel = null, wrapM
     }, [leftSidebarInline, setLeftSidebarOpen])
 
     const showLeftDrawer = !leftSidebarInline && leftSidebarOpen
-    const showRightDrawer = !memberListInline && memberListOpen
+    const showRightDrawer = !memberListInline && memberListOpen && !!rightPanel
 
     return (
         <div className="flex flex-col h-screen">

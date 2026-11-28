@@ -434,7 +434,13 @@ resources/
                                indicators");
                                ForumChannelContent (the `forum` channel type's post
                                list + detail view) — see docs/comments-and-voting.md
-      layout/                 RoomRail (unread dot from a room's `has_unread`), ChannelSidebar
+      layout/                 AppShell (wraps every authenticated page: room rail +
+                               sidebar + main content + optional right panel, owns
+                               inline-vs-drawer responsive behavior — see docs/
+                               responsive-layout.md), SidebarToggleButton (the ☰
+                               affordance that opens the left sidebar drawer below
+                               `lg` — see docs/responsive-layout.md), RoomRail
+                               (unread dot from a room's `has_unread`), ChannelSidebar
                                (per-row unread badge from `unread_count` — see docs/
                                unread-counts.md; the "🛡 Roles"/"+ Add
                                channel"/invite-people affordances don't open modals —
@@ -810,8 +816,11 @@ assuming something is undocumented.
   literal utility string rather than introducing a shared CSS class; use
   `clsx(...)` for conditional variants.
 - **`RoomRail` is a horizontal bar across the top of every authenticated page**
-  (`h-room-rail`, 56px). Every page wraps it in `flex flex-col h-screen` with a
-  `flex flex-1 min-h-0` row underneath holding the channel/DM sidebar + main content.
+  (`h-room-rail`, 56px). Pages render it via the shared `AppShell` component
+  (`flex flex-col h-screen` with a `flex flex-1 min-h-0` row underneath holding
+  the channel/DM sidebar + main content), which also handles the responsive
+  inline-vs-drawer behavior of the left sidebar and member list — see
+  `docs/responsive-layout.md` before touching either.
 
 ## Testing
 
