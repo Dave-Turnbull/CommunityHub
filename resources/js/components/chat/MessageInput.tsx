@@ -430,6 +430,7 @@ export function MessageInput({
 
                     {(canSendImages || hasGifLibrary) && (
                         <GifPicker
+                            canSendImages={canSendImages}
                             onPicked={(a) => setGifAttachments((prev) => [...prev, a])}
                             onInsertText={(url) => { setText((t) => (t ? `${t} ${url}` : url)); areaRef.current?.focus() }}
                             onError={(message) => pushError(message)}

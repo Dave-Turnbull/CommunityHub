@@ -35,9 +35,22 @@ class SafeUrlFetcher
         $current = $url;
 
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
-            self::assertSafeUrl($current);
+            $pinnedIp = self::assertSafeUrl($current);
 
-            $response = Http::withOptions(['allow_redirects' => false])->get($current);
+            // CURLOPT_RESOLVE pins the connection to the exact IP that was
+            // just validated — without it curl re-resolves the hostname,
+            // and a DNS-rebinding attacker can answer with a public address
+            // for the validation lookup and a private one for the fetch.
+            // 'stream' keeps the body out of memory so readWithCap's
+            // mid-download abort is real rather than after-the-fact.
+            $parts = parse_url($current);
+            $port = $parts['port'] ?? (strtolower($parts['scheme'] ?? 'http') === 'https' ? 443 : 80);
+
+            $response = Http::withOptions([
+                'allow_redirects' => false,
+                'stream'          => true,
+                'curl'            => [CURLOPT_RESOLVE => [sprintf('%s:%d:%s', $parts['host'], $port, $pinnedIp)]],
+            ])->get($current);
 
             if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
                 $location = $response->header('Location');
@@ -65,7 +78,8 @@ class SafeUrlFetcher
         throw new \InvalidArgumentException('Too many redirects.');
     }
 
-    public static function assertSafeUrl(string $url): void
+    /** @return string the validated public IP the connection must be pinned to */
+    public static function assertSafeUrl(string $url): string
     {
         $parts = parse_url($url);
         $scheme = strtolower($parts['scheme'] ?? '');
@@ -75,9 +89,19 @@ class SafeUrlFetcher
             throw new \InvalidArgumentException('Only http/https URLs are allowed.');
         }
 
-        if (PrivateNetworkGuard::hostIsPrivate($host)) {
+        $ips = PrivateNetworkGuard::resolveToIps(trim($host, '[]'));
+
+        if ($ips === []) {
             throw new \InvalidArgumentException('That URL points at a disallowed address.');
         }
+
+        foreach ($ips as $ip) {
+            if (PrivateNetworkGuard::ipIsPrivate($ip)) {
+                throw new \InvalidArgumentException('That URL points at a disallowed address.');
+            }
+        }
+
+        return $ips[0];
     }
 
     private static function readWithCap(\Illuminate\Http\Client\Response $response, int $maxBytes): string

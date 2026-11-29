@@ -21,6 +21,10 @@ interface Props {
     /** Called when a custom-list tile is clicked — there's no stored copy, so the raw URL is inserted as text instead of attached. */
     onInsertText?: (url: string) => void
     onError?: (message: string) => void
+    /** When the scope can't send images, provider results and favorites
+     *  (both of which attach an image the server would reject at send)
+     *  are hidden and only the text-inserting Custom tab remains. */
+    canSendImages?: boolean
 }
 
 type Tab = string | 'favorites' | 'custom'
@@ -37,7 +41,7 @@ function isVideoUrl(url: string): boolean {
 
 // Default export so GifPicker.tsx can `lazy(() => import(...))` it — the
 // default-export-per-lazy-chunk convention React.lazy requires.
-export default function GifPickerPanel({ onPicked, onInsertText, onError }: Props) {
+export default function GifPickerPanel({ onPicked, onInsertText, onError, canSendImages = true }: Props) {
     const [providers, setProviders] = useState<GifProviderInfo[] | null>(null)
     const [tab, setTab] = useState<Tab | null>(null)
     const [query, setQuery] = useState('')
@@ -55,14 +59,19 @@ export default function GifPickerPanel({ onPicked, onInsertText, onError }: Prop
     const [inlineError, setInlineError] = useState<string | null>(null)
 
     useEffect(() => {
-        fetchGifProviders()
-            .then((list) => {
-                const available = list.filter((p) => p.available)
-                setProviders(available)
-                setTab(available[0]?.key ?? 'favorites')
-            })
-            .catch(() => onError?.("Couldn't load GIF providers."))
-        fetchGifFavorites().then(setFavorites).catch(() => {})
+        if (!canSendImages) {
+            setProviders([])
+            setTab('custom')
+        } else {
+            fetchGifProviders()
+                .then((list) => {
+                    const available = list.filter((p) => p.available)
+                    setProviders(available)
+                    setTab(available[0]?.key ?? 'favorites')
+                })
+                .catch(() => onError?.("Couldn't load GIF providers."))
+            fetchGifFavorites().then(setFavorites).catch(() => {})
+        }
         fetchGifCustomUrls().then(setCustomUrls).catch(() => {})
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
@@ -205,16 +214,18 @@ export default function GifPickerPanel({ onPicked, onInsertText, onError }: Prop
                         {p.display_name}
                     </button>
                 ))}
-                <button
-                    type="button"
-                    onClick={() => setTab('favorites')}
-                    className={clsx(
-                        'px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap',
-                        tab === 'favorites' ? 'bg-fifth text-text-primary' : 'text-text-muted hover:text-text-primary',
-                    )}
-                >
-                    Favorites
-                </button>
+                {canSendImages && (
+                    <button
+                        type="button"
+                        onClick={() => setTab('favorites')}
+                        className={clsx(
+                            'px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap',
+                            tab === 'favorites' ? 'bg-fifth text-text-primary' : 'text-text-muted hover:text-text-primary',
+                        )}
+                    >
+                        Favorites
+                    </button>
+                )}
                 <button
                     type="button"
                     onClick={() => setTab('custom')}
