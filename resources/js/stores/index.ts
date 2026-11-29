@@ -15,10 +15,12 @@ import { DEFAULT_PRESET } from '@/services/theme'
 // Keyed by roomId, mirroring useMessages' scopeId-keyed shape. Seeded from
 // the Inertia page's `room.channels` prop on every page load (always fresh
 // at that moment), then kept live by ChannelCreated/ChannelUpdated/
-// ChannelDeleted broadcasts on the room.{roomId} private channel — see
-// services/echo.ts's subscribeRoomChannels(). The creating/editing/deleting
-// user's own tab updates this store directly from the HTTP response (the
-// broadcast uses ->toOthers(), same convention as useMessages).
+// ChannelDeleted/ChannelsReordered broadcasts on the room.{roomId} private
+// channel — see services/echo.ts's subscribeRooms(). The creating/editing/
+// deleting/reordering user's own tab updates this store directly from the
+// HTTP response (the broadcast uses ->toOthers(), same convention as
+// useMessages). Every add/update/reorder keeps the list sorted by
+// `position` — ChannelSidebar relies on store order, it does not re-sort.
 
 interface ChannelStore {
     channels: Record<string, Channel[]>
@@ -27,26 +29,29 @@ interface ChannelStore {
     addChannel: (roomId: string, channel: Channel) => void
     updateChannel: (roomId: string, channel: Channel) => void
     removeChannel: (roomId: string, channelId: string) => void
+    reorderChannels: (roomId: string, order: { id: string; position: number }[]) => void
 }
+
+const byPosition = (channels: Channel[]) => [...channels].sort((a, b) => a.position - b.position)
 
 export const useChannels = create<ChannelStore>((set) => ({
     channels: {},
 
     setChannels: (roomId, channels) =>
-        set((s) => ({ channels: { ...s.channels, [roomId]: channels } })),
+        set((s) => ({ channels: { ...s.channels, [roomId]: byPosition(channels) } })),
 
     addChannel: (roomId, channel) =>
         set((s) => {
             const existing = s.channels[roomId] ?? []
             if (existing.some((c) => c.id === channel.id)) return s
-            return { channels: { ...s.channels, [roomId]: [...existing, channel] } }
+            return { channels: { ...s.channels, [roomId]: byPosition([...existing, channel]) } }
         }),
 
     updateChannel: (roomId, channel) =>
         set((s) => ({
             channels: {
                 ...s.channels,
-                [roomId]: (s.channels[roomId] ?? []).map((c) => (c.id === channel.id ? channel : c)),
+                [roomId]: byPosition((s.channels[roomId] ?? []).map((c) => (c.id === channel.id ? channel : c))),
             },
         })),
 
@@ -57,6 +62,18 @@ export const useChannels = create<ChannelStore>((set) => ({
                 [roomId]: (s.channels[roomId] ?? []).filter((c) => c.id !== channelId),
             },
         })),
+
+    reorderChannels: (roomId, order) =>
+        set((s) => {
+            const positions = new Map(order.map((o) => [o.id, o.position]))
+            const existing = s.channels[roomId] ?? []
+            return {
+                channels: {
+                    ...s.channels,
+                    [roomId]: byPosition(existing.map((c) => (positions.has(c.id) ? { ...c, position: positions.get(c.id)! } : c))),
+                },
+            }
+        }),
 }))
 
 // ── Messages ─────────────────────────────────────────────────────────────

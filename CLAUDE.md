@@ -116,7 +116,7 @@ axios. There is no REST layer for page navigation — don't add one.
 ```
 app/
   Events/                     ShouldBroadcast events (Message*, ReactionChanged,
-                               NotificationCreated, Channel* — see docs/
+                               NotificationCreated, Channel*, Room* — see docs/
                                capabilities-and-channel-types.md)
   Console/Commands/
     BootstrapGlobalAdmin.php  `app:bootstrap-admin {email}` — the one bootstrap path for
@@ -375,10 +375,13 @@ resources/
                                markdown mail layout in this repo, keep them simple
   js/
     app.tsx                   Inertia bootstrap + QueryClientProvider; also owns the
-                               one global presence subscription (see trap #38) —
-                               keyed off router's 'navigate' event, not any page;
-                               mounts VoiceAudioHost beside <App> so call playback is
-                               page-independent (see docs/voice.md)
+                               one global presence subscription (see trap #38) and the
+                               one global subscribeRooms() subscription (every room in
+                               the shared `rooms` prop, resubscribed only when that id
+                               set changes) — both keyed off router's 'navigate' event,
+                               not any page; also tracks the currently-open room id for
+                               services/roomSync.ts; mounts VoiceAudioHost beside <App>
+                               so call playback is page-independent (see docs/voice.md)
     pages/                    one file per Inertia page (Auth — Login, Register,
                                ForgotPassword, ResetPassword, ..., Channels, DM, Rooms,
                                Settings, Invite — the invite-accept landing page).
@@ -598,7 +601,17 @@ resources/
                                component, not a string — see docs/
                                capabilities-and-channel-types.md),
                                echo.ts (Reverb subscriptions; `typing` whisper via
-                               `sendTyping`/`subscribe`'s listener), voicePresence.ts,
+                               `sendTyping`/`subscribe`'s listener; `subscribeRooms()`
+                               is the one app-level subscription per room.{id} for
+                               Channel*/ChannelsReordered (kept live in useChannels)
+                               plus RoomMemberJoined/Left/RoomUpdated/RoomDeleted,
+                               which have no client store and instead delegate to
+                               roomSync.ts), roomSync.ts (debounces/coalesces
+                               room/member broadcasts with no client store into a
+                               partial `router.reload({ only: [...] })`, or a full
+                               `router.visit('/')` when the room deleted is the one
+                               currently open; tracks the open room id for app.tsx to
+                               set), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
                                connectionQuality.ts (getStats()-based per-peer quality
                                polling, no signaling involved — see docs/voice.md),
