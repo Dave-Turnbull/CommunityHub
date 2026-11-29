@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { MicOff } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ParticipantVolumeControl } from '@/components/voice/ParticipantVolumeControl'
 import { useVoiceChannel } from '@/hooks/useVoiceChannel'
@@ -21,7 +22,8 @@ export function VoiceChannelPanel({ channel, currentUser }: Props) {
                     <div className="flex flex-col items-center gap-2 w-20">
                         <Avatar user={currentUser} size="lg" className={clsx('rounded-full', selfSpeaking && 'ring-2 ring-success')} />
                         <span className="text-sm text-text-secondary truncate max-w-full">
-                            {currentUser.display_name} (you){selfMuted ? ' 🔇' : ''}
+                            {currentUser.display_name} (you)
+                            {selfMuted && <MicOff className="inline-block ml-1 w-3 h-3" aria-label="Muted" />}
                         </span>
                     </div>
                 )}
@@ -30,7 +32,8 @@ export function VoiceChannelPanel({ channel, currentUser }: Props) {
                     <div key={p.userId} className="flex flex-col items-center gap-2 w-20">
                         <ParticipantVolumeControl participant={p} size="lg" />
                         <span className="text-sm text-text-secondary truncate max-w-full">
-                            {p.displayName}{p.muted ? ' 🔇' : ''}
+                            {p.displayName}
+                            {p.muted && <MicOff className="inline-block ml-1 w-3 h-3" aria-label="Muted" />}
                         </span>
                     </div>
                 ))}

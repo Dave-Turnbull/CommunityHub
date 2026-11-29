@@ -249,43 +249,66 @@ literals), but both paths seed `settings` from the type's `defaultSettings()`.
 
 ### Renaming, reordering, and deleting
 
-With `canManageChannels` (the `can_manage_channels` Inertia prop, `Gate::allows('manage',
+All three live in `ChannelPermissionsPanel`'s **Channel** section, the panel the channel
+header's lock button opens (see "Inline panels" below). The section renders only with
+`canManageChannels` (the `can_manage_channels` Inertia prop, `Gate::allows('manage',
 $channel)` — `ChannelPolicy::manage`, the same ability `update`/`destroy`/`reorder`
-authorize against), `ChannelSidebar` wraps every channel row — the default link row and
-any type's `SidebarItem` alike — in a hover-revealed `ChannelRowMenu` (`⋯`, built on
-`ui/DropdownMenu`). It is deliberately a separate prop from `creatable_channel_types`: a
-per-category create grant can make that list non-empty without conferring `manage`.
+authorize against). That is a *separate* gate from the panel's other half
+(`can_manage_channel_visibility`), matching `Api\ChannelController::update`'s split
+authorization: an actor can hold either one without the other, and the header button
+shows when they hold *either*. It is also deliberately separate from
+`creatable_channel_types`: a per-category create grant can make that list non-empty
+without conferring `manage`.
 
-- **Rename** swaps the row for an inline input (Enter saves, Escape or blur cancels) and
-  calls `updateChannel`; the response replaces the channel in `useChannels`.
+The section acts on the channel the panel is open for — there is no per-channel-row menu
+in `ChannelSidebar`.
+
+- **Rename** is a text field plus a Rename button (Enter also commits), disabled while
+  the value is blank or unchanged. It calls `updateChannel`; the response replaces the
+  channel in `useChannels`, which is what the sidebar and the channel header both read
+  their name from.
 - **Move up / Move down** swap the channel with its neighbor *within its type group* (the
   sidebar groups by type) in the store's full channel list, send that whole id list to
   `reorderChannels`, and on success write the list back to the store with `position`
-  renumbered. The menu omits Move up on a group's first channel and Move down on its last.
+  renumbered. Move up is disabled on a group's first channel, Move down on its last.
   The reorder endpoint does not broadcast, so other clients see the new order only on
   their next page load.
-- **Delete** asks `window.confirm`, calls `deleteChannel`, removes the channel from the
-  store, and — when it was the channel being viewed — `router.visit`s `/rooms/{id}`, which
-  redirects to the room's first visible text channel (or `/` when none remains; the
-  backend permits deleting a room's last channel).
+- **Delete** takes two clicks: "Delete channel" reveals a confirmation line plus "Yes,
+  delete"/"Keep channel". Confirming calls `deleteChannel`, removes the channel from the
+  store, and `router.visit`s `/rooms/{id}`, which redirects to the room's first visible
+  text channel (or `/` when none remains; the backend permits deleting a room's last
+  channel). The panel is always open for the channel being viewed, so there is no
+  "deleted some other channel" case to stay put for.
 
-Failures surface as a single error line, cleared by the next action, at the top of the channel
-list (`describeApiError`). The acting client updates `useChannels` itself from each HTTP
-response because the Channel* broadcasts use `->toOthers()`. `Channels/Show` reads the
-viewed channel's name from the store so a rename updates its header too.
+Failures surface as a single error line inside the section, cleared by the next action
+(`describeApiError`). The acting client updates `useChannels` itself from each HTTP
+response because the Channel* broadcasts use `->toOthers()`.
+
+### Type icons
+
+`ChannelTypeDescriptor.icon` (`resources/js/services/channelTypes.tsx`) is a
+`LucideIcon` *component*, not a string. Consumers render it as
+`<descriptor.icon className="w-4 h-4" />` (or assign it to a capitalized local first,
+since JSX needs an uppercase identifier) and let it inherit `currentColor` from the
+surrounding text — `ChannelSidebar`'s default row, `Channels/Show`'s channel header, and
+`CreateChannelPanel`'s type picker all do exactly that. An unregistered type falls back
+to `Hash`. The backend `ChannelType::icon()` is a separate string the frontend never
+reads.
 
 ### Inline panels
 
 `Channels/Show` tracks a `mainView: MainView` union (`types/index.ts`) — `{ type:
-'channel' }` normally, or `{ type: 'roles' | 'create-channel' | 'invite' }` while one of
-`ChannelSidebar`'s three room-management affordances (🛡 Roles, "+" Add channel, invite)
-is open. Its header and body both branch on `mainView.type`: the `'channel'` case is the
-normal channel header/content described above; the other three render a small header
-(icon, title, a "✕ Back to {channel}" button that resets `mainView`) and the matching
-panel — `RoomRolesPanel`/`CreateChannelPanel`/`InvitePanel` — in place of the channel
-content, none of them a centered modal. `ChannelSidebar` is purely presentational about
-this: it takes `activeView: MainView` plus `onSelectRoles`/`onSelectCreateChannel`/
-`onSelectInvite` callbacks rather than owning any open/closed state itself, and gives the
+'channel' }` normally, or `{ type: 'create-channel' | 'invite' | 'room-settings' }` while
+one of `ChannelSidebar`'s three room-management affordances ("+" Add channel, invite,
+settings) is open. Its header and body both branch on `mainView.type`: the `'channel'`
+case is the normal channel header/content described above; the other three render a small
+header (icon, title, a close button that resets `mainView`) and the matching
+panel — `CreateChannelPanel`/`InvitePanel`/`RoomSettingsPanel` — in place of the channel
+content, none of them a centered modal. Room role management is not a `mainView` of its
+own: it is the Roles tab inside `RoomSettingsPanel` (see
+`docs/roles-and-permissions.md`). `ChannelSidebar` is purely presentational about
+this: it takes `activeView: MainView` plus `onSelectCreateChannel`/`onSelectInvite`/
+`onSelectRoomSettings` callbacks rather than owning any open/closed state itself, and gives the
 triggering affordance the same active styling a selected channel row gets
 (`activeView.type === '…'`), while a channel row is only "active" when `activeView.type
 === 'channel'` — so opening one of these panels visually deactivates whatever channel
@@ -293,7 +316,7 @@ was previously showing. This state is plain `useState`, not a Zustand store: onl
 `Channels/Show` needs it, and Inertia's default `preserveState: false` already remounts
 the page (resetting it for free) on every channel switch.
 
-`ChannelVisibilityPanel` (the 🔒 icon) is a different mechanic, not part of `mainView` —
+`ChannelVisibilityPanel` (the lock icon) is a different mechanic, not part of `mainView` —
 see `docs/roles-and-permissions.md`'s "Channel visibility" for why it's absolutely
 positioned below the channel header instead (reading as inline without actually
 resizing/pushing the channel content, so the message list's scroll position never

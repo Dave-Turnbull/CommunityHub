@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { MessageSquare } from 'lucide-react'
 import { Link, usePage } from '@inertiajs/react'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { useNotifications } from '@/hooks/useNotifications'
@@ -28,7 +29,7 @@ export function RoomRail({ rooms, currentUserId, activeRoomId }: Props) {
                             : 'rounded-full bg-primary hover:rounded-2xl hover:bg-accent-primary',
                     )}
                 >
-                    💬
+                    <MessageSquare className="w-5 h-5" />
                     {unreadCount > 0 && (
                         <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger
                                           text-inverse text-[10px] font-bold grid place-items-center leading-none">

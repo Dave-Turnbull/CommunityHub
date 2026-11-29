@@ -98,7 +98,7 @@ describe('ForumChannelContent', () => {
 
             expect(await screen.findByText('[deleted]')).toBeInTheDocument()
             expect(screen.queryByLabelText('Upvote')).not.toBeInTheDocument()
-            expect(screen.getByText('💬 2 comments')).toBeInTheDocument()
+            expect(screen.getByText('2 comments')).toBeInTheDocument()
         })
 
         it('opens into a detail view with the placeholder, its comments, and no composer', async () => {

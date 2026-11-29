@@ -113,10 +113,12 @@ payload against the specific capability it needs.
 Add a descriptor to `REGISTRY` in `resources/js/services/channelTypes.tsx`:
 
 ```tsx
+import { Image } from 'lucide-react'
+
 gallery: {
     key: 'gallery',
     label: 'Gallery Channels',
-    icon: '🖼',
+    icon: Image,
     order: 4,
     category: 'standard',
     description: 'Share and browse images.',
@@ -126,6 +128,10 @@ gallery: {
 },
 ```
 
+- `icon` is a `lucide-react` icon *component*, not a string — consumers render it
+  as `<descriptor.icon className="w-4 h-4" />` so it inherits the surrounding text
+  color. (The backend `ChannelType::icon()` above is a separate, unrelated string
+  that the frontend never reads.)
 - `capabilities` hand-mirrors the backend registration (informational today —
   the backend is the enforcement boundary).
 - `isTextCapable: true` because the type grants `text.read` — this is what lets

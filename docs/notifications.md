@@ -108,7 +108,7 @@ leaves the server, and `NotificationFeed` filters again client-side against
 what actually matters for privacy/correctness.
 
 `RoomRail` calls `useNotifications(currentUserId)` itself, just for `unreadCount`, to
-draw a badge on the 💬 "Messages" icon — the same hook `NotificationFeed` uses, so the
+draw a badge on the "Messages" icon — the same hook `NotificationFeed` uses, so the
 two independently re-fetch/re-subscribe on every page (matches the existing
 presence-subscription redundancy pattern).
 

@@ -1,4 +1,5 @@
 import type { Attachment } from '@/types'
+import { X } from 'lucide-react'
 
 interface Props {
     attachment: Attachment
@@ -42,7 +43,8 @@ export function AttachmentPreviewModal({ attachment, onClose }: Props) {
                             Download
                         </a>
                         <button type="button" onClick={onClose} className="hover:text-text-primary">
-                            ✕ Close
+                            <X className="inline-block mr-1 w-3.5 h-3.5" />
+                            Close
                         </button>
                     </div>
                 </div>

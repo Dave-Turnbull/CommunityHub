@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { fetchConversationCandidates } from '@/services/api'
 import type { User } from '@/types'
@@ -39,9 +40,10 @@ export function UserPicker({ selected, onChange }: Props) {
                             {user.display_name}
                             <button
                                 onClick={() => toggle(user)}
+                                aria-label={`Remove ${user.display_name}`}
                                 className="text-text-muted hover:text-danger transition-colors duration-100"
                             >
-                                ✕
+                                <X className="w-3 h-3" />
                             </button>
                         </span>
                     ))}

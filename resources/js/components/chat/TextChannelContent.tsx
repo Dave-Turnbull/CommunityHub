@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { ArrowDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { usePage } from '@inertiajs/react'
 import { MessageList } from '@/components/chat/MessageList'
@@ -117,7 +118,7 @@ export function TextChannelContent({
             className="mb-0.5 w-9 h-9 flex-shrink-0 grid place-items-center rounded-lg bg-fifth
                        border-panel border-panel-border text-text-secondary hover:text-text-primary"
         >
-            ⬇
+            <ArrowDown className="w-4 h-4" />
         </button>
     )
 

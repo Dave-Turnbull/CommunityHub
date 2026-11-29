@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { clsx } from 'clsx'
+import { MessageSquare, Reply, SmilePlus } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { DropdownMenu } from '@/components/ui/DropdownMenu'
 import { EmojiPicker } from '@/components/emoji/EmojiPicker'
@@ -23,7 +24,7 @@ interface Props {
     /** Briefly flashed after a jump lands on this row — see MessageList's scrollTo. */
     highlighted?: boolean
     /**
-     * The `message_and_comment` channel type's inline "💬 comment" popout —
+     * The `message_and_comment` channel type's inline "comment" popout —
      * see docs/comments-and-voting.md. Omitted/false for every other type.
      */
     commentsEnabled?: boolean
@@ -201,7 +202,8 @@ export function MessageRow({
                                 disabled={commentsLoading}
                                 className="flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
                             >
-                                💬 {commentsLoading
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                {commentsLoading
                                     ? 'Loading…'
                                     : message.comment_count
                                         ? `${message.comment_count} comment${message.comment_count === 1 ? '' : 's'}`
@@ -233,7 +235,7 @@ export function MessageRow({
                     <div className="opacity-0 group-hover:opacity-100 flex items-start gap-0.5 transition-opacity">
                         <EmojiPicker onSelect={react}>
                             <button className="p-1 rounded hover:bg-sixth text-text-muted hover:text-text-primary">
-                                😀
+                                <SmilePlus className="w-4 h-4" />
                             </button>
                         </EmojiPicker>
 
@@ -242,7 +244,7 @@ export function MessageRow({
                             className="p-1 rounded hover:bg-sixth text-text-muted hover:text-text-primary"
                             title="Reply"
                         >
-                            ↩
+                            <Reply className="w-4 h-4" />
                         </button>
 
                         {isMine && (

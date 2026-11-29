@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
 use App\Models\Role;
+use App\Models\RoomMember;
 use App\Policies\ChannelPolicy;
 use App\Services\ReadMarkerService;
 use App\Services\TextMessageService;
@@ -38,6 +39,20 @@ class ChannelController extends Controller
         $members = $room->members()
             ->with('user:id,username,display_name,avatar_url,status,custom_status')
             ->get();
+
+        // Per-member `can_dm` — whether the member list may offer a "send
+        // message" action for this target. Both halves of the DM gate the
+        // API itself applies (Api\ConversationController::store/
+        // addParticipants): the viewer holds SendDirectMessages at server
+        // tier, and the target is in the viewer's messageable set.
+        $messageableIds = PermissionChecker::can($user, Permission::SendDirectMessages)
+            ? $user->messageableIdsAmong($members->pluck('user_id')->all())
+            : [];
+
+        $members->each(fn (RoomMember $member) => $member->setAttribute(
+            'can_dm',
+            in_array($member->user_id, $messageableIds, true),
+        ));
 
         // A "go to message" direct link (see CLAUDE.md) redirects here with
         // ?message= — Web\MessageController already checked visibility, so

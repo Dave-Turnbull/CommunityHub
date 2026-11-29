@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { MicOff } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import type { VoiceParticipant } from '@/types'
 
@@ -27,7 +28,7 @@ export function VoiceParticipantList({ participants }: Props) {
                         className={clsx('rounded-full', p.speaking && 'ring-2 ring-success')}
                     />
                     <span className="truncate text-xs text-text-muted">{p.displayName}</span>
-                    {p.muted && <span className="flex-shrink-0 text-xxs" aria-label="Muted">🔇</span>}
+                    {p.muted && <MicOff className="flex-shrink-0 w-3 h-3" aria-label="Muted" />}
                 </div>
             ))}
         </div>

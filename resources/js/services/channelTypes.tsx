@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react'
+import { ClipboardList, Hash, Hand, Megaphone, MessageSquare, Volume2 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { VoiceChannelPanel } from '@/components/voice/VoiceChannelPanel'
 import { VoiceChannelSidebarItem } from '@/components/sidebar/VoiceChannelSidebarItem'
 import { HybridConversationContent } from '@/components/chat/HybridConversationContent'
@@ -35,7 +37,12 @@ import type { Channel, ChannelType, PaginatedMessages, PermissionKey, User } fro
 export interface ChannelTypeDescriptor {
     key: string
     label: string
-    icon: string
+    /**
+     * The type's glyph, as a component rather than a string — every consumer
+     * renders it as `<descriptor.icon className="w-4 h-4" />`, sized and
+     * colored by the surrounding text (lucide inherits `currentColor`).
+     */
+    icon: LucideIcon
     order: number
     /** Mirrors ChannelType::category() — 'standard' or 'mod' today. Drives CreateChannelPanel's grouping. */
     category: string
@@ -110,7 +117,7 @@ function TextChannelTypeContent({
             mentionables={mentionables}
             emptyState={
                 <div className="text-center">
-                    <p className="text-3xl mb-2">👋</p>
+                    <Hand className="w-8 h-8 mx-auto mb-2 text-text-muted" />
                     <p className="text-text-primary font-semibold">Welcome to #{channel.name}</p>
                     <p className="text-sm text-text-muted">This is the start of the channel.</p>
                 </div>
@@ -152,7 +159,7 @@ function MessageAndCommentChannelTypeContent({
             mentionables={mentionables}
             emptyState={
                 <div className="text-center">
-                    <p className="text-3xl mb-2">💬</p>
+                    <MessageSquare className="w-8 h-8 mx-auto mb-2 text-text-muted" />
                     <p className="text-text-primary font-semibold">Welcome to #{channel.name}</p>
                     <p className="text-sm text-text-muted">Send a message, then comment on it.</p>
                 </div>
@@ -165,7 +172,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     announcement: {
         key: 'announcement',
         label: 'Announcements',
-        icon: '📢',
+        icon: Megaphone,
         order: 0,
         category: 'mod',
         description: 'Post updates that only moderators can send.',
@@ -182,7 +189,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     text: {
         key: 'text',
         label: 'Text Channels',
-        icon: '#',
+        icon: Hash,
         order: 1,
         category: 'standard',
         description: 'Send messages, images, and files.',
@@ -197,7 +204,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     voice: {
         key: 'voice',
         label: 'Voice Channels',
-        icon: '🔊',
+        icon: Volume2,
         order: 2,
         category: 'standard',
         description: 'Talk with voice in real time.',
@@ -213,7 +220,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     forum: {
         key: 'forum',
         label: 'Forums',
-        icon: '📋',
+        icon: ClipboardList,
         order: 3,
         category: 'forum',
         description: 'Threaded posts with comments and voting.',
@@ -228,7 +235,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     message_and_comment: {
         key: 'message_and_comment',
         label: 'Message & Comment',
-        icon: '💬',
+        icon: MessageSquare,
         order: 4,
         category: 'standard',
         description: 'A normal chat where every message can also collect comments.',
@@ -240,7 +247,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     conversation: {
         key: 'conversation',
         label: 'Conversations',
-        icon: '💬',
+        icon: MessageSquare,
         order: 5,
         category: 'standard',
         description: 'A direct or group conversation.',
@@ -287,7 +294,7 @@ export function channelTypeDescriptor(type: ChannelType): ChannelTypeDescriptor 
         REGISTRY[type] ?? {
             key: type,
             label: `${type.charAt(0).toUpperCase()}${type.slice(1)} Channels`,
-            icon: '#',
+            icon: Hash,
             order: 99,
             category: 'standard',
             description: '',

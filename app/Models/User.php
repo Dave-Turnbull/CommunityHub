@@ -74,6 +74,27 @@ class User extends Authenticatable implements MustVerifyEmailContract
     }
 
     /**
+     * Of $userIds, the ones this user may be shown a "send message"
+     * affordance for — sharing at least one room, excluding self. The
+     * set-based counterpart to sharesRoomWith(), for deciding many targets
+     * at once without a query per target; same room-overlap rule as
+     * messageableUsers(), minus that method's search/limit (which exist for
+     * the picker's typeahead, not for an authorization answer).
+     */
+    public function messageableIdsAmong(array $userIds): array
+    {
+        if (! $userIds) {
+            return [];
+        }
+
+        return static::whereIn('id', $userIds)
+            ->where('id', '!=', $this->id)
+            ->whereHas('rooms', fn ($q) => $q->whereIn('rooms.id', $this->rooms()->select('rooms.id')))
+            ->pluck('id')
+            ->all();
+    }
+
+    /**
      * Named appNotifications, not notifications — Notifiable::notifications()
      * already defines a MorphMany against Laravel's own database-notification
      * table/schema; this app's Notification model is a separate, simpler

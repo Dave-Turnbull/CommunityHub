@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { router } from '@inertiajs/react'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
 import * as api from '@/services/api'
-import type { Room } from '@/types'
+import type { Room, RoomBan } from '@/types'
 
 vi.mock('@inertiajs/react', () => ({
     router: { visit: vi.fn(), reload: vi.fn() },
@@ -14,6 +14,12 @@ vi.mock('@/services/api', () => ({
     updateRoom: vi.fn(),
     deleteRoom: vi.fn(),
     leaveRoom: vi.fn(),
+    fetchRoomBans: vi.fn(),
+    unbanRoomMember: vi.fn(),
+    fetchRoomRoles: vi.fn(),
+    createRole: vi.fn(),
+    deleteRole: vi.fn(),
+    reorderRoles: vi.fn(),
 }))
 
 const room: Room = {
@@ -24,8 +30,8 @@ const room: Room = {
     invite_code: 'abc12345',
 }
 
-const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false }
-const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true }
+const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false, canBanMembers: false }
+const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false, canBanMembers: false }
 
 const axiosError = (status: number, data: object) =>
     Object.assign(new Error('request failed'), { isAxiosError: true, response: { status, data } })
@@ -193,6 +199,97 @@ describe('RoomSettingsPanel', () => {
 
             expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
             expect(router.visit).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('tabs', () => {
+        const makeBan = (id: string, name: string): RoomBan => ({
+            id: `ban-${id}`,
+            user: { id, username: name.toLowerCase(), display_name: name, avatar_url: null },
+            banned_by: null,
+            banned_at: '2026-01-01T00:00:00.000Z',
+        })
+
+        it('opens on Overview and offers neither a Roles nor a Bans tab without the permissions', () => {
+            render(<RoomSettingsPanel room={room} {...owner} />)
+
+            expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('data-state', 'active')
+            expect(screen.queryByRole('tab', { name: 'Roles' })).not.toBeInTheDocument()
+            expect(screen.queryByRole('tab', { name: 'Bans' })).not.toBeInTheDocument()
+            expect(api.fetchRoomBans).not.toHaveBeenCalled()
+        })
+
+        it('offers a Roles tab with canManageRoles, fetching roles only once it is opened', async () => {
+            vi.mocked(api.fetchRoomRoles).mockResolvedValue({ roles: [], members: [] })
+            render(<RoomSettingsPanel room={room} {...owner} canManageRoles />)
+
+            expect(api.fetchRoomRoles).not.toHaveBeenCalled()
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Roles' }))
+
+            expect(await screen.findByPlaceholderText('New role name')).toBeInTheDocument()
+            expect(api.fetchRoomRoles).toHaveBeenCalledWith('room-1')
+            expect(screen.queryByLabelText('Room name')).not.toBeInTheDocument()
+        })
+
+        it('offers a Bans tab with canBanMembers, fetching only once it is opened', async () => {
+            vi.mocked(api.fetchRoomBans).mockResolvedValue([makeBan('u-2', 'Mallory'), makeBan('u-3', 'Trudy')])
+            render(<RoomSettingsPanel room={room} {...owner} canBanMembers />)
+
+            expect(api.fetchRoomBans).not.toHaveBeenCalled()
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
+
+            expect(await screen.findByText('Mallory')).toBeInTheDocument()
+            expect(screen.getByText('Trudy')).toBeInTheDocument()
+            expect(screen.getByText(/Banned — 2/)).toBeInTheDocument()
+            expect(api.fetchRoomBans).toHaveBeenCalledWith('room-1')
+        })
+
+        it('hides the Overview content while the Bans tab is open', async () => {
+            vi.mocked(api.fetchRoomBans).mockResolvedValue([])
+            render(<RoomSettingsPanel room={room} {...owner} canBanMembers />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
+
+            expect(await screen.findByText('No one is banned.')).toBeInTheDocument()
+            expect(screen.queryByLabelText('Room name')).not.toBeInTheDocument()
+        })
+
+        it('unbans through the API and drops the row', async () => {
+            vi.mocked(api.fetchRoomBans).mockResolvedValue([makeBan('u-2', 'Mallory'), makeBan('u-3', 'Trudy')])
+            vi.mocked(api.unbanRoomMember).mockResolvedValue(undefined)
+            render(<RoomSettingsPanel room={room} {...owner} canBanMembers />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
+            await screen.findByText('Mallory')
+            await userEvent.click(screen.getAllByRole('button', { name: 'Unban' })[0])
+
+            expect(api.unbanRoomMember).toHaveBeenCalledWith('room-1', 'u-2')
+            await waitFor(() => expect(screen.queryByText('Mallory')).not.toBeInTheDocument())
+            expect(screen.getByText('Trudy')).toBeInTheDocument()
+        })
+
+        it('keeps the row and shows an error when unbanning fails', async () => {
+            vi.mocked(api.fetchRoomBans).mockResolvedValue([makeBan('u-2', 'Mallory')])
+            vi.mocked(api.unbanRoomMember).mockRejectedValue(axiosError(403, {}))
+            render(<RoomSettingsPanel room={room} {...owner} canBanMembers />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
+            await screen.findByText('Mallory')
+            await userEvent.click(screen.getByRole('button', { name: 'Unban' }))
+
+            expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
+            expect(screen.getByText('Mallory')).toBeInTheDocument()
+        })
+
+        it('shows an inline error when the ban list cannot be loaded', async () => {
+            vi.mocked(api.fetchRoomBans).mockRejectedValue(axiosError(403, {}))
+            render(<RoomSettingsPanel room={room} {...owner} canBanMembers />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
+
+            expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
         })
     })
 })

@@ -8,6 +8,13 @@ import type { Conversation, User } from '@/types'
 
 interface Props {
     onClose: () => void
+    /**
+     * Participants to open with already picked — used when another surface
+     * already knows who the conversation is with (MemberList's "Send
+     * message"). The picking step still runs from there, so the
+     * existing-DM/duplicate-group resolution below is never skipped.
+     */
+    initialSelected?: User[]
 }
 
 type Step = 'picking' | 'confirm-duplicate' | 'compose'
@@ -19,8 +26,8 @@ type Step = 'picking' | 'confirm-duplicate' | 'compose'
  * an exact-membership group match is surfaced as a confirm-before-duplicate
  * step instead of being reused automatically. See ConversationController.
  */
-export function NewConversationModal({ onClose }: Props) {
-    const [selected, setSelected] = useState<User[]>([])
+export function NewConversationModal({ onClose, initialSelected }: Props) {
+    const [selected, setSelected] = useState<User[]>(initialSelected ?? [])
     const [name, setName] = useState('')
     const [step, setStep] = useState<Step>('picking')
     const [matchedGroup, setMatchedGroup] = useState<Conversation | null>(null)

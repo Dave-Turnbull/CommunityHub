@@ -55,7 +55,7 @@ windowing, same cache. `GET`/`POST /api/messages/{message}/comments` are the rou
 same service, same shape as the channel/conversation endpoints. Every message in a
 list also carries `comment_count` (a `withCount` over `children` restricted to
 `listed()` rows, on the shared `hydratedQuery()`/`hydrate()` — a single indexed-column
-subquery, cheap even for a channel that never uses it) — the frontend's "💬 N comments" affordance reads
+subquery, cheap even for a channel that never uses it) — the frontend's "N comments" affordance reads
 it without a separate fetch.
 
 ## Nesting limit: `max_comment_depth`
@@ -287,7 +287,7 @@ through `Message::isVisibleTo()` and `Permission::React` against the root's scop
 ## The `message_and_comment` channel type
 
 An ordinary Slack-style text channel (`TextChannelContent`, same composer/message
-list as a plain `text` channel) where every message also carries an inline "💬
+list as a plain `text` channel) where every message also carries an inline "
 comment" popout, rather than comments only living on a dedicated forum post.
 `MessageAndCommentChannelType::defaultSettings()` sets `comments_enabled: true` and
 `max_comment_depth: 1` — first-level comments only, no replies-to-replies, since a
@@ -297,7 +297,7 @@ still raise this per-channel later since it's a parameter, not a capability).
 `TextChannelContent` gained `commentsEnabled`/`maxCommentDepth` props, forwarded
 through `MessageList` to `MessageRow` along with a `broadcastScope` (`{id: scopeId,
 type: scopeType}` — the channel/conversation the comment thread's realtime events
-should ride, see "Realtime" above). `MessageRow` renders a "💬 N comments" button
+should ride, see "Realtime" above). `MessageRow` renders an "N comments" button
 under any message when `commentsEnabled` is true (omitted for every other channel
 type, matching the setting defaulting to off); clicking it lazily fetches
 (`fetchComments`) and mounts an inline `CommentThread` (`parentDepth={0}`,

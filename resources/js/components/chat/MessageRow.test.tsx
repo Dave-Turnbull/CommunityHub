@@ -321,7 +321,7 @@ describe('MessageRow', () => {
         const video = container.querySelector('video') as HTMLVideoElement
         expect(video).toBeInTheDocument()
         expect(video.src).toContain('/storage/clip.mp4')
-        expect(screen.queryByText('📎 clip.mp4')).not.toBeInTheDocument()
+        expect(screen.queryByText('clip.mp4')).not.toBeInTheDocument()
     })
 
     it('renders a non-media attachment as a download link', () => {
@@ -334,7 +334,7 @@ describe('MessageRow', () => {
         }
         render(<MessageRow message={message} scopeId="chan-1" grouped={false} currentUser={viewer} onReply={vi.fn()} onJumpToMessage={vi.fn()} />)
 
-        const link = screen.getByText('📎 report.pdf').closest('a')
+        const link = screen.getByText('report.pdf').closest('a')
         expect(link).toHaveAttribute('href', '/storage/report.pdf')
         expect(link).toHaveAttribute('download')
     })
@@ -380,7 +380,7 @@ describe('MessageRow', () => {
             />
         )
 
-        expect(screen.getByText('📎 report.pdf')).toBeInTheDocument()
+        expect(screen.getByText('report.pdf')).toBeInTheDocument()
     })
 
     it('prefers the replied-to message content over its attachment filename in the reply preview', () => {
@@ -408,7 +408,7 @@ describe('MessageRow', () => {
         )
 
         expect(screen.getByText('check this out')).toBeInTheDocument()
-        expect(screen.queryByText('📎 report.pdf')).not.toBeInTheDocument()
+        expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
     })
 
     it('shows an actual image thumbnail in the reply preview, not just the filename', () => {
@@ -437,7 +437,7 @@ describe('MessageRow', () => {
 
         const thumbnail = screen.getByAltText('vacation.png') as HTMLImageElement
         expect(thumbnail.src).toContain('/storage/vacation.png')
-        expect(screen.queryByText('📎 vacation.png')).not.toBeInTheDocument()
+        expect(screen.queryByText('vacation.png')).not.toBeInTheDocument()
     })
 
     describe('a tombstoned message', () => {

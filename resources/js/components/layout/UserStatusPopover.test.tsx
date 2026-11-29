@@ -51,8 +51,8 @@ describe('UserStatusPopover', () => {
         expect(screen.getByText('Do Not Disturb')).toBeInTheDocument()
         expect(screen.getByText('Invisible')).toBeInTheDocument()
         expect(screen.getByPlaceholderText('Set custom status')).toBeInTheDocument()
-        expect(screen.getByText('⚙ Settings')).toHaveAttribute('href', '/settings')
-        expect(screen.getByText('⏻ Log out')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+        expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
     })
 
     it('calls updateUserStatus with just the plain status when a status option is clicked', async () => {
@@ -142,7 +142,7 @@ describe('UserStatusPopover', () => {
         render(<UserStatusPopover user={user} recentCustomStatuses={[]} trigger={<button>Open</button>} />)
 
         await userEvent.click(screen.getByText('Open'))
-        await userEvent.click(await screen.findByText('⏻ Log out'))
+        await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
 
         expect(routerPost).toHaveBeenCalledWith('/logout')
     })

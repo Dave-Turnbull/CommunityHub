@@ -14,7 +14,7 @@ running and walks through one real change in under ten minutes.
 - **Backend:** Laravel 13 (PHP 8.4), PostgreSQL 16, Redis 7
 - **Realtime:** Laravel Reverb (WebSockets) over `laravel-echo` + `pusher-js`
 - **Auth:** Sanctum SPA mode — session cookies, NOT bearer tokens
-- **Frontend:** React 18 + Inertia.js (server-driven routing, no client router) + Vite + Tailwind
+- **Frontend:** React 18 + Inertia.js (server-driven routing, no client router) + Vite + Tailwind + `lucide-react` icons
 - **Client state:** Zustand (messages/presence), TanStack Query available but sparse
 - **Everything runs in Docker.** No local PHP/Node/Postgres is expected.
 
@@ -373,8 +373,8 @@ resources/
                                ForgotPassword, ResetPassword, ..., Channels, DM, Rooms,
                                Settings, Invite — the invite-accept landing page).
                                Room role management has no page of its own — it's
-                               RoomRolesPanel.tsx, one of Channels/Show's inline
-                               `mainView` panels (see docs/roles-and-permissions.md and
+                               RoomRolesPanel.tsx, the content of RoomSettingsPanel's
+                               Roles tab (see docs/roles-and-permissions.md and
                                the ChannelSidebar/Channels entries below). Its
                                instance-wide equivalent is a Settings tab instead — see
                                components/settings/GlobalRolesSettings.tsx below
@@ -391,7 +391,7 @@ resources/
                                MessageRow (its reply-context block is a button that
                                jumps to the replied-to message, rendering
                                ReplyPreviewContent for what it's replying to; its
-                               optional "💬 comment" popout — see
+                               optional "comment" popout — see
                                `commentsEnabled`/`maxCommentDepth`/`broadcastScope`,
                                forwarded from TextChannelContent via MessageList — is
                                how the `message_and_comment` channel type surfaces
@@ -404,11 +404,11 @@ resources/
                                MessageRow's reply-context and MessageInput's "Replying
                                to…" bar — an actual thumbnail for an image attachment,
                                not just its filename; text content if present alongside
-                               it; a plain 📎 filename fallback only for a non-image
+                               it; a paperclip-plus-filename fallback only for a non-image
                                attachment with no content; nothing extra if neither),
                                MessageAttachments
                                (renders a message's `attachments[]` as inline embeds —
-                               image/video thumbnail or a generic 📎 download link —
+                               image/video thumbnail or a generic paperclip download link —
                                reusable anywhere a list of Attachment needs rendering,
                                not just MessageRow), AttachmentPreviewModal (the
                                lightbox MessageAttachments opens on an image/video
@@ -437,46 +437,57 @@ resources/
       layout/                 AppShell (wraps every authenticated page: room rail +
                                sidebar + main content + optional right panel, owns
                                inline-vs-drawer responsive behavior — see docs/
-                               responsive-layout.md), SidebarToggleButton (the ☰
+                               responsive-layout.md), SidebarToggleButton (the hamburger
                                affordance that opens the left sidebar drawer below
                                `md` — see docs/responsive-layout.md), RoomRail
                                (unread dot from a room's `has_unread`), ChannelSidebar
                                (per-row unread badge from `unread_count` — see docs/
-                               unread-counts.md; the "🛡 Roles"/"+ Add
-                               channel"/invite-people affordances don't open modals —
+                               unread-counts.md; the "+ Add channel"/invite-people/
+                               room-settings affordances don't open modals —
                                they call back up to Channels/Show, which swaps its
                                `mainView` state and renders the matching panel in place
                                of the channel content, showing that affordance as
                                "active" the same way an active channel row is — see
-                               docs/capabilities-and-channel-types.md; when
-                               `canManageChannels`, every channel row of any type is
-                               wrapped with ChannelRowMenu — rename/move/delete, see that
-                               doc's "Renaming, reordering, and deleting"), DMSidebar (unread_count badge),
-                               MemberList (renders a per-member kick/ban dropdown when
-                               roomId + canManageMembers/canBanMembers are passed, e.g.
-                               from Channels/Show, plus, when canBanMembers, a collapsible
-                               self-fetching "Banned" section with per-row Unban — see
-                               docs/roles-and-permissions.md),
-                               ChannelPermissionsPanel (visibility — who sees this
-                               channel — and, filtered to what the channel's type
+                               docs/capabilities-and-channel-types.md; channel rows carry
+                               no per-row menu — rename/move/delete live in
+                               ChannelPermissionsPanel, see that doc's "Renaming,
+                               reordering, and deleting"), DMSidebar (unread_count badge),
+                               MemberList (renders a per-member ⋯ action menu for every
+                               member but the viewer whenever a roomId is passed, e.g.
+                               from Channels/Show; its items are gated individually —
+                               "Send message" on the member's own can_dm prop (see
+                               docs/conversations-and-invites.md), Kick/Ban on
+                               canManageMembers/canBanMembers — see docs/
+                               roles-and-permissions.md),
+                               ChannelPermissionsPanel (two independently-gated halves:
+                               a "Channel" section — rename/move up/move down/delete,
+                               gated on can_manage_channels, see docs/
+                               capabilities-and-channel-types.md's "Renaming, reordering,
+                               and deleting" — and, gated on
+                               can_manage_channel_visibility, visibility — who sees this
+                               channel — plus, filtered to what the channel's type
                                actually supports, per-role curated permission overrides,
                                one panel/one save — see docs/roles-and-permissions.md's
-                               "Room permission ceilings"; unlike the `mainView` panels
+                               "Room permission ceilings". Channels/Show's lock button
+                               opens it on *either* permission; unlike the `mainView` panels
                                above, this one is toggled by Channels/Show independently
                                of `mainView`: absolutely positioned below the channel
                                header (not a modal, not a floating Radix popover) so it
                                reads as inline without resizing the channel content
                                beneath it or moving the message list's scroll position;
-                               closes on a second click of the 🔒 button, a click outside
-                               the header, or Cancel/a successful save), UserPanel
+                               closes on a second click of the lock button, a click
+                               outside the header, or Cancel/a successful save), UserPanel
                                (the avatar+name trigger — see docs/status.md),
                                UserStatusPopover (the popup itself: status switcher,
                                custom status color+text+save, recent statuses,
                                Settings/Logout — see docs/status.md), InvitePanel,
-                               CreateChannelPanel, RoomSettingsPanel (name/icon edit,
-                               leave, delete — each section gated by can_manage_room/
-                               can_delete_room/ownership, opened by ChannelSidebar's ⚙
-                               button, shown to every member) — these render inline in
+                               CreateChannelPanel, RoomSettingsPanel (tabbed via ui/Tabs:
+                               "Overview" — name/icon edit, leave, delete, each section
+                               gated by can_manage_room/can_delete_room/ownership —
+                               "Roles" (RoomRolesPanel, only when can_manage_roles) and
+                               "Bans", the room's ban list with per-row Unban, present
+                               only when can_ban_members; opened by ChannelSidebar's
+                               settings button, shown to every member) — these render inline in
                                Channels/Show's main pane (see `mainView` above), not as
                                centered modals
       roles/                  RoleCard — one role's permission checklist + member
@@ -488,7 +499,9 @@ resources/
                                a room role only ever shows the latter. RoomRolesPanel
                                self-fetches via GET /api/rooms/{room}/roles
                                (Api\RoleController::index) the same way
-                               GlobalRolesSettings.tsx self-fetches the Settings Roles tab.
+                               GlobalRolesSettings.tsx self-fetches the Settings Roles tab;
+                               it renders bare (no pane wrapper/modal chrome) so its
+                               host tab owns the layout.
                                PermissionToggleList — the one shared, Toggle-switch-based
                                permission checklist (grouped by PERMISSION_GROUPS, each
                                row labeled + described from PERMISSION_DESCRIPTIONS, grayed
@@ -543,8 +556,8 @@ resources/
                                SidebarItem` — see docs/capabilities-and-channel-types.md),
                                as opposed to voice/'s main-pane content. VoiceChannelSidebarItem
                                (the row — a hover icon button toggles join/leave;
-                               double-clicking the name also joins, but never leaves, see
-                               docs/voice.md) composes the VoiceParticipantList molecule
+                               double-clicking anywhere on the row also joins, but never
+                               leaves, see docs/voice.md) composes the VoiceParticipantList molecule
                                (who's in the call including the current user, muted or
                                not, each row's avatar ringed while its `speaking` flag is set) — kept separate because it's the "list of people/status
                                under a sidebar row" shape a future sidebar addition (a
@@ -571,7 +584,9 @@ resources/
                                useVoiceChannel (see docs/voice.md)
     services/                 api.ts (axios — the only place a component may call axios
                                directly), channelTypes.tsx (frontend channel-type
-                               registry — see docs/capabilities-and-channel-types.md),
+                               registry; its `icon` field is a lucide-react icon
+                               component, not a string — see docs/
+                               capabilities-and-channel-types.md),
                                echo.ts (Reverb subscriptions; `typing` whisper via
                                `sendTyping`/`subscribe`'s listener), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
@@ -815,6 +830,16 @@ assuming something is undocumented.
   variable block). When the same class string repeats across a component, copy the
   literal utility string rather than introducing a shared CSS class; use
   `clsx(...)` for conditional variants.
+- **UI icons are `lucide-react` components, never emoji.** Every affordance's glyph —
+  buttons, sidebar rows, headers, empty states, channel-type icons — is a lucide icon
+  rendered inline, sized with Tailwind (`className="w-4 h-4"`) and left to inherit its
+  color from the surrounding text; never hardcode `fill`/`stroke`/a color class on one
+  just to make it visible. Emoji survive in exactly two places: message/reaction
+  *content* (what a user typed or reacted with) and the emoji picker's own grid. An
+  icon-only button needs a `title` or `aria-label`, since the glyph carries no text node
+  for a test or a screen reader to find. `ChannelTypeDescriptor.icon`
+  (`services/channelTypes.tsx`) is a `LucideIcon` component, not a string — consumers
+  render `<descriptor.icon className="…" />`.
 - **`RoomRail` is a horizontal bar across the top of every authenticated page**
   (`h-room-rail`, 56px). Pages render it via the shared `AppShell` component
   (`flex flex-col h-screen` with a `flex flex-1 min-h-0` row underneath holding

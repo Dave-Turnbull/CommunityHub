@@ -8,13 +8,13 @@ interface Props {
 }
 
 /**
- * Room-scoped role management — the inline panel ChannelSidebar's "Roles"
- * button swaps into Channels/Show's main pane, in place of the channel
- * content (see Channels/Show's `mainView` state). Self-fetches via
- * GET /api/rooms/{room}/roles (see Api\RoleController::index) rather than
- * Inertia props, the same pattern GlobalRolesSettings.tsx uses for the
- * Settings Roles tab — needed here specifically so opening this panel never
- * requires a page navigation.
+ * Room-scoped role management — the content of RoomSettingsPanel's "Roles"
+ * tab. Renders bare (no pane wrapper, no max-width, no modal chrome) so the
+ * surrounding tab provides the layout; anything hosting it elsewhere is
+ * expected to do the same. Self-fetches via GET /api/rooms/{room}/roles
+ * (see Api\RoleController::index) rather than Inertia props, the same
+ * pattern GlobalRolesSettings.tsx uses for the Settings Roles tab — needed
+ * so opening the tab never requires a page navigation.
  */
 export function RoomRolesPanel({ room }: Props) {
     const [roles, setRoles] = useState<Role[]>([])
@@ -92,62 +92,56 @@ export function RoomRolesPanel({ room }: Props) {
     }
 
     if (!loaded) {
-        return (
-            <div className="flex-1 min-h-0 overflow-y-auto bg-primary px-6 py-6">
-                <p className="text-sm text-text-muted">Loading…</p>
-            </div>
-        )
+        return <p className="text-sm text-text-muted">Loading…</p>
     }
 
     return (
-        <div className="flex-1 min-h-0 overflow-y-auto bg-primary px-6 py-6">
-            <div className="max-w-2xl mx-auto">
-                <p className="text-sm text-text-muted mb-6">
-                    Roles are ranked top to bottom: Owner, then custom roles in the order below (drag with
-                    the arrows), then Member. A role can only manage roles ranked below it, and can only
-                    add or remove members who are themselves ranked lower than you — never someone of an
-                    equal or higher role. Every member needs at least one role — removing or deleting
-                    someone's only custom role falls back to Member automatically, but removing Member
-                    itself while it's their only role is blocked. Instance-wide staff roles are managed
-                    from the Roles tab in Settings (server admins only).
-                </p>
+        <div>
+            <p className="text-sm text-text-muted mb-6">
+                Roles are ranked top to bottom: Owner, then custom roles in the order below (drag with
+                the arrows), then Member. A role can only manage roles ranked below it, and can only
+                add or remove members who are themselves ranked lower than you — never someone of an
+                equal or higher role. Every member needs at least one role — removing or deleting
+                someone's only custom role falls back to Member automatically, but removing Member
+                itself while it's their only role is blocked. Instance-wide staff roles are managed
+                from the Roles tab in Settings (server admins only).
+            </p>
 
-                <div className="flex gap-2 mb-6">
-                    <input
-                        type="text"
-                        value={newRoleName}
-                        placeholder="New role name"
-                        onChange={(e) => setNewRoleName(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && addRole()}
-                        className="flex-1 bg-third border border-sixth rounded px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-colors duration-100"
-                    />
-                    <button
-                        onClick={addRole}
-                        disabled={creating || !newRoleName.trim()}
-                        className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50"
-                    >
-                        {creating ? 'Creating…' : 'New role'}
-                    </button>
-                </div>
-
-                {sorted.map((role) => {
-                    const customIndex = customRoles.findIndex((r) => r.id === role.id)
-
-                    return (
-                        <RoleCard
-                            key={role.id}
-                            role={role}
-                            memberOptions={memberOptions}
-                            onChange={(updated) => setRoles((list) => list.map((r) => (r.id === updated.id ? updated : r)))}
-                            onRemove={removeRole}
-                            onMove={role.is_system ? undefined : (direction) => moveCustomRole(role.id, direction)}
-                            canMoveUp={customIndex > 0}
-                            canMoveDown={customIndex !== -1 && customIndex < customRoles.length - 1}
-                            onMemberChanged={reload}
-                        />
-                    )
-                })}
+            <div className="flex gap-2 mb-6">
+                <input
+                    type="text"
+                    value={newRoleName}
+                    placeholder="New role name"
+                    onChange={(e) => setNewRoleName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && addRole()}
+                    className="flex-1 bg-third border border-sixth rounded px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-colors duration-100"
+                />
+                <button
+                    onClick={addRole}
+                    disabled={creating || !newRoleName.trim()}
+                    className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50"
+                >
+                    {creating ? 'Creating…' : 'New role'}
+                </button>
             </div>
+
+            {sorted.map((role) => {
+                const customIndex = customRoles.findIndex((r) => r.id === role.id)
+
+                return (
+                    <RoleCard
+                        key={role.id}
+                        role={role}
+                        memberOptions={memberOptions}
+                        onChange={(updated) => setRoles((list) => list.map((r) => (r.id === updated.id ? updated : r)))}
+                        onRemove={removeRole}
+                        onMove={role.is_system ? undefined : (direction) => moveCustomRole(role.id, direction)}
+                        canMoveUp={customIndex > 0}
+                        canMoveDown={customIndex !== -1 && customIndex < customRoles.length - 1}
+                        onMemberChanged={reload}
+                    />
+                )
+            })}
         </div>
     )
 }

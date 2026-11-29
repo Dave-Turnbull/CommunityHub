@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Bell } from 'lucide-react'
 import { clsx } from 'clsx'
 import { Link } from '@inertiajs/react'
 import { useNotifications } from '@/hooks/useNotifications'
@@ -128,7 +129,7 @@ export function NotificationFeed({ userId }: { userId: string }) {
                 {filtered.length === 0 ? (
                     <div className="h-full grid place-items-center text-center px-8">
                         <div>
-                            <p className="text-5xl mb-4">🔔</p>
+                            <Bell className="w-12 h-12 mx-auto mb-4 text-text-muted" />
                             <p className="text-sm text-text-muted">You&apos;re all caught up.</p>
                         </div>
                     </div>

@@ -84,7 +84,7 @@ export function CreateChannelPanel({ room, creatableTypes, onClose, onCreated }:
                                                 : 'border-sixth text-text-muted hover:text-text-primary')
                                         }
                                     >
-                                        <span className="text-lg">{descriptor.icon}</span>
+                                        <descriptor.icon className="w-5 h-5" />
                                         {descriptor.key}
                                     </button>
                                 ))}

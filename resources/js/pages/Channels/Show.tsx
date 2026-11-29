@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
+import { Lock, Mail, Plus, Settings, Users, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Head } from '@inertiajs/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
@@ -9,7 +11,6 @@ import { ChannelPermissionsPanel } from '@/components/layout/ChannelPermissionsP
 import { CreateChannelPanel } from '@/components/layout/CreateChannelPanel'
 import { InvitePanel } from '@/components/layout/InvitePanel'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
-import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
 import { SidebarToggleButton } from '@/components/layout/SidebarToggleButton'
 import { useChannelFocus } from '@/hooks/useChannelFocus'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
@@ -18,8 +19,10 @@ import { useChannels, useUI } from '@/stores'
 import { channelTypeDescriptor, isTextCapableChannelType } from '@/services/channelTypes'
 import type { ChannelPageProps, MainView } from '@/types'
 
-const VIEW_ICONS = { roles: '🛡', 'create-channel': '+', invite: '✉', 'room-settings': '⚙' }
-const VIEW_LABELS = { roles: 'Roles', 'create-channel': 'Create channel', invite: 'Invite people', 'room-settings': 'Room settings' }
+const VIEW_ICONS: Partial<Record<MainView['type'], LucideIcon>> = {
+    'create-channel': Plus, invite: Mail, 'room-settings': Settings,
+}
+const VIEW_LABELS = { 'create-channel': 'Create channel', invite: 'Invite people', 'room-settings': 'Room settings' }
 
 export default function ChannelShow({
     auth, rooms, room, channel: initialChannel, members, messages: initial, highlight_message_id, creatable_channel_types,
@@ -45,15 +48,23 @@ export default function ChannelShow({
             .map((member) => ({ username: member.user!.username, displayName: member.user!.display_name }))
     }, [members])
 
+    // The lock button opens one panel covering two independent abilities —
+    // channel rename/reorder/delete (ManageChannels) and visibility/permission
+    // overrides (ManageChannelVisibility) — so either one on its own is enough
+    // to have something to show.
+    const canOpenChannelSettings = can_manage_channel_visibility || can_manage_channels
+
     const isTextCapable = isTextCapableChannelType(channel.type)
     const descriptor = channelTypeDescriptor(channel.type)
+    const ChannelIcon = descriptor.icon
+    const ViewIcon = VIEW_ICONS[mainView.type]
     const Content = descriptor.Content
 
     const { memberListOpen, toggleMemberList, setLeftSidebarOpen } = useUI()
     const { leftSidebarInline } = useLayoutBreakpoints()
 
-    // A sidebar affordance that only swaps `mainView` (Roles, + Add channel,
-    // Invite people, ⚙ Room settings) doesn't navigate, so AppShell's
+    // A sidebar affordance that only swaps `mainView` (+ Add channel,
+    // Invite people, Room settings) doesn't navigate, so AppShell's
     // navigate-closes-the-drawer handling never fires — close it ourselves
     // when it's a drawer, since the panel it opens renders in the main pane
     // underneath it.
@@ -93,7 +104,7 @@ export default function ChannelShow({
 
     return (
         <>
-            <Head title={mainView.type === 'channel' ? `${descriptor.icon} ${channelName}` : channelName} />
+            <Head title={channelName} />
 
             <AppShell
                 roomRail={<RoomRail rooms={rooms} currentUserId={auth.user.id} activeRoomId={room.id} />}
@@ -106,9 +117,6 @@ export default function ChannelShow({
                         currentUser={auth.user}
                         recentCustomStatuses={recentCustomStatuses}
                         creatableChannelTypes={creatable_channel_types}
-                        canManageRoles={can_manage_roles}
-                        canManageChannels={can_manage_channels}
-                        onSelectRoles={closeDrawerThen(() => setMainView({ type: 'roles' }))}
                         onSelectCreateChannel={closeDrawerThen(() => setMainView({ type: 'create-channel' }))}
                         onSelectInvite={closeDrawerThen(() => setMainView({ type: 'invite' }))}
                         onSelectRoomSettings={closeDrawerThen(() => setMainView({ type: 'room-settings' }))}
@@ -130,7 +138,7 @@ export default function ChannelShow({
                     <div ref={headerRef} className="relative border-b border-third flex-shrink-0">
                         <header className="h-12 px-4 flex items-center gap-3">
                             {!leftSidebarInline && <SidebarToggleButton />}
-                            <span className="text-text-muted font-bold text-lg">{descriptor.icon}</span>
+                            <ChannelIcon className="w-5 h-5 flex-shrink-0 text-text-muted" />
                             <span className="font-semibold text-text-primary">{channelName}</span>
 
                             {channel.topic && (
@@ -140,7 +148,7 @@ export default function ChannelShow({
                                 </>
                             )}
 
-                            {can_manage_channel_visibility && (
+                            {canOpenChannelSettings && (
                                 <button
                                     onClick={() => setVisibilityOpen((open) => !open)}
                                     className={clsx(
@@ -149,9 +157,9 @@ export default function ChannelShow({
                                             ? 'bg-sixth text-text-primary'
                                             : 'text-text-muted hover:text-text-primary hover:bg-fifth',
                                     )}
-                                    title="Channel permissions"
+                                    title="Channel settings"
                                 >
-                                    🔒
+                                    <Lock className="w-4 h-4" />
                                 </button>
                             )}
 
@@ -160,7 +168,7 @@ export default function ChannelShow({
                                 className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
                                 title="Toggle member list"
                             >
-                                👥
+                                <Users className="w-4 h-4" />
                             </button>
                         </header>
 
@@ -169,6 +177,8 @@ export default function ChannelShow({
                                 <ChannelPermissionsPanel
                                     channel={channel}
                                     roomRoles={room.roles ?? []}
+                                    canManageVisibility={can_manage_channel_visibility}
+                                    canManageChannel={can_manage_channels}
                                     onUpdated={setChannel}
                                     onClose={() => setVisibilityOpen(false)}
                                 />
@@ -178,9 +188,7 @@ export default function ChannelShow({
                 ) : (
                     <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
                         {!leftSidebarInline && <SidebarToggleButton />}
-                        <span className="font-bold text-lg">
-                            {VIEW_ICONS[mainView.type]}
-                        </span>
+                        {ViewIcon && <ViewIcon className="w-5 h-5 flex-shrink-0 text-text-muted" />}
                         <span className="font-semibold text-text-primary">
                             {VIEW_LABELS[mainView.type]}
                         </span>
@@ -190,7 +198,7 @@ export default function ChannelShow({
                             className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
                             title={`Back to ${channelName}`}
                         >
-                            ✕
+                            <X className="w-4 h-4" />
                         </button>
                     </header>
                 )}
@@ -212,7 +220,6 @@ export default function ChannelShow({
                         </div>
                     )
                 )}
-                {mainView.type === 'roles' && <RoomRolesPanel room={room} />}
                 {mainView.type === 'create-channel' && (
                     <CreateChannelPanel
                         room={room}
@@ -231,6 +238,8 @@ export default function ChannelShow({
                         currentUserId={auth.user.id}
                         canManageRoom={can_manage_room}
                         canDeleteRoom={can_delete_room}
+                        canManageRoles={can_manage_roles}
+                        canBanMembers={can_ban_members}
                     />
                 )}
             </AppShell>

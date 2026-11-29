@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Power, Save, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
 import { Link, router } from '@inertiajs/react'
@@ -102,7 +103,7 @@ export function UserStatusPopover({ user, recentCustomStatuses, trigger }: Props
                     className="flex-shrink-0 p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth
                                disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                    💾
+                    <Save className="w-4 h-4" />
                 </button>
             </div>
 
@@ -131,13 +132,15 @@ export function UserStatusPopover({ user, recentCustomStatuses, trigger }: Props
                 href="/settings"
                 className="block px-2 py-1.5 rounded text-text-secondary hover:bg-fifth hover:text-text-primary"
             >
-                ⚙ Settings
+                <Settings className="inline-block mr-1.5 w-4 h-4" />
+                Settings
             </Link>
             <button
                 onClick={() => router.post('/logout')}
                 className="w-full text-left px-2 py-1.5 rounded text-text-secondary hover:bg-fifth hover:text-danger"
             >
-                ⏻ Log out
+                <Power className="inline-block mr-1.5 w-4 h-4" />
+                Log out
             </button>
         </Popover>
     )
