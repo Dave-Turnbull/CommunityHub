@@ -140,6 +140,10 @@ app/
                                attachment's bytes are ever served from — GET
                                /attachments/{attachment}, gated by AttachmentPolicy
                                (see docs/attachments.md), never a direct storage URL;
+                               AvatarController::show is the equivalent for avatars — GET
+                               /avatars/{avatar}, gated only by the route's own `auth`
+                               group (an avatar is as visible as its owner already is),
+                               see docs/avatars.md;
                                EmailVerificationController is notice/verify/resend —
                                always registered regardless of
                                config('verification.enabled'), see
@@ -157,6 +161,8 @@ app/
                                login/register flow), see docs/auth-and-sso.md
     Api/                      JSON controllers (axios targets), thin translators over
                                app/Services/ — see docs/service-layer.md.
+                               AvatarController is store — POST /api/avatars, uploads a
+                               user/room/conversation avatar (see docs/avatars.md);
                                ChannelFocusController is the focus/blur heartbeat
                                endpoint (see docs/notifications.md); ReadMarkerController
                                is channel/conversation mark-read (see docs/unread-counts.md);
@@ -258,7 +264,9 @@ app/
                                "Server invites"; UserOAuthIdentity (a user's linked
                                OAuth identities — join table, not columns on User, so
                                password + OAuth login can coexist) — see docs/
-                               auth-and-sso.md
+                               auth-and-sso.md; Avatar (owner_type/owner_id, no FK —
+                               the three owner types don't share a table) — a cropped
+                               user/room/conversation avatar, see docs/avatars.md
   Policies/                   authorization seams beyond simple membership checks —
                                see docs/roles-and-permissions.md and docs/
                                conversations-and-invites.md. RoomPolicy::update/delete
@@ -300,7 +308,9 @@ app/
                                Not the same thing as Support/Capabilities' Feature — a
                                Feature declares what a capability *is*, a Service is
                                where the operation actually lives and gets authorized.
-                               RoomMembershipService is kick/ban/leave + the owner-transfer
+                               AvatarService is upload — one method, three authorization
+                               branches by purpose (self-only/ManageRoom/participancy),
+                               see docs/avatars.md; RoomMembershipService is kick/ban/leave + the owner-transfer
                                flow when the target is a room's Owner (see docs/
                                roles-and-permissions.md); RoomService is room edit/delete
                                (delete also clears attachment files and room-keyed
@@ -756,6 +766,12 @@ assuming something is undocumented.
   a decode error, or a "compressed" result that isn't actually smaller all fall back to
   the original file untouched, so a browser quirk never blocks the upload. Video has no
   client-side compression yet — only images.
+- **User/room/conversation avatars have their own upload path, separate from message
+  attachments** — `AvatarUploadControl` (crop-to-square via `react-easy-crop`, export via
+  `imageCompression.ts`'s `cropAndExportAvatar()`) → `POST /api/avatars` →
+  `AvatarService`/`Avatar`. The plain `avatar_url`/`icon_url` text input stays alongside it
+  as a fallback — the upload path only ever fills that same field with a served URL. See
+  docs/avatars.md.
 - **Write-heavy `/api/*` routes are rate-limited per user through named limiters**, not a
   global `throttle:api`. `AppServiceProvider::boot()` registers `messages` (send, comment,
   edit), `uploads`, `reactions` (reactions + votes), `invites` (room + server) and
