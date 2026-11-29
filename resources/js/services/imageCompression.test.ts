@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { compressImageFile } from '@/services/imageCompression'
+import { compressImageFile, cropAndExportAvatar } from '@/services/imageCompression'
 
 const bigContent = () => new Uint8Array(400 * 1024) // 400 KB, above the 300 KB skip threshold
 
@@ -112,5 +112,63 @@ describe('compressImageFile', () => {
         const result = await compressImageFile(file)
 
         expect(result).toBe(file)
+    })
+})
+
+describe('cropAndExportAvatar', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+        vi.unstubAllGlobals()
+    })
+
+    it('exports the crop rectangle as a square webp capped at the max dimension', async () => {
+        mockBitmap(2000, 2000)
+        const blob = new Blob([new Uint8Array(1024)], { type: 'image/webp' })
+        const { drawImage } = mockCanvas(blob)
+        const file = new File([new Uint8Array(10)], 'photo.jpg', { type: 'image/jpeg' })
+
+        const result = await cropAndExportAvatar(file, { x: 10, y: 20, width: 800, height: 800 })
+
+        expect(result.type).toBe('image/webp')
+        expect(result.name).toBe('photo.webp')
+        expect(result.size).toBe(blob.size)
+        expect(drawImage).toHaveBeenCalledWith(
+            expect.anything(),
+            10, 20, 800, 800,
+            0, 0, 512, 512
+        )
+    })
+
+    it('does not upscale a crop smaller than the max dimension', async () => {
+        mockBitmap(300, 300)
+        const blob = new Blob([new Uint8Array(100)], { type: 'image/webp' })
+        const { drawImage } = mockCanvas(blob)
+        const file = new File([new Uint8Array(10)], 'small.png', { type: 'image/png' })
+
+        await cropAndExportAvatar(file, { x: 0, y: 0, width: 200, height: 200 })
+
+        expect(drawImage).toHaveBeenCalledWith(
+            expect.anything(),
+            0, 0, 200, 200,
+            0, 0, 200, 200
+        )
+    })
+
+    it('throws when canvas 2D context is unavailable', async () => {
+        mockBitmap(2000, 2000)
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+        const file = new File([new Uint8Array(10)], 'photo.jpg', { type: 'image/jpeg' })
+
+        await expect(cropAndExportAvatar(file, { x: 0, y: 0, width: 800, height: 800 }))
+            .rejects.toThrow()
+    })
+
+    it('throws when the canvas fails to encode a blob', async () => {
+        mockBitmap(2000, 2000)
+        mockCanvas(null)
+        const file = new File([new Uint8Array(10)], 'photo.jpg', { type: 'image/jpeg' })
+
+        await expect(cropAndExportAvatar(file, { x: 0, y: 0, width: 800, height: 800 }))
+            .rejects.toThrow()
     })
 })

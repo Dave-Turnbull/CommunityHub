@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Web\AttachmentController;
 use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\AvatarController;
 use App\Http\Controllers\Web\AuthentikController;
 use App\Http\Controllers\Web\ChannelController;
 use App\Http\Controllers\Web\ConversationController;
@@ -71,6 +72,7 @@ Route::middleware(['auth', EnsureEmailIsVerifiedIfRequired::class])->group(funct
     Route::get('/conversations/{conversation}', [ConversationController::class, 'show']);
     Route::get('/messages/{listedMessage}',     [MessageController::class, 'show']);
     Route::get('/attachments/{attachment}',     [AttachmentController::class, 'show'])->name('attachments.show');
+    Route::get('/avatars/{avatar}',             [AvatarController::class, 'show'])->name('avatars.show');
 
     Route::get('/settings',   [SettingsController::class, 'show']);
     Route::patch('/settings', [SettingsController::class, 'update']);
