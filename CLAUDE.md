@@ -457,9 +457,7 @@ resources/
                                from Channels/Show; its items are gated individually —
                                "Send message" on the member's own can_dm prop (see
                                docs/conversations-and-invites.md), Kick/Ban on
-                               canManageMembers/canBanMembers — plus, when
-                               canBanMembers, a collapsible self-fetching "Banned"
-                               section with per-row Unban — see docs/
+                               canManageMembers/canBanMembers — see docs/
                                roles-and-permissions.md),
                                ChannelPermissionsPanel (visibility — who sees this
                                channel — and, filtered to what the channel's type
@@ -477,10 +475,12 @@ resources/
                                UserStatusPopover (the popup itself: status switcher,
                                custom status color+text+save, recent statuses,
                                Settings/Logout — see docs/status.md), InvitePanel,
-                               CreateChannelPanel, RoomSettingsPanel (name/icon edit,
-                               leave, delete — each section gated by can_manage_room/
-                               can_delete_room/ownership, opened by ChannelSidebar's ⚙
-                               button, shown to every member) — these render inline in
+                               CreateChannelPanel, RoomSettingsPanel (tabbed via ui/Tabs:
+                               "Overview" — name/icon edit, leave, delete, each section
+                               gated by can_manage_room/can_delete_room/ownership — and
+                               "Bans", the room's ban list with per-row Unban, present
+                               only when can_ban_members; opened by ChannelSidebar's
+                               settings button, shown to every member) — these render inline in
                                Channels/Show's main pane (see `mainView` above), not as
                                centered modals
       roles/                  RoleCard — one role's permission checklist + member

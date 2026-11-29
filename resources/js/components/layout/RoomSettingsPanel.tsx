@@ -1,14 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
-import { deleteRoom, leaveRoom, updateRoom } from '@/services/api'
+import { Avatar } from '@/components/ui/Avatar'
+import { Tabs } from '@/components/ui/Tabs'
+import { deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
-import type { Room } from '@/types'
+import type { TabItem } from '@/components/ui/Tabs'
+import type { Room, RoomBan } from '@/types'
 
 interface Props {
     room: Room
     currentUserId: string
     canManageRoom: boolean
     canDeleteRoom: boolean
+    canBanMembers: boolean
 }
 
 type Section = 'save' | 'leave' | 'delete'
@@ -18,12 +22,83 @@ const inputClass =
     'w-full bg-third border border-sixth rounded px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-colors duration-100'
 
 /**
- * The room's settings, rendered inline in Channels/Show's main pane (see
- * ChannelSidebar's ⚙ button / Channels/Show's `mainView` state). Each section
- * only renders when the server said the viewer may use it — see
- * ChannelPageProps.can_manage_room/can_delete_room.
+ * The room's ban list with a per-row Unban, the Bans tab's whole content.
+ * Self-fetching on mount — Radix only mounts a tab's content once that tab
+ * is selected, so this never costs a request for a viewer who never opens
+ * it. A row whose unban call 403s (the banned user outranks the viewer)
+ * stays put with an inline error; see docs/roles-and-permissions.md's
+ * "Listing bans".
  */
-export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDeleteRoom }: Props) {
+function RoomBansSection({ roomId }: { roomId: string }) {
+    const [bans, setBans] = useState<RoomBan[] | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [unbanningId, setUnbanningId] = useState<string | null>(null)
+
+    useEffect(() => {
+        let cancelled = false
+
+        fetchRoomBans(roomId)
+            .then((list) => {
+                if (cancelled) return
+                setBans(list)
+                setError(null)
+            })
+            .catch((e) => {
+                if (!cancelled) setError(describeApiError(e, 'Loading the ban list'))
+            })
+
+        return () => { cancelled = true }
+    }, [roomId])
+
+    const unban = async (ban: RoomBan) => {
+        setUnbanningId(ban.user.id)
+        setError(null)
+        try {
+            await unbanRoomMember(roomId, ban.user.id)
+            setBans((current) => current?.filter((b) => b.id !== ban.id) ?? null)
+        } catch (e) {
+            setError(describeApiError(e, `Unbanning ${ban.user.display_name}`))
+        } finally {
+            setUnbanningId(null)
+        }
+    }
+
+    return (
+        <section>
+            <p className={labelClass}>Banned{bans ? ` — ${bans.length}` : ''}</p>
+
+            {error && <p className="text-xs text-danger mb-2">{error}</p>}
+            {bans === null && !error && <p className="text-sm text-text-muted">Loading…</p>}
+            {bans && bans.length === 0 && <p className="text-sm text-text-muted">No one is banned.</p>}
+
+            {bans?.map((ban) => (
+                <div key={ban.id} className="flex items-center gap-2 py-1.5 rounded hover:bg-fifth">
+                    <Avatar user={{ ...ban.user, status: 'offline' }} size="sm" />
+                    <p className="min-w-0 flex-1 text-sm text-text-secondary truncate leading-tight">
+                        {ban.user.display_name}
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => unban(ban)}
+                        disabled={unbanningId === ban.user.id}
+                        className="px-3 py-1 rounded bg-fifth hover:bg-sixth text-text-secondary text-xs font-medium transition-colors duration-100 disabled:opacity-50"
+                    >
+                        Unban
+                    </button>
+                </div>
+            ))}
+        </section>
+    )
+}
+
+/**
+ * The room's settings, rendered inline in Channels/Show's main pane (see
+ * ChannelSidebar's settings button / Channels/Show's `mainView` state).
+ * Tabbed: "Overview" (name/icon, leave, delete — each section gated by
+ * ChannelPageProps.can_manage_room/can_delete_room/ownership) and "Bans",
+ * the latter only existing for a viewer who may ban.
+ */
+export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDeleteRoom, canBanMembers }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
     const [saved, setSaved] = useState(false)
@@ -66,109 +141,121 @@ export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDelet
             router.visit('/')
         })
 
-    return (
-        <div className="flex-1 min-h-0 overflow-y-auto bg-primary px-6 py-6">
-            <div className="max-w-2xl mx-auto space-y-8">
-                {canManageRoom && (
-                    <section>
-                        <p className={labelClass}>Room name</p>
-                        <input
-                            aria-label="Room name"
-                            value={name}
-                            maxLength={100}
-                            onChange={(e) => {
-                                setName(e.target.value)
-                                setSaved(false)
-                            }}
-                            className={inputClass}
-                        />
-
-                        <p className={`${labelClass} mt-4`}>Icon URL</p>
-                        <input
-                            aria-label="Icon URL"
-                            value={iconUrl}
-                            placeholder="https://example.com/icon.png"
-                            onChange={(e) => {
-                                setIconUrl(e.target.value)
-                                setSaved(false)
-                            }}
-                            className={inputClass}
-                        />
-
-                        <div className="flex items-center gap-3 mt-4">
-                            <button
-                                onClick={save}
-                                disabled={busy === 'save' || !name.trim()}
-                                className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {busy === 'save' ? 'Saving…' : 'Save'}
-                            </button>
-                            {saved && <span className="text-sm text-text-muted">Saved.</span>}
-                        </div>
-                        {errorFor('save') && <p className="text-xs text-danger mt-1.5">{errorFor('save')}</p>}
-                    </section>
-                )}
-
+    const overview = (
+        <div className="space-y-8">
+            {canManageRoom && (
                 <section>
-                    <p className={labelClass}>Leave room</p>
-                    {isOwner ? (
-                        <p className="text-sm text-text-muted">
-                            You own this room, so you can't leave it. Delete the room instead.
-                        </p>
-                    ) : confirmingLeave ? (
-                        <div className="flex items-center gap-3">
-                            <span className="text-sm text-text-secondary">Leave {room.name}?</span>
-                            <button
-                                onClick={leave}
-                                disabled={busy === 'leave'}
-                                className="px-4 py-2 rounded bg-danger text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {busy === 'leave' ? 'Leaving…' : 'Yes, leave'}
-                            </button>
-                            <button
-                                onClick={() => setConfirmingLeave(false)}
-                                disabled={busy === 'leave'}
-                                className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    ) : (
+                    <p className={labelClass}>Room name</p>
+                    <input
+                        aria-label="Room name"
+                        value={name}
+                        maxLength={100}
+                        onChange={(e) => {
+                            setName(e.target.value)
+                            setSaved(false)
+                        }}
+                        className={inputClass}
+                    />
+
+                    <p className={`${labelClass} mt-4`}>Icon URL</p>
+                    <input
+                        aria-label="Icon URL"
+                        value={iconUrl}
+                        placeholder="https://example.com/icon.png"
+                        onChange={(e) => {
+                            setIconUrl(e.target.value)
+                            setSaved(false)
+                        }}
+                        className={inputClass}
+                    />
+
+                    <div className="flex items-center gap-3 mt-4">
                         <button
-                            onClick={() => setConfirmingLeave(true)}
+                            onClick={save}
+                            disabled={busy === 'save' || !name.trim()}
+                            className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {busy === 'save' ? 'Saving…' : 'Save'}
+                        </button>
+                        {saved && <span className="text-sm text-text-muted">Saved.</span>}
+                    </div>
+                    {errorFor('save') && <p className="text-xs text-danger mt-1.5">{errorFor('save')}</p>}
+                </section>
+            )}
+
+            <section>
+                <p className={labelClass}>Leave room</p>
+                {isOwner ? (
+                    <p className="text-sm text-text-muted">
+                        You own this room, so you can't leave it. Delete the room instead.
+                    </p>
+                ) : confirmingLeave ? (
+                    <div className="flex items-center gap-3">
+                        <span className="text-sm text-text-secondary">Leave {room.name}?</span>
+                        <button
+                            onClick={leave}
+                            disabled={busy === 'leave'}
+                            className="px-4 py-2 rounded bg-danger text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {busy === 'leave' ? 'Leaving…' : 'Yes, leave'}
+                        </button>
+                        <button
+                            onClick={() => setConfirmingLeave(false)}
+                            disabled={busy === 'leave'}
                             className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
                         >
-                            Leave room
+                            Cancel
                         </button>
-                    )}
-                    {errorFor('leave') && <p className="text-xs text-danger mt-1.5">{errorFor('leave')}</p>}
-                </section>
-
-                {canDeleteRoom && (
-                    <section className="rounded border border-danger/30 bg-danger/10 p-4">
-                        <p className={labelClass}>Delete room</p>
-                        <p className="text-sm text-text-secondary mb-3">
-                            This permanently deletes the room, its channels, messages and attachments for everyone.
-                            Type <span className="font-semibold text-text-primary">{room.name}</span> to confirm.
-                        </p>
-                        <div className="flex gap-2">
-                            <input
-                                aria-label="Type the room name to confirm"
-                                value={deleteConfirmation}
-                                onChange={(e) => setDeleteConfirmation(e.target.value)}
-                                className={inputClass}
-                            />
-                            <button
-                                onClick={remove}
-                                disabled={deleteConfirmation !== room.name || busy === 'delete'}
-                                className="px-4 py-2 rounded bg-danger text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-                            >
-                                {busy === 'delete' ? 'Deleting…' : 'Delete room'}
-                            </button>
-                        </div>
-                        {errorFor('delete') && <p className="text-xs text-danger mt-1.5">{errorFor('delete')}</p>}
-                    </section>
+                    </div>
+                ) : (
+                    <button
+                        onClick={() => setConfirmingLeave(true)}
+                        className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
+                    >
+                        Leave room
+                    </button>
                 )}
+                {errorFor('leave') && <p className="text-xs text-danger mt-1.5">{errorFor('leave')}</p>}
+            </section>
+
+            {canDeleteRoom && (
+                <section className="rounded border border-danger/30 bg-danger/10 p-4">
+                    <p className={labelClass}>Delete room</p>
+                    <p className="text-sm text-text-secondary mb-3">
+                        This permanently deletes the room, its channels, messages and attachments for everyone.
+                        Type <span className="font-semibold text-text-primary">{room.name}</span> to confirm.
+                    </p>
+                    <div className="flex gap-2">
+                        <input
+                            aria-label="Type the room name to confirm"
+                            value={deleteConfirmation}
+                            onChange={(e) => setDeleteConfirmation(e.target.value)}
+                            className={inputClass}
+                        />
+                        <button
+                            onClick={remove}
+                            disabled={deleteConfirmation !== room.name || busy === 'delete'}
+                            className="px-4 py-2 rounded bg-danger text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                        >
+                            {busy === 'delete' ? 'Deleting…' : 'Delete room'}
+                        </button>
+                    </div>
+                    {errorFor('delete') && <p className="text-xs text-danger mt-1.5">{errorFor('delete')}</p>}
+                </section>
+            )}
+        </div>
+    )
+
+    const tabs: TabItem[] = [{ value: 'overview', label: 'Overview', content: overview }]
+
+    if (canBanMembers) {
+        tabs.push({ value: 'bans', label: 'Bans', content: <RoomBansSection roomId={room.id} /> })
+    }
+
+    return (
+        <div className="flex-1 min-h-0 overflow-y-auto bg-primary px-6 py-6">
+            <div className="max-w-2xl mx-auto">
+                <Tabs tabs={tabs} />
             </div>
         </div>
     )

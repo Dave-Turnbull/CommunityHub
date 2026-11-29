@@ -231,6 +231,7 @@ export default function ChannelShow({
                         currentUserId={auth.user.id}
                         canManageRoom={can_manage_room}
                         canDeleteRoom={can_delete_room}
+                        canBanMembers={can_ban_members}
                     />
                 )}
             </AppShell>

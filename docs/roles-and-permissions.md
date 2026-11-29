@@ -768,10 +768,11 @@ a `ManageMembers`-only holder all get 403). It returns every ban in that room, n
 first, as `{ id, user: { id, username, display_name, avatar_url }, banned_by: { id,
 username, display_name } | null, banned_at }`. Because the list has no per-target
 comparison, a row can appear that the viewer's `unban` call then rejects with 403 (the
-banned user outranks the viewer); the UI surfaces that as an inline error. `MemberList`
-renders the list as a collapsible "Banned — N" section, only when `roomId` and
-`canBanMembers` are passed; it fetches on first expand, refetches after a successful ban
-from the member dropdown, and drops a row once its unban call resolves.
+banned user outranks the viewer); the UI surfaces that as an inline error.
+`RoomSettingsPanel`'s **Bans** tab renders the list, and that tab only exists when the
+page's `can_ban_members` is true. Radix mounts a tab's content only once it is
+selected, so the fetch happens when the tab is first opened rather than on page load; a
+row drops out of the list once its unban call resolves.
 
 **Removing a room's Owner.** Since only a global Administrator can ever kick/ban
 Owner, and doing so necessarily leaves the room without one,
@@ -804,8 +805,11 @@ attempted.
 
 `Api\RoomController` (`PATCH`/`DELETE /api/rooms/{room}`, `POST /api/rooms/{room}/leave`)
 is a thin translator over `RoomService` (edit/delete) and `RoomMembershipService::leave`.
-The UI is `RoomSettingsPanel.tsx`, opened by the ⚙ button in `ChannelSidebar`'s header
-(shown to every member), one of Channels/Show's inline `mainView` panels.
+The UI is `RoomSettingsPanel.tsx`, opened by the settings button in `ChannelSidebar`'s
+header (shown to every member), one of Channels/Show's inline `mainView` panels. It is
+tabbed (`ui/Tabs`): **Overview** holds the name/icon edit, leave and delete sections
+described below, and **Bans** holds the room's ban list (only present when
+`can_ban_members` — see "Listing bans" above).
 
 - **Edit** — `RoomPolicy::update` is `ManageRoom` in that room. Accepts `name` (string,
   max 100, not blank when present) and `icon_url` (nullable URL); an omitted field is left
