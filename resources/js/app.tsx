@@ -73,14 +73,16 @@ function syncTheme(userId: string | null) {
 // every navigation.
 let stopRooms: (() => void) | null = null
 let roomIdsKey: string | null = null
+let roomsUserId: string | null = null
 
-function syncRooms(rooms: Room[]) {
+function syncRooms(rooms: Room[], userId: string | null) {
     const ids = rooms.map((r) => r.id).sort()
     const key = ids.join(',')
-    if (key === roomIdsKey) return
+    if (key === roomIdsKey && userId === roomsUserId) return
     stopRooms?.()
     roomIdsKey = key
-    stopRooms = ids.length ? subscribeRooms(ids) : null
+    roomsUserId = userId
+    stopRooms = ids.length ? subscribeRooms(ids, userId) : null
 }
 
 function syncOpenRoom(props: Record<string, unknown>) {
@@ -93,7 +95,7 @@ router.on('navigate', (event) => {
     const userId = props.auth.user?.id ?? null
     syncPresence(userId)
     syncTheme(userId)
-    syncRooms(props.rooms)
+    syncRooms(props.rooms, userId)
     syncOpenRoom(event.detail.page.props as unknown as Record<string, unknown>)
 })
 
@@ -114,7 +116,7 @@ createInertiaApp({
         const userId = initialProps.auth.user?.id ?? null
         syncPresence(userId)
         syncTheme(userId)
-        syncRooms(initialProps.rooms)
+        syncRooms(initialProps.rooms, userId)
         syncOpenRoom(props.initialPage.props as unknown as Record<string, unknown>)
 
         createRoot(el).render(

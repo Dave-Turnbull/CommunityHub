@@ -48,8 +48,6 @@ class RoomService
             ->whereHas('attachments')
             ->each(fn (Message $message) => TextMessageService::deleteAttachments($message));
 
-        broadcast(new RoomDeleted($roomId))->toOthers();
-
         DB::transaction(function () use ($room) {
             Notification::whereIn('type', ['room_message', 'room_invite'])
                 ->where('data->room_id', $room->id)
@@ -57,5 +55,7 @@ class RoomService
 
             $room->delete();
         });
+
+        broadcast(new RoomDeleted($roomId))->toOthers();
     }
 }

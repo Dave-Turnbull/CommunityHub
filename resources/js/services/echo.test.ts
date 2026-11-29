@@ -268,7 +268,7 @@ describe('echo service', () => {
     it('subscribeRooms joins a private channel per room id', async () => {
         const { subscribeRooms } = await import('@/services/echo')
 
-        subscribeRooms(['room-1', 'room-2'])
+        subscribeRooms(['room-1', 'room-2'], 'user-1')
 
         expect(echoInstance.private).toHaveBeenCalledWith('room.room-1')
         expect(echoInstance.private).toHaveBeenCalledWith('room.room-2')
@@ -276,7 +276,7 @@ describe('echo service', () => {
 
     it('dispatches ChannelCreated into the channel store', async () => {
         const { subscribeRooms } = await import('@/services/echo')
-        subscribeRooms(['room-1'])
+        subscribeRooms(['room-1'], 'user-1')
 
         const newChannel = { id: 'chan-1', name: 'general', position: 0 }
         listeners['.ChannelCreated']({ channel: newChannel })
@@ -287,7 +287,7 @@ describe('echo service', () => {
     it('dispatches ChannelUpdated by replacing the channel in the store', async () => {
         const { subscribeRooms } = await import('@/services/echo')
         useChannels.getState().setChannels('room-1', [{ id: 'chan-1', name: 'old', position: 0 } as never])
-        subscribeRooms(['room-1'])
+        subscribeRooms(['room-1'], 'user-1')
 
         listeners['.ChannelUpdated']({ channel: { id: 'chan-1', name: 'new', position: 0 } })
 
@@ -297,7 +297,7 @@ describe('echo service', () => {
     it('dispatches ChannelDeleted by removing the channel from the store', async () => {
         const { subscribeRooms } = await import('@/services/echo')
         useChannels.getState().setChannels('room-1', [{ id: 'chan-1', name: 'general', position: 0 } as never])
-        subscribeRooms(['room-1'])
+        subscribeRooms(['room-1'], 'user-1')
 
         listeners['.ChannelDeleted']({ channel_id: 'chan-1' })
 
@@ -310,7 +310,7 @@ describe('echo service', () => {
             { id: 'chan-1', name: 'a', position: 0 } as never,
             { id: 'chan-2', name: 'b', position: 1 } as never,
         ])
-        subscribeRooms(['room-1'])
+        subscribeRooms(['room-1'], 'user-1')
 
         listeners['.ChannelsReordered']({
             room_id: 'room-1',
@@ -320,21 +320,32 @@ describe('echo service', () => {
         expect(useChannels.getState().channels['room-1'].map((c) => c.id)).toEqual(['chan-2', 'chan-1'])
     })
 
-    it('schedules a room sync for RoomMemberJoined/RoomMemberLeft/RoomUpdated', async () => {
+    it('schedules a room sync for RoomMemberJoined/RoomMemberLeft (another user)/RoomUpdated', async () => {
         const { subscribeRooms } = await import('@/services/echo')
-        subscribeRooms(['room-1'])
+        subscribeRooms(['room-1'], 'user-1')
 
         listeners['.RoomMemberJoined']({ room_id: 'room-1', user: {} })
-        listeners['.RoomMemberLeft']({ room_id: 'room-1', user_id: 'user-1' })
+        listeners['.RoomMemberLeft']({ room_id: 'room-1', user_id: 'user-2' })
         listeners['.RoomUpdated']({ room: { id: 'room-1' } })
 
         expect(roomSync.scheduleRoomSync).toHaveBeenCalledTimes(3)
         expect(roomSync.scheduleRoomSync).toHaveBeenCalledWith('room-1')
+        expect(roomSync.handleRoomDeleted).not.toHaveBeenCalled()
+    })
+
+    it('routes RoomMemberLeft for the current user (kicked/banned) to handleRoomDeleted, not scheduleRoomSync', async () => {
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.RoomMemberLeft']({ room_id: 'room-1', user_id: 'user-1' })
+
+        expect(roomSync.handleRoomDeleted).toHaveBeenCalledWith('room-1')
+        expect(roomSync.scheduleRoomSync).not.toHaveBeenCalled()
     })
 
     it('delegates RoomDeleted to handleRoomDeleted', async () => {
         const { subscribeRooms } = await import('@/services/echo')
-        subscribeRooms(['room-1'])
+        subscribeRooms(['room-1'], 'user-1')
 
         listeners['.RoomDeleted']({ room_id: 'room-1' })
 
@@ -344,7 +355,7 @@ describe('echo service', () => {
     it('subscribeRooms returns a cleanup function that leaves every room channel', async () => {
         const { subscribeRooms } = await import('@/services/echo')
 
-        const cleanup = subscribeRooms(['room-1', 'room-2'])
+        const cleanup = subscribeRooms(['room-1', 'room-2'], 'user-1')
         cleanup()
 
         expect(echoInstance.leave).toHaveBeenCalledWith('room.room-1')

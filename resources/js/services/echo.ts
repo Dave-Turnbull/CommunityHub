@@ -230,7 +230,7 @@ export function subscribeVoiceCallGuard(
  * member roster. One subscription per room id; returns a single cleanup
  * that leaves all of them.
  */
-export function subscribeRooms(roomIds: string[]): () => void {
+export function subscribeRooms(roomIds: string[], currentUserId: string | null): () => void {
     const e = getEcho()
     const store = useChannels.getState()
     const names = roomIds.map((roomId) => `room.${roomId}`)
@@ -245,7 +245,12 @@ export function subscribeRooms(roomIds: string[]): () => void {
             .listen('.ChannelsReordered', (ev: { room_id: string; order: { id: string; position: number }[] }) =>
                 store.reorderChannels(ev.room_id, ev.order))
             .listen('.RoomMemberJoined', () => scheduleRoomSync(roomId))
-            .listen('.RoomMemberLeft', () => scheduleRoomSync(roomId))
+            // When the departing member is the current user (kicked/banned), a
+            // partial reload of the open room's page would 403 — the viewer is
+            // no longer a member, so Web\ChannelController::show aborts. Route
+            // through handleRoomDeleted instead, same as an actual RoomDeleted.
+            .listen('.RoomMemberLeft', (ev: { room_id: string; user_id: string }) =>
+                ev.user_id === currentUserId ? handleRoomDeleted(roomId) : scheduleRoomSync(roomId))
             .listen('.RoomUpdated', () => scheduleRoomSync(roomId))
             .listen('.RoomDeleted', () => handleRoomDeleted(roomId))
     }

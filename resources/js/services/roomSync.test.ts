@@ -45,7 +45,7 @@ describe('roomSync', () => {
         expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'] })
     })
 
-    it('reloads rooms + members + room + channels for the currently open room', async () => {
+    it('reloads rooms + members + room for the currently open room', async () => {
         const { scheduleRoomSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
         resetRoomSync()
         setOpenRoomId('room-open')
@@ -53,7 +53,7 @@ describe('roomSync', () => {
         scheduleRoomSync('room-open')
         vi.runAllTimers()
 
-        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms', 'members', 'room', 'channels'] })
+        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms', 'members', 'room'] })
     })
 
     it('coalesces a burst of events into a single reload with the union of keys', async () => {
@@ -70,7 +70,7 @@ describe('roomSync', () => {
         vi.advanceTimersByTime(500)
 
         expect(router.reload).toHaveBeenCalledTimes(1)
-        expect(router.reload.mock.calls[0][0].only.sort()).toEqual(['channels', 'members', 'room', 'rooms'])
+        expect(router.reload.mock.calls[0][0].only.sort()).toEqual(['members', 'room', 'rooms'])
     })
 
     it('handleRoomDeleted schedules a full visit for the currently open room, discarding pending partial reloads', async () => {

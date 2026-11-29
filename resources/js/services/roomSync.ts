@@ -42,12 +42,12 @@ export function getOpenRoomId(): string | null {
  * Debounce (~1s trailing) and coalesce bursts of room/member broadcasts into
  * one partial Inertia reload. A room not currently open only needs the
  * sidebar's `rooms` prop refreshed; the open room's own page also needs its
- * member list/room/channels props. A `RoomDeleted` for the open room instead
+ * member list/room props. A `RoomDeleted` for the open room instead
  * schedules a full navigation away (via `scheduleRoomVisit`) — there is no
  * page left to partially reload.
  */
 export function scheduleRoomSync(roomId: string): void {
-    const only = roomId === currentRoomId ? ['rooms', 'members', 'room', 'channels'] : ['rooms']
+    const only = roomId === currentRoomId ? ['rooms', 'members', 'room'] : ['rooms']
     only.forEach((key) => pendingOnly.add(key))
     schedule()
 }

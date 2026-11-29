@@ -108,6 +108,26 @@ class RoomBroadcastEventsTest extends TestCase
         Event::assertDispatched(RoomDeleted::class, fn ($e) => $e->roomId === $roomId);
     }
 
+    public function test_room_deleted_broadcast_fires_only_after_the_room_is_actually_deleted(): void
+    {
+        $owner = User::factory()->create();
+        $room = Room::factory()->create(['owner_id' => $owner->id]);
+        $room->addMember($owner, asOwner: true);
+        $roomId = $room->id;
+
+        $sawRoomStillPresentAtBroadcastTime = null;
+        Event::listen(RoomDeleted::class, function () use ($roomId, &$sawRoomStillPresentAtBroadcastTime) {
+            $sawRoomStillPresentAtBroadcastTime = Room::query()->whereKey($roomId)->exists();
+        });
+
+        $this->actingAs($owner)->deleteJson("/api/rooms/{$room->id}")->assertOk();
+
+        $this->assertFalse(
+            $sawRoomStillPresentAtBroadcastTime,
+            'RoomDeleted must broadcast only after the room row is actually gone, not before the delete transaction runs.'
+        );
+    }
+
     public function test_reordering_channels_broadcasts_channels_reordered(): void
     {
         Event::fake([ChannelsReordered::class]);
