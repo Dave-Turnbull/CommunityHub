@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Events\RoomDeleted;
+use App\Events\RoomUpdated;
 use App\Models\Message;
 use App\Models\Notification;
 use App\Models\Room;
@@ -21,6 +23,8 @@ class RoomService
 
         $room->update($attributes);
 
+        broadcast(new RoomUpdated($room))->toOthers();
+
         return $room;
     }
 
@@ -37,6 +41,7 @@ class RoomService
         Gate::forUser($actor)->authorize('delete', $room);
 
         $channelIds = $room->channels()->pluck('id');
+        $roomId = $room->id;
 
         Message::withTrashed()
             ->whereIn('channel_id', $channelIds)
@@ -50,5 +55,7 @@ class RoomService
 
             $room->delete();
         });
+
+        broadcast(new RoomDeleted($roomId))->toOthers();
     }
 }

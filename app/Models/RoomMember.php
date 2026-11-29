@@ -18,6 +18,14 @@ class RoomMember extends Model
         return ['joined_at' => 'datetime'];
     }
 
+    /** Column subset shared by Web\ChannelController::show's `members` prop and RoomMemberJoined's payload. */
+    public const USER_COLUMNS = ['id', 'username', 'display_name', 'avatar_url', 'status', 'custom_status'];
+
     public function room(): BelongsTo { return $this->belongsTo(Room::class); }
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
+
+    public static function memberUserPayload(self $member): array
+    {
+        return $member->loadMissing('user')->user->only(self::USER_COLUMNS);
+    }
 }

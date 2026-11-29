@@ -2,6 +2,7 @@ import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { useChannels, useMessages, useNotifications, usePresence, useTyping } from '@/stores'
 import * as cache from '@/services/messageCache'
+import { handleRoomDeleted, scheduleRoomSync } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
 
 declare global {
@@ -220,22 +221,41 @@ export function subscribeVoiceCallGuard(
 }
 
 /**
- * Subscribe to a room's channel list — ChannelCreated/ChannelUpdated/
- * ChannelDeleted, so every room member's sidebar stays live without a page
- * reload. Private, not presence — nothing here needs a member roster.
- * Returns a cleanup function.
+ * Subscribe to every room the user is in — ChannelCreated/ChannelUpdated/
+ * ChannelDeleted/ChannelsReordered keep useChannels live for every room's
+ * sidebar without a page reload; RoomMemberJoined/Left/RoomUpdated/
+ * RoomDeleted have no client store of their own (the data is Inertia
+ * props), so they instead schedule a debounced partial reload via
+ * services/roomSync.ts. Private, not presence — nothing here needs a
+ * member roster. One subscription per room id; returns a single cleanup
+ * that leaves all of them.
  */
-export function subscribeRoomChannels(roomId: string): () => void {
+export function subscribeRooms(roomIds: string[], currentUserId: string | null): () => void {
     const e = getEcho()
     const store = useChannels.getState()
-    const name = `room.${roomId}`
+    const names = roomIds.map((roomId) => `room.${roomId}`)
 
-    e.private(name)
-        .listen('.ChannelCreated', (ev: { channel: Channel }) => store.addChannel(roomId, ev.channel))
-        .listen('.ChannelUpdated', (ev: { channel: Channel }) => store.updateChannel(roomId, ev.channel))
-        .listen('.ChannelDeleted', (ev: { channel_id: string }) => store.removeChannel(roomId, ev.channel_id))
+    for (const roomId of roomIds) {
+        const name = `room.${roomId}`
 
-    return () => e.leave(name)
+        e.private(name)
+            .listen('.ChannelCreated', (ev: { channel: Channel }) => store.addChannel(roomId, ev.channel))
+            .listen('.ChannelUpdated', (ev: { channel: Channel }) => store.updateChannel(roomId, ev.channel))
+            .listen('.ChannelDeleted', (ev: { channel_id: string }) => store.removeChannel(roomId, ev.channel_id))
+            .listen('.ChannelsReordered', (ev: { room_id: string; order: { id: string; position: number }[] }) =>
+                store.reorderChannels(ev.room_id, ev.order))
+            .listen('.RoomMemberJoined', () => scheduleRoomSync(roomId))
+            // When the departing member is the current user (kicked/banned), a
+            // partial reload of the open room's page would 403 — the viewer is
+            // no longer a member, so Web\ChannelController::show aborts. Route
+            // through handleRoomDeleted instead, same as an actual RoomDeleted.
+            .listen('.RoomMemberLeft', (ev: { room_id: string; user_id: string }) =>
+                ev.user_id === currentUserId ? handleRoomDeleted(roomId) : scheduleRoomSync(roomId))
+            .listen('.RoomUpdated', () => scheduleRoomSync(roomId))
+            .listen('.RoomDeleted', () => handleRoomDeleted(roomId))
+    }
+
+    return () => { for (const name of names) e.leave(name) }
 }
 
 /**

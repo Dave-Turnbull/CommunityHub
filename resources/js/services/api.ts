@@ -192,6 +192,20 @@ export async function uploadFile(file: File): Promise<Attachment> {
     return data
 }
 
+export type AvatarPurpose = 'user' | 'room' | 'conversation'
+
+export async function uploadAvatar(purpose: AvatarPurpose, targetId: string, file: File): Promise<string> {
+    const form = new FormData()
+    form.append('purpose', purpose)
+    form.append('target_id', targetId)
+    form.append('file', file)
+
+    const { data } = await axios.post('/api/avatars', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data.url
+}
+
 // ── GIF picker — see docs/gif-picker.md ─────────────────────────────────
 
 export async function fetchGifProviders(): Promise<GifProviderInfo[]> {

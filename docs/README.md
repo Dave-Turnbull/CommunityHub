@@ -61,6 +61,9 @@ encode the actual dependency graph between subsystems.
   link, `AttachmentPolicy`/`MessagePolicy` (an attachment is exactly as visible as its
   message), and why deleting a message really deletes its attachments even though the
   message itself only soft-deletes.
+- [avatars.md](avatars.md) — client-side crop-to-square upload for user/room/
+  conversation avatars, `Avatar`'s storage/serving/cleanup-on-replace model, and how it
+  differs from the message-attachment path.
 - [status.md](status.md) — the status/custom-status/color schema, `StatusFeature`,
   `UserStatusService`, the live-broadcast contract, and the `UserStatusPopover` UI.
 - [comments-and-voting.md](comments-and-voting.md) — the polymorphic message scope

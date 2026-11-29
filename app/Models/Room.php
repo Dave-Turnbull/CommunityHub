@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\RoomMemberJoined;
 use App\Support\ChannelTypes\ChannelTypeRegistry;
 use App\Support\PermissionCeiling;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -91,6 +92,8 @@ class Room extends Model
         if ($role) {
             RoleAssignment::firstOrCreate(['role_id' => $role->id, 'user_id' => $user->id]);
         }
+
+        broadcast(new RoomMemberJoined($member))->toOthers();
 
         return $member;
     }

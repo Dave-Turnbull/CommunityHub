@@ -47,6 +47,9 @@ export default function RoomCreate({ auth, rooms }: SharedProps) {
                                 <label className="block text-xs font-semibold uppercase tracking-wide text-text-secondary mb-1.5">
                                     Icon URL <span className="text-text-muted normal-case">(optional)</span>
                                 </label>
+                                {/* No room id exists yet to attach an uploaded avatar to — image
+                                    upload becomes available once the room exists, in its settings
+                                    panel. A plain URL is the only icon entry method at create time. */}
                                 <input
                                     value={data.icon_url}
                                     onChange={(e) => setData('icon_url', e.target.value)}

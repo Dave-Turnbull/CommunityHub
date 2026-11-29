@@ -4,7 +4,6 @@ import { Plus, Settings, UserPlus } from 'lucide-react'
 import { Link } from '@inertiajs/react'
 import { UserPanel } from './UserPanel'
 import { channelTypeDescriptor, orderedTypesIn } from '@/services/channelTypes'
-import { subscribeRoomChannels } from '@/services/echo'
 import { useChannels } from '@/stores'
 import type { Channel, MainView, RecentCustomStatus, Room, User } from '@/types'
 
@@ -54,12 +53,11 @@ export function ChannelSidebar({
     const unreadById = useMemo(() => new Map(channels.map((c) => [c.id, c.unread_count ?? 0])), [channels])
 
     // Re-seed from the page's fresh `channels` prop on every navigation to
-    // this room, then let subscribeRoomChannels() keep it live from there.
+    // this room — app.tsx's app-level subscribeRooms() subscription (keyed
+    // off the shared `rooms` prop, not this page) keeps it live from there.
     useEffect(() => {
         setChannels(room.id, channels)
     }, [room.id])
-
-    useEffect(() => subscribeRoomChannels(room.id), [room.id])
 
     return (
         <div className="w-sidebar-channel bg-second border-r-panel border-panel-border flex flex-col flex-shrink-0">

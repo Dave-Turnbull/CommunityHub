@@ -116,7 +116,7 @@ axios. There is no REST layer for page navigation — don't add one.
 ```
 app/
   Events/                     ShouldBroadcast events (Message*, ReactionChanged,
-                               NotificationCreated, Channel* — see docs/
+                               NotificationCreated, Channel*, Room* — see docs/
                                capabilities-and-channel-types.md)
   Console/Commands/
     BootstrapGlobalAdmin.php  `app:bootstrap-admin {email}` — the one bootstrap path for
@@ -140,6 +140,10 @@ app/
                                attachment's bytes are ever served from — GET
                                /attachments/{attachment}, gated by AttachmentPolicy
                                (see docs/attachments.md), never a direct storage URL;
+                               AvatarController::show is the equivalent for avatars — GET
+                               /avatars/{avatar}, gated only by the route's own `auth`
+                               group (an avatar is as visible as its owner already is),
+                               see docs/avatars.md;
                                EmailVerificationController is notice/verify/resend —
                                always registered regardless of
                                config('verification.enabled'), see
@@ -157,6 +161,8 @@ app/
                                login/register flow), see docs/auth-and-sso.md
     Api/                      JSON controllers (axios targets), thin translators over
                                app/Services/ — see docs/service-layer.md.
+                               AvatarController is store — POST /api/avatars, uploads a
+                               user/room/conversation avatar (see docs/avatars.md);
                                ChannelFocusController is the focus/blur heartbeat
                                endpoint (see docs/notifications.md); ReadMarkerController
                                is channel/conversation mark-read (see docs/unread-counts.md);
@@ -261,7 +267,9 @@ app/
                                "Server invites"; UserOAuthIdentity (a user's linked
                                OAuth identities — join table, not columns on User, so
                                password + OAuth login can coexist) — see docs/
-                               auth-and-sso.md
+                               auth-and-sso.md; Avatar (owner_type/owner_id, no FK —
+                               the three owner types don't share a table) — a cropped
+                               user/room/conversation avatar, see docs/avatars.md
   Policies/                   authorization seams beyond simple membership checks —
                                see docs/roles-and-permissions.md and docs/
                                conversations-and-invites.md. RoomPolicy::update/delete
@@ -303,7 +311,9 @@ app/
                                Not the same thing as Support/Capabilities' Feature — a
                                Feature declares what a capability *is*, a Service is
                                where the operation actually lives and gets authorized.
-                               RoomMembershipService is kick/ban/leave + the owner-transfer
+                               AvatarService is upload — one method, three authorization
+                               branches by purpose (self-only/ManageRoom/participancy),
+                               see docs/avatars.md; RoomMembershipService is kick/ban/leave + the owner-transfer
                                flow when the target is a room's Owner (see docs/
                                roles-and-permissions.md); RoomService is room edit/delete
                                (delete also clears attachment files and room-keyed
@@ -377,10 +387,13 @@ resources/
                                markdown mail layout in this repo, keep them simple
   js/
     app.tsx                   Inertia bootstrap + QueryClientProvider; also owns the
-                               one global presence subscription (see trap #38) —
-                               keyed off router's 'navigate' event, not any page;
-                               mounts VoiceAudioHost beside <App> so call playback is
-                               page-independent (see docs/voice.md)
+                               one global presence subscription (see trap #38) and the
+                               one global subscribeRooms() subscription (every room in
+                               the shared `rooms` prop, resubscribed only when that id
+                               set changes) — both keyed off router's 'navigate' event,
+                               not any page; also tracks the currently-open room id for
+                               services/roomSync.ts; mounts VoiceAudioHost beside <App>
+                               so call playback is page-independent (see docs/voice.md)
     pages/                    one file per Inertia page (Auth — Login, Register,
                                ForgotPassword, ResetPassword, ..., Channels, DM, Rooms,
                                Settings, Invite — the invite-accept landing page).
@@ -610,7 +623,17 @@ resources/
                                component, not a string — see docs/
                                capabilities-and-channel-types.md),
                                echo.ts (Reverb subscriptions; `typing` whisper via
-                               `sendTyping`/`subscribe`'s listener), voicePresence.ts,
+                               `sendTyping`/`subscribe`'s listener; `subscribeRooms()`
+                               is the one app-level subscription per room.{id} for
+                               Channel*/ChannelsReordered (kept live in useChannels)
+                               plus RoomMemberJoined/Left/RoomUpdated/RoomDeleted,
+                               which have no client store and instead delegate to
+                               roomSync.ts), roomSync.ts (debounces/coalesces
+                               room/member broadcasts with no client store into a
+                               partial `router.reload({ only: [...] })`, or a full
+                               `router.visit('/')` when the room deleted is the one
+                               currently open; tracks the open room id for app.tsx to
+                               set), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
                                connectionQuality.ts (getStats()-based per-peer quality
                                polling, no signaling involved — see docs/voice.md),
@@ -778,6 +801,12 @@ assuming something is undocumented.
   a decode error, or a "compressed" result that isn't actually smaller all fall back to
   the original file untouched, so a browser quirk never blocks the upload. Video has no
   client-side compression yet — only images.
+- **User/room/conversation avatars have their own upload path, separate from message
+  attachments** — `AvatarUploadControl` (crop-to-square via `react-easy-crop`, export via
+  `imageCompression.ts`'s `cropAndExportAvatar()`) → `POST /api/avatars` →
+  `AvatarService`/`Avatar`. The plain `avatar_url`/`icon_url` text input stays alongside it
+  as a fallback — the upload path only ever fills that same field with a served URL. See
+  docs/avatars.md.
 - **Write-heavy `/api/*` routes are rate-limited per user through named limiters**, not a
   global `throttle:api`. `AppServiceProvider::boot()` registers `messages` (send, comment,
   edit), `uploads`, `reactions` (reactions + votes), `invites` (room + server) and
