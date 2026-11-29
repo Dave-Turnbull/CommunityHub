@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { useUI } from '@/stores'
 
@@ -23,8 +23,11 @@ const breakpoints = {
     memberListDefaultOpen: true,
 }
 
+let reducedMotion = false
+
 vi.mock('@/hooks/useBreakpoint', () => ({
     useLayoutBreakpoints: () => breakpoints,
+    useMediaQuery: () => reducedMotion,
 }))
 
 function setBreakpoints(next: Partial<typeof breakpoints>) {
@@ -36,6 +39,7 @@ describe('AppShell', () => {
         setBreakpoints({ leftSidebarInline: true, memberListInline: true, memberListDefaultOpen: true })
         useUI.setState({ leftSidebarOpen: false, memberListOpen: true })
         navigateHandlers.length = 0
+        reducedMotion = false
     })
 
     afterEach(() => {
@@ -122,7 +126,7 @@ describe('AppShell', () => {
 
             expect(screen.getByTestId('sidebar')).toBeInTheDocument()
             expect(screen.getByTestId('right-panel')).toBeInTheDocument()
-            expect(container.querySelector('.bg-black\\/60')).toBeNull()
+            expect(container.querySelector('.bg-black')).toBeNull()
         })
     })
 
@@ -138,7 +142,7 @@ describe('AppShell', () => {
             )
 
             expect(screen.queryByTestId('sidebar')).toBeNull()
-            expect(container.querySelector('.bg-black\\/60')).toBeNull()
+            expect(container.querySelector('.bg-black')).toBeNull()
         })
 
         it('renders the sidebar as a drawer with a backdrop when open', () => {
@@ -152,7 +156,7 @@ describe('AppShell', () => {
             )
 
             expect(screen.getByTestId('sidebar')).toBeInTheDocument()
-            expect(container.querySelector('.bg-black\\/60')).toBeInTheDocument()
+            expect(container.querySelector('.bg-black')).toBeInTheDocument()
         })
 
         it('closes the drawer on backdrop click', () => {
@@ -165,7 +169,7 @@ describe('AppShell', () => {
                 </AppShell>,
             )
 
-            fireEvent.click(container.querySelector('.bg-black\\/60')!)
+            fireEvent.click(container.querySelector('.bg-black')!)
             expect(useUI.getState().leftSidebarOpen).toBe(false)
         })
 
@@ -284,6 +288,52 @@ describe('AppShell', () => {
             navigateHandlers.forEach((handler) => handler())
             expect(useUI.getState().leftSidebarOpen).toBe(false)
             expect(useUI.getState().memberListOpen).toBe(true)
+        })
+    })
+
+    describe('close animation', () => {
+        it('keeps the drawer mounted through its exit animation, then removes it', () => {
+            vi.useFakeTimers()
+            setBreakpoints({ leftSidebarInline: false })
+            useUI.setState({ leftSidebarOpen: true })
+
+            const { container } = render(
+                <AppShell roomRail={<div />} sidebar={<div data-testid="sidebar" />}>
+                    <div />
+                </AppShell>,
+            )
+
+            fireEvent.click(container.querySelector('.bg-black')!)
+            expect(useUI.getState().leftSidebarOpen).toBe(false)
+            expect(screen.getByTestId('sidebar')).toBeInTheDocument()
+
+            act(() => {
+                vi.advanceTimersByTime(300)
+            })
+            expect(screen.queryByTestId('sidebar')).toBeNull()
+            vi.useRealTimers()
+        })
+
+        it('removes the drawer instantly under reduced motion', () => {
+            vi.useFakeTimers()
+            reducedMotion = true
+            setBreakpoints({ leftSidebarInline: false })
+            useUI.setState({ leftSidebarOpen: true })
+
+            render(
+                <AppShell roomRail={<div />} sidebar={<div data-testid="sidebar" />}>
+                    <div />
+                </AppShell>,
+            )
+
+            act(() => {
+                useUI.setState({ leftSidebarOpen: false })
+            })
+            act(() => {
+                vi.advanceTimersByTime(0)
+            })
+            expect(screen.queryByTestId('sidebar')).toBeNull()
+            vi.useRealTimers()
         })
     })
 })

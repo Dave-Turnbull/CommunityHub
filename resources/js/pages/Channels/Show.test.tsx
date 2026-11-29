@@ -23,6 +23,7 @@ const breakpoints = { leftSidebarInline: false, memberListInline: true, memberLi
 
 vi.mock('@/hooks/useBreakpoint', () => ({
     useLayoutBreakpoints: () => breakpoints,
+    useMediaQuery: () => false,
 }))
 
 vi.mock('@/services/api', () => ({
