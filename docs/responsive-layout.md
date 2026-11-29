@@ -10,18 +10,18 @@ hook, SSR-safe — it reports `false` until the window exists):
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `LEFT_SIDEBAR_INLINE_MIN` | 1024px | Left sidebar (channel/DM list) renders inline, not as a drawer. |
-| `MEMBER_LIST_INLINE_MIN` | 1024px | Right member list renders inline, not as a drawer. |
-| `MEMBER_LIST_DEFAULT_OPEN_MIN` | 1280px | Member list starts open by default. |
+| `LEFT_SIDEBAR_INLINE_MIN` | 768px | Left sidebar (channel/DM list) renders inline, not as a drawer. |
+| `MEMBER_LIST_INLINE_MIN` | 768px | Right member list renders inline, not as a drawer. |
+| `MEMBER_LIST_DEFAULT_OPEN_MIN` | 1024px | Member list starts open by default. |
 
 `useLayoutBreakpoints()` resolves all three into `leftSidebarInline`,
 `memberListInline`, `memberListDefaultOpen` in one call — the hook every
 layout consumer actually uses.
 
-Below 1024px, both sidebars are closed-by-default overlay drawers. Between
-1024px and 1280px, both render inline but the member list starts closed (a
+Below 768px, both sidebars are closed-by-default overlay drawers. Between
+768px and 1024px, both render inline but the member list starts closed (a
 user who opens it keeps it open until they navigate away or the viewport
-crosses a breakpoint). At 1280px and above, both are inline and the member
+crosses a breakpoint). At 1024px and above, both are inline and the member
 list starts open.
 
 ## AppShell
@@ -33,13 +33,13 @@ breakpoints themselves:
 
 - Renders `sidebar` inline only when `leftSidebarInline`; renders `rightPanel`
   inline only when `memberListInline`.
-- Below 1024px, `leftSidebarOpen`/`memberListOpen` (from the `useUI` Zustand
+- Below 768px, `leftSidebarOpen`/`memberListOpen` (from the `useUI` Zustand
   store) instead gate a `Drawer` — a fixed overlay anchored below the room
   rail (`top-room-rail`), with its own backdrop.
-- Crossing from below 1024px to inline closes the left drawer automatically
+- Crossing from below 768px to inline closes the left drawer automatically
   (it would otherwise stay "open" invisibly in drawer state while rendering
   inline).
-- Crossing the 1280px member-list threshold in either direction resets
+- Crossing the 1024px member-list threshold in either direction resets
   `memberListOpen` to match `memberListDefaultOpen` — including on first
   mount, so the initial render always matches the current viewport rather
   than the store's default.
@@ -63,7 +63,7 @@ directly to decide whether it's allowed to open.
 ## SidebarToggleButton
 
 `components/layout/SidebarToggleButton.tsx` is the ☰ affordance that calls
-`toggleLeftSidebar`. It's the only way to open the left drawer below 1024px —
+`toggleLeftSidebar`. It's the only way to open the left drawer below 768px —
 pages render it in their header/room-rail area when `leftSidebarInline` is
 false. There's no equivalent toggle needed for the member list; it's opened
 from the existing per-page "members" affordance already wired to

@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-export const LEFT_SIDEBAR_INLINE_MIN = 1024
-export const MEMBER_LIST_INLINE_MIN = 1024
-export const MEMBER_LIST_DEFAULT_OPEN_MIN = 1280
+export const LEFT_SIDEBAR_INLINE_MIN = 768
+export const MEMBER_LIST_INLINE_MIN = 768
+export const MEMBER_LIST_DEFAULT_OPEN_MIN = 1024
 
 export function useMediaQuery(query: string): boolean {
     const getSnapshot = useCallback(() => {
