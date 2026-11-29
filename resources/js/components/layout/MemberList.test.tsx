@@ -9,12 +9,30 @@ import * as api from '@/services/api'
 import type { PresenceEntry } from '@/stores'
 import type { RoomBan, RoomMember, User } from '@/types'
 
+const router = vi.hoisted(() => ({ reload: vi.fn(), visit: vi.fn() }))
+
 vi.mock('@inertiajs/react', () => ({
     Link: forwardRef<HTMLAnchorElement, { href: string; className?: string; children: ReactNode }>(
         ({ href, className, children }, ref) => <a href={href} className={className} ref={ref}>{children}</a>
     ),
-    router: { reload: vi.fn() },
+    router,
 }))
+
+// Stubbed rather than rendered: the real modal pulls in the whole composer
+// (MessageInput/UserPicker). What matters here is that MemberList opens it
+// with the clicked member pre-picked.
+vi.mock('@/components/messages/NewConversationModal', async () => {
+    const { createElement } = await import('react')
+
+    return {
+        NewConversationModal: ({ initialSelected }: { initialSelected?: User[] }) =>
+            createElement(
+                'div',
+                { 'data-testid': 'new-conversation-modal' },
+                initialSelected?.map((u) => u.display_name).join(', ')
+            ),
+    }
+})
 
 vi.mock('@/services/api', async () => {
     const actual = await vi.importActual<typeof api>('@/services/api')
@@ -24,6 +42,7 @@ vi.mock('@/services/api', async () => {
         banRoomMember: vi.fn(),
         fetchRoomBans: vi.fn(),
         unbanRoomMember: vi.fn(),
+        resolveConversation: vi.fn(),
     }
 })
 
@@ -126,10 +145,19 @@ describe('MemberList', () => {
             expect(screen.queryByTitle('Member actions')).not.toBeInTheDocument()
         })
 
-        it('does not render member actions without manage or ban permission', () => {
+        it('renders the member actions menu for any member but the viewer, with no moderation permission', () => {
             render(<MemberList members={[makeMember()]} roomId="room-1" currentUserId="someone-else" />)
 
-            expect(screen.queryByTitle('Member actions')).not.toBeInTheDocument()
+            expect(screen.getByTitle('Member actions')).toBeInTheDocument()
+        })
+
+        it('offers neither Kick nor Ban without the matching permission', async () => {
+            render(<MemberList members={[makeMember()]} roomId="room-1" currentUserId="someone-else" />)
+
+            await userEvent.click(screen.getByTitle('Member actions'))
+
+            expect(screen.queryByText('Kick')).not.toBeInTheDocument()
+            expect(screen.queryByText('Ban')).not.toBeInTheDocument()
         })
 
         it('shows only Kick when only canManageMembers is granted', async () => {
@@ -167,6 +195,81 @@ describe('MemberList', () => {
             await userEvent.click(screen.getByText('Confirm'))
 
             expect(api.kickRoomMember).toHaveBeenLastCalledWith('room-1', 'user-1', true)
+        })
+    })
+
+    describe('send message', () => {
+        const renderDmable = (canDm: boolean) =>
+            render(
+                <MemberList
+                    members={[makeMember({ can_dm: canDm })]}
+                    roomId="room-1"
+                    currentUserId="someone-else"
+                />
+            )
+
+        it('is offered when the server says the member is dmable', async () => {
+            renderDmable(true)
+
+            await userEvent.click(screen.getByTitle('Member actions'))
+
+            expect(await screen.findByText('Send message')).toBeInTheDocument()
+        })
+
+        it('is not offered when the server says the member is not dmable', async () => {
+            renderDmable(false)
+
+            await userEvent.click(screen.getByTitle('Member actions'))
+
+            expect(screen.queryByText('Send message')).not.toBeInTheDocument()
+        })
+
+        it('is not offered for the viewer themselves, dmable or not', () => {
+            render(<MemberList members={[makeMember({ can_dm: true })]} roomId="room-1" currentUserId="user-1" />)
+
+            expect(screen.queryByTitle('Member actions')).not.toBeInTheDocument()
+        })
+
+        it('navigates to an existing 1:1 conversation', async () => {
+            vi.mocked(api.resolveConversation).mockResolvedValue({
+                type: 'dm',
+                existing: {
+                    id: 'conv-9', type: 'dm', name: null, icon_url: null, unread_count: 0,
+                    voice_mode: 'auto', participants: [],
+                },
+            })
+
+            renderDmable(true)
+
+            await userEvent.click(screen.getByTitle('Member actions'))
+            await userEvent.click(await screen.findByText('Send message'))
+
+            expect(api.resolveConversation).toHaveBeenCalledWith(['user-1'])
+            await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/conversations/conv-9'))
+            expect(screen.queryByTestId('new-conversation-modal')).not.toBeInTheDocument()
+        })
+
+        it('opens the new-conversation modal pre-picked when no 1:1 exists yet', async () => {
+            vi.mocked(api.resolveConversation).mockResolvedValue({ type: 'dm', existing: null })
+
+            renderDmable(true)
+
+            await userEvent.click(screen.getByTitle('Member actions'))
+            await userEvent.click(await screen.findByText('Send message'))
+
+            expect(await screen.findByTestId('new-conversation-modal')).toHaveTextContent('Alice')
+            expect(router.visit).not.toHaveBeenCalled()
+        })
+
+        it('falls through to the modal when resolving fails', async () => {
+            vi.mocked(api.resolveConversation).mockRejectedValue(new Error('boom'))
+
+            renderDmable(true)
+
+            await userEvent.click(screen.getByTitle('Member actions'))
+            await userEvent.click(await screen.findByText('Send message'))
+
+            expect(await screen.findByTestId('new-conversation-modal')).toHaveTextContent('Alice')
         })
     })
 

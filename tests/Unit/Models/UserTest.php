@@ -50,6 +50,28 @@ class UserTest extends TestCase
         $this->assertFalse($ids->contains($stranger->id));
     }
 
+    public function test_messageable_ids_among_keeps_only_shared_room_members_and_drops_self(): void
+    {
+        $room = Room::factory()->create();
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $stranger = User::factory()->create();
+        RoomMember::factory()->for($room)->for($alice)->create();
+        RoomMember::factory()->for($room)->for($bob)->create();
+        RoomMember::factory()->for(Room::factory())->for($stranger)->create();
+
+        $ids = $alice->messageableIdsAmong([$alice->id, $bob->id, $stranger->id]);
+
+        $this->assertSame([$bob->id], $ids);
+    }
+
+    public function test_messageable_ids_among_is_empty_for_an_empty_candidate_list(): void
+    {
+        $alice = User::factory()->create();
+
+        $this->assertSame([], $alice->messageableIdsAmong([]));
+    }
+
     public function test_messageable_users_respects_a_search_filter(): void
     {
         $room = Room::factory()->create();

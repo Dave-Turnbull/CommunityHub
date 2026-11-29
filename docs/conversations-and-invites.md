@@ -39,6 +39,26 @@ Users can only message people they share a room with. Enforced by
 yet at creation time to gate). `User::messageableUsers(?string $search)` backs `GET
 /api/conversations/candidates`, the search endpoint behind `UserPicker`.
 
+`User::messageableIdsAmong(array $userIds): array` answers the same room-overlap
+question for a known set of candidates in one query — the set-based counterpart to
+`sharesRoomWith()`, with no search or result limit. `Web\ChannelController::show` uses
+it together with a server-tier `Permission::SendDirectMessages` check to decorate every
+member of the channel page's `members` prop with `can_dm`, which is what gates
+`MemberList`'s "Send message" action (see docs/roles-and-permissions.md's "Member
+list actions").
+
+### Entry points
+
+Two surfaces start a DM:
+
+- The DM sidebar's new-message affordance, which opens `NewConversationModal` with an
+  empty picker.
+- A room member list's per-member "Send message" action. It calls `GET
+  /api/conversations/resolve` first and navigates straight to an existing 1:1 if there
+  is one; otherwise it opens `NewConversationModal` with that member already picked via
+  the modal's `initialSelected` prop. The picking step still runs from there, so
+  resolution/deduplication is never skipped.
+
 ### Deduplication
 
 Starting a conversation with exactly one person silently reuses an existing 1:1 DM if

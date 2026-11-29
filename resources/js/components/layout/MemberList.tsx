@@ -3,15 +3,17 @@ import { router } from '@inertiajs/react'
 import { Avatar } from '@/components/ui/Avatar'
 import { DropdownMenu } from '@/components/ui/DropdownMenu'
 import { OwnerTransferModal } from '@/components/rooms/OwnerTransferModal'
-import { banRoomMember, fetchRoomBans, kickRoomMember, OwnerTransferRequiredError, unbanRoomMember } from '@/services/api'
+import { NewConversationModal } from '@/components/messages/NewConversationModal'
+import { banRoomMember, fetchRoomBans, kickRoomMember, OwnerTransferRequiredError, resolveConversation, unbanRoomMember } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
 import { resolvePresence, usePresence } from '@/stores'
-import type { RoomBan, RoomMember } from '@/types'
+import type { RoomBan, RoomMember, User } from '@/types'
 
 interface Props {
     members: RoomMember[]
-    // Kick/ban affordances are opt-in — only Channels/Show passes these
-    // (room context); DM member lists have no room to act against.
+    // The per-member action menu is opt-in on room context — only
+    // Channels/Show passes these; DM member lists have no room to act
+    // against.
     roomId?: string
     currentUserId?: string
     canManageMembers?: boolean
@@ -28,6 +30,7 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
     const [bansVersion, setBansVersion] = useState(0)
     const [bansError, setBansError] = useState<string | null>(null)
     const [unbanningId, setUnbanningId] = useState<string | null>(null)
+    const [dmTarget, setDmTarget] = useState<User | null>(null)
 
     const showBans = !!roomId && !!canBanMembers
 
@@ -106,6 +109,26 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
         }
     }
 
+    // An existing 1:1 conversation is navigated to directly; otherwise the
+    // normal new-conversation flow opens with the target pre-picked, since a
+    // conversation only exists once its first message is sent (see
+    // NewConversationModal). A failed resolve falls through to that same
+    // modal rather than dead-ending — it surfaces the error itself on the
+    // retry the modal performs.
+    const startDirectMessage = async (user: User) => {
+        try {
+            const { existing } = await resolveConversation([user.id])
+            if (existing) {
+                router.visit(`/conversations/${existing.id}`)
+                return
+            }
+        } catch {
+            // fall through
+        }
+
+        setDmTarget(user)
+    }
+
     const group = (list: RoomMember[], label: string, dim = false) => {
         if (!list.length) return null
 
@@ -122,7 +145,10 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
                     const status = resolved.status
                     const customStatus = resolved.customStatus
                     const label = status === 'custom' ? customStatus : null
-                    const canAct = roomId && m.user_id !== currentUserId && (canManageMembers || canBanMembers)
+                    // Every member but the viewer gets the menu — it is no
+                    // longer only a moderation affordance, so its presence
+                    // can't be keyed off kick/ban rights.
+                    const canAct = !!roomId && m.user_id !== currentUserId
 
                     return (
                         <div
@@ -153,6 +179,11 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
                                     }
                                     className="bg-third border border-sixth rounded-lg shadow-lg p-1 min-w-[140px]"
                                 >
+                                    {m.can_dm && m.user && (
+                                        <DropdownMenu.Item onSelect={() => void startDirectMessage(m.user!)}>
+                                            Send message
+                                        </DropdownMenu.Item>
+                                    )}
                                     {canManageMembers && (
                                         <DropdownMenu.Item onSelect={() => runAction('kick', m.user_id)}>
                                             Kick
@@ -214,6 +245,10 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
                         </div>
                     )}
                 </div>
+            )}
+
+            {dmTarget && (
+                <NewConversationModal initialSelected={[dmTarget]} onClose={() => setDmTarget(null)} />
             )}
 
             {pendingTransfer && (

@@ -783,6 +783,23 @@ and the Owner role assignment transfer to them). This requires an explicit
 the frontend can show `OwnerTransferModal`'s confirmation before resubmitting. The new
 owner can hand the role off again afterward through the normal room role UI.
 
+### Member list actions
+
+`MemberList`'s per-member `⋯` menu renders for every member except the viewer
+themselves whenever the list is given room context (a `roomId`), regardless of what the
+viewer may do — it is a general action menu, not a moderation-only affordance, so its
+contents are gated per item instead:
+
+- **Send message** — per-member `can_dm`, computed by `Web\ChannelController::show`
+  (server-tier `SendDirectMessages` + the member being in the viewer's messageable set,
+  see docs/conversations-and-invites.md's "Eligibility").
+- **Kick** — the page's `can_manage_members`.
+- **Ban** — the page's `can_ban_members`.
+
+The kick/ban props are "does the viewer hold the permission at all", not per-target
+eligibility; the rank comparison still happens server-side when the action is
+attempted.
+
 ## Room settings: edit, leave, delete
 
 `Api\RoomController` (`PATCH`/`DELETE /api/rooms/{room}`, `POST /api/rooms/{room}/leave`)

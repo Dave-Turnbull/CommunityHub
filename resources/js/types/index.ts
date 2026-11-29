@@ -61,6 +61,11 @@ export interface RoomMember {
     user_id: string
     nickname: string | null
     user?: User
+    // Web\ChannelController::show only — whether the viewer may DM this
+    // member (SendDirectMessages at server tier + the member is in the
+    // viewer's messageable set). Absent wherever a member list comes from
+    // another endpoint, which is why it's optional rather than required.
+    can_dm?: boolean
 }
 
 // Mirrors App\Support\Permission on the backend — see PermissionChecker.

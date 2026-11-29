@@ -452,11 +452,15 @@ resources/
                                `canManageChannels`, every channel row of any type is
                                wrapped with ChannelRowMenu — rename/move/delete, see that
                                doc's "Renaming, reordering, and deleting"), DMSidebar (unread_count badge),
-                               MemberList (renders a per-member kick/ban dropdown when
-                               roomId + canManageMembers/canBanMembers are passed, e.g.
-                               from Channels/Show, plus, when canBanMembers, a collapsible
-                               self-fetching "Banned" section with per-row Unban — see
-                               docs/roles-and-permissions.md),
+                               MemberList (renders a per-member ⋯ action menu for every
+                               member but the viewer whenever a roomId is passed, e.g.
+                               from Channels/Show; its items are gated individually —
+                               "Send message" on the member's own can_dm prop (see
+                               docs/conversations-and-invites.md), Kick/Ban on
+                               canManageMembers/canBanMembers — plus, when
+                               canBanMembers, a collapsible self-fetching "Banned"
+                               section with per-row Unban — see docs/
+                               roles-and-permissions.md),
                                ChannelPermissionsPanel (visibility — who sees this
                                channel — and, filtered to what the channel's type
                                actually supports, per-role curated permission overrides,
