@@ -312,6 +312,34 @@ describe('roomSync', () => {
         })
     })
 
+    describe('scheduleProfileSync', () => {
+        it('debounces into a single reload of members + conversations', async () => {
+            const { scheduleProfileSync, resetRoomSync } = await import('@/services/roomSync')
+            resetRoomSync()
+
+            scheduleProfileSync()
+            scheduleProfileSync()
+            vi.runAllTimers()
+
+            expect(router.reload).toHaveBeenCalledTimes(1)
+            expect(router.reload.mock.calls[0][0].only.sort()).toEqual(['conversations', 'members'])
+        })
+
+        it('coalesces with a concurrent scheduleUserStateSync burst into one reload', async () => {
+            const { scheduleProfileSync, scheduleUserStateSync, resetRoomSync, setOpenRoomId } =
+                await import('@/services/roomSync')
+            resetRoomSync()
+            setOpenRoomId(null)
+
+            scheduleProfileSync()
+            scheduleUserStateSync({ reason: 'conversation_added' })
+            vi.runAllTimers()
+
+            expect(router.reload).toHaveBeenCalledTimes(1)
+            expect(router.reload.mock.calls[0][0].only.sort()).toEqual(['conversations', 'members'])
+        })
+    })
+
     describe('setOpenScope / isOpenScope', () => {
         it('reports the scope set by setOpenScope and nothing else', async () => {
             const { setOpenScope, isOpenScope } = await import('@/services/roomSync')

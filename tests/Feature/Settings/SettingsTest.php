@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Events\UserProfileUpdated;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -28,6 +30,30 @@ class SettingsTest extends TestCase
         $user->refresh();
         $this->assertSame('New Name', $user->display_name);
         $this->assertSame('Hello there', $user->bio);
+    }
+
+    public function test_changing_display_name_broadcasts_a_profile_update(): void
+    {
+        Event::fake([UserProfileUpdated::class]);
+        $user = User::factory()->create(['display_name' => 'Old Name', 'avatar_url' => 'https://example.com/pic.jpg']);
+
+        $this->actingAs($user)->patch('/settings', ['display_name' => 'New Name']);
+
+        Event::assertDispatched(UserProfileUpdated::class, function (UserProfileUpdated $event) use ($user) {
+            return $event->userId === $user->id
+                && $event->displayName === 'New Name'
+                && $event->avatarUrl === 'https://example.com/pic.jpg';
+        });
+    }
+
+    public function test_updating_only_the_bio_does_not_broadcast_a_profile_update(): void
+    {
+        Event::fake([UserProfileUpdated::class]);
+        $user = User::factory()->create(['display_name' => 'Same Name']);
+
+        $this->actingAs($user)->patch('/settings', ['bio' => 'New bio only']);
+
+        Event::assertNotDispatched(UserProfileUpdated::class);
     }
 
     public function test_a_guest_cannot_update_settings(): void

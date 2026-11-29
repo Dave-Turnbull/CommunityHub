@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\RoomUpdated;
+use App\Events\UserProfileUpdated;
 use App\Models\Avatar;
 use App\Models\Conversation;
 use App\Models\Room;
@@ -46,6 +47,10 @@ class AvatarService
 
         if ($purpose === 'room') {
             broadcast(new RoomUpdated($target))->toOthers();
+        }
+
+        if ($purpose === 'user') {
+            broadcast(new UserProfileUpdated($target->id, $target->display_name, $target->{$column}))->toOthers();
         }
 
         if ($previousId) {

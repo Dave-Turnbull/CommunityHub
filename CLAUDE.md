@@ -123,7 +123,11 @@ app/
                                "User-channel resync events"); ChannelActivity/
                                ConversationActivity (live unread-badge pings on a
                                top-level send only, never a comment — see docs/
-                               unread-counts.md's "Live activity pings")
+                               unread-counts.md's "Live activity pings");
+                               UserProfileUpdated (display_name/avatar_url change,
+                               broadcast on presence.global like UserStatusChanged but as
+                               a normal queued ShouldBroadcast sent ->toOthers() — see
+                               docs/status.md's "The status popover" section)
   Console/Commands/
     BootstrapGlobalAdmin.php  `app:bootstrap-admin {email}` — the one bootstrap path for
                                the first instance-wide Administrator role, see docs/
@@ -635,7 +639,11 @@ resources/
                                visibility-restricted channel's ping is targeted at this
                                channel instead of room.{id} — see docs/
                                unread-counts.md's "Channel visibility inside the query"
-                               and `ChannelActivity::broadcastOn`)), roomSync.ts
+                               and `ChannelActivity::broadcastOn`)); `subscribePresence()`'s
+                               `presence.global` channel also carries `.UserProfileUpdated`
+                               (display_name/avatar_url change — no client store of its
+                               own, delegated to roomSync.ts's `scheduleProfileSync()`, see
+                               docs/status.md)), roomSync.ts
                                (debounces/coalesces room/member broadcasts AND
                                non-'read' `.UserStateChanged` events — sharing one
                                pending-keys set/timer, so a mixed burst still coalesces into

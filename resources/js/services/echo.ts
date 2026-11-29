@@ -2,7 +2,7 @@ import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { useChannels, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
 import * as cache from '@/services/messageCache'
-import { handleRoomDeleted, isOpenScope, scheduleRoomSync, scheduleUserStateSync, type UserStateChangedEvent } from '@/services/roomSync'
+import { handleRoomDeleted, isOpenScope, scheduleProfileSync, scheduleRoomSync, scheduleUserStateSync, type UserStateChangedEvent } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
 
 declare global {
@@ -156,6 +156,15 @@ export function subscribePresence(): () => void {
         .listen('.UserStatusChanged', (payload: PresencePayload) => {
             if (usePresence.getState().statuses[payload.user_id]) apply(payload)
         })
+        // A user changed their display_name/avatar_url (settings save, or a
+        // user-purpose avatar upload) — neither has a client store of its
+        // own, so this delegates to roomSync.ts the same way subscribeRooms/
+        // subscribeNotifications delegate RoomMemberJoined/UserStateChanged:
+        // a debounced partial reload of the props that render a name/avatar
+        // (`members`, `conversations`). Deliberately does not try to
+        // live-patch already-rendered message rows' author snapshots — those
+        // are point-in-time, out of scope by design.
+        .listen('.UserProfileUpdated', () => scheduleProfileSync())
 
     return () => {
         e.leave('presence.global')

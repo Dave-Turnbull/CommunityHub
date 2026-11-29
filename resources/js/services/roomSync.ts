@@ -128,6 +128,21 @@ export function resetRoomSync(): void {
     pendingVisit = false
 }
 
+/**
+ * A user's display_name/avatar_url changed (see `UserProfileUpdated`,
+ * fired from SettingsController::update and AvatarService's user-purpose
+ * upload). Shares `pendingOnly`/the debounce timer with
+ * `scheduleRoomSync`/`scheduleUserStateSync` so a burst mixing these lands
+ * as one reload. `members` resyncs the open room's own member list;
+ * `conversations` resyncs the DM list's participant display. Pages
+ * without either prop simply ignore the extra reload key.
+ */
+export function scheduleProfileSync(): void {
+    pendingOnly.add('members')
+    pendingOnly.add('conversations')
+    schedule()
+}
+
 export type UserStateReason = 'role_changed' | 'channel_visibility' | 'conversation_added' | 'read'
 
 export interface UserStateChangedEvent {

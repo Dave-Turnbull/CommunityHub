@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Events\UserProfileUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\InstanceSetting;
 use App\Models\Role;
@@ -39,7 +40,15 @@ class SettingsController extends Controller
             'avatar_url'    => ['nullable', 'url'],
         ]);
 
-        $request->user()->update($validated);
+        $user = $request->user();
+        $profileChanged = (array_key_exists('display_name', $validated) && $validated['display_name'] !== $user->display_name)
+            || (array_key_exists('avatar_url', $validated) && $validated['avatar_url'] !== $user->avatar_url);
+
+        $user->update($validated);
+
+        if ($profileChanged) {
+            broadcast(new UserProfileUpdated($user->id, $user->display_name, $user->avatar_url))->toOthers();
+        }
 
         return back()->with('success', 'Settings saved.');
     }

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Uploads;
 
+use App\Events\UserProfileUpdated;
 use App\Models\Avatar;
 use App\Models\Conversation;
 use App\Models\ConversationParticipant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Rooms\RoomSettingsTestCase;
 
@@ -34,6 +36,24 @@ class AvatarUploadTest extends RoomSettingsTestCase
 
         $this->assertSame(route('avatars.show', ['avatar' => $avatarId]), $user->refresh()->avatar_url);
         Storage::disk('local')->assertExists(Avatar::first()->getRawOriginal('path'));
+    }
+
+    public function test_uploading_a_user_avatar_broadcasts_a_profile_update(): void
+    {
+        Storage::fake('local');
+        Event::fake([UserProfileUpdated::class]);
+        $user = User::factory()->create(['display_name' => 'Ada']);
+        $file = UploadedFile::fake()->image('me.jpg', 600, 600);
+
+        $this->actingAs($user)->postJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+            'file'      => $file,
+        ])->assertCreated();
+
+        Event::assertDispatched(UserProfileUpdated::class, function (UserProfileUpdated $event) use ($user) {
+            return $event->userId === $user->id && $event->displayName === 'Ada';
+        });
     }
 
     public function test_a_user_cannot_upload_an_avatar_for_someone_else(): void

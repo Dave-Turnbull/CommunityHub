@@ -5,6 +5,7 @@ const roomSync = vi.hoisted(() => ({
     scheduleRoomSync: vi.fn(),
     handleRoomDeleted: vi.fn(),
     scheduleUserStateSync: vi.fn(),
+    scheduleProfileSync: vi.fn(),
     isOpenScope: vi.fn(() => false),
 }))
 
@@ -209,6 +210,15 @@ describe('echo service', () => {
         expect(usePresence.getState().statuses['user-1']).toEqual({
             status: 'custom', customStatus: 'Deep in code', customStatusColor: '#112233',
         })
+    })
+
+    it('schedules a debounced profile sync on UserProfileUpdated', async () => {
+        const { subscribePresence } = await import('@/services/echo')
+
+        subscribePresence()
+        listeners['.UserProfileUpdated']({ user_id: 'user-1', display_name: 'New Name', avatar_url: null })
+
+        expect(roomSync.scheduleProfileSync).toHaveBeenCalledTimes(1)
     })
 
     it('marks the roster loaded once .here() delivers the initial snapshot, not before', async () => {

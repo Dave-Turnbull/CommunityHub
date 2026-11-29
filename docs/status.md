@@ -170,6 +170,20 @@ applied, so it can't plant a live "online" entry for someone outside the roster
 (keeps `resolvePresence`'s "no entry after roster load = offline" rule sound, and
 keeps `setPresence` itself a dumb overwrite with no membership logic of its own).
 
+The same `presence.global` channel also carries `UserProfileUpdated` (`app/Events/
+UserProfileUpdated.php`) — a normal queued `ShouldBroadcast`, sent `->toOthers()`,
+unlike `UserStatusChanged`'s synchronous self-inclusive broadcast — fired from
+`SettingsController::update` when `display_name` actually changes (not on a bio-only
+edit) and from `AvatarService::upload`'s `user`-purpose branch, carrying
+`{user_id, display_name, avatar_url}`. Neither a display name nor an avatar has a
+Zustand store of its own, so `echo.ts`'s `.UserProfileUpdated` listener delegates to
+`services/roomSync.ts`'s `scheduleProfileSync()` — the same debounced-reload
+machinery `scheduleRoomSync`/`scheduleUserStateSync` use — which reloads the
+`members`/`conversations` Inertia props so every other open tab's member list and DM
+sidebar pick up the new name/avatar without a page refresh. This deliberately does not
+patch already-rendered message rows' author snapshots (a sent message keeps the
+name/avatar it was sent with, same as Discord/Slack) — out of scope by design.
+
 `Avatar` takes a `self?: boolean` prop for this (`UserPanel` passes `self`, `MemberList`
 passes `self={m.user_id === currentUserId}`); `MemberList`'s online/offline grouping
 and `UserPanel`'s own status line both call `resolvePresence` directly. All of them
