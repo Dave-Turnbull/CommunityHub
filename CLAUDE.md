@@ -140,6 +140,10 @@ app/
                                attachment's bytes are ever served from — GET
                                /attachments/{attachment}, gated by AttachmentPolicy
                                (see docs/attachments.md), never a direct storage URL;
+                               GifFavoriteController::show is the same for a GIF
+                               favorite's bytes — GET /gif-favorites/{favorite}, gated
+                               by GifFavoritePolicy (any authenticated user, mirroring
+                               avatar serving — see docs/gif-picker.md's "Favorites");
                                EmailVerificationController is notice/verify/resend —
                                always registered regardless of
                                config('verification.enabled'), see
@@ -167,7 +171,12 @@ app/
                                VoiceDevicePreferenceController (see docs/voice.md);
                                GifController is providers/search/trending/send — the
                                GIF picker, backed by GifSearchService (see
-                               docs/gif-picker.md);
+                               docs/gif-picker.md); GifFavoriteController is
+                               index/store/destroy/send for permanent GIF favorites,
+                               backed by GifFavoriteService; GifCustomUrlController is
+                               index/store/destroy for a user's custom GIF-URL list,
+                               backed by GifCustomUrlService (see docs/gif-picker.md's
+                               "Favorites"/"Custom lists");
                                ChannelController (distinct from Web\ChannelController) is
                                store/update/destroy/reorder — channel CRUD, plus
                                visibility_role_ids and permission_overrides on update (see
@@ -261,7 +270,12 @@ app/
                                "Server invites"; UserOAuthIdentity (a user's linked
                                OAuth identities — join table, not columns on User, so
                                password + OAuth login can coexist) — see docs/
-                               auth-and-sso.md
+                               auth-and-sso.md; GifFavorite (a permanent per-user copy
+                               of a GIF/clip's bytes on the private `local` disk, plus
+                               InstanceSetting.max_gif_favorites, the per-user cap),
+                               GifCustomUrl (a user's custom GIF-URL list — URL +
+                               position only, nothing fetched/stored) — see docs/
+                               gif-picker.md's "Favorites"/"Custom lists"
   Policies/                   authorization seams beyond simple membership checks —
                                see docs/roles-and-permissions.md and docs/
                                conversations-and-invites.md. RoomPolicy::update/delete
@@ -281,7 +295,10 @@ app/
                                that) — see docs/attachments.md; InstanceSettingPolicy and
                                ServerInvitePolicy both reuse the same ManageRoles-at-
                                global-tier check as managing global roles — see docs/
-                               conversations-and-invites.md's "Server invites"
+                               conversations-and-invites.md's "Server invites";
+                               GifFavoritePolicy::view allows any authenticated user
+                               (mirroring avatar serving) — see docs/gif-picker.md's
+                               "Favorites"
   Providers/
     ChannelTypeServiceProvider.php  registers every built-in ChannelType — see docs/
                                capabilities-and-channel-types.md (ForumChannelType,
@@ -324,7 +341,12 @@ app/
                                docs/gif-picker.md; AttachmentUploadService — the
                                shared "store bytes, create the Attachment row" path
                                behind both UploadController and GifController::send,
-                               see docs/gif-picker.md/docs/attachments.md
+                               see docs/gif-picker.md/docs/attachments.md;
+                               GifFavoriteService — add (SSRF-guarded download +
+                               per-user cap)/remove for permanent GIF favorites, see
+                               docs/gif-picker.md's "Favorites"; GifCustomUrlService —
+                               CRUD for a user's custom GIF-URL list, nothing fetched
+                               server-side, see docs/gif-picker.md's "Custom lists"
   Support/                    ChannelFocus (see docs/notifications.md); Permission/
                                PermissionChecker/PermissionCeiling (the last is the
                                grant-time "can only grant what you hold" primitive, room
@@ -333,8 +355,13 @@ app/
                                ChannelTypes/ + Capabilities/ (see docs/
                                capabilities-and-channel-types.md); Gifs/ — GifProvider
                                interface + GiphyProvider/KlipyProvider/
-                               GifProviderRegistry/GifResultPage, see docs/
-                               gif-picker.md; Theme/ThemeTokens —
+                               GifProviderRegistry/GifResultPage, plus
+                               PrivateNetworkGuard (pure IP-range SSRF classification —
+                               private/loopback/link-local/multicast for IPv4+IPv6,
+                               including IPv4-mapped IPv6 and non-canonical IP literal
+                               forms) and SafeUrlFetcher (the redirect-following,
+                               content-type/size-capped downloader built on it), see
+                               docs/gif-picker.md's "Favorites"; Theme/ThemeTokens —
                                the CSS-variable/preset allow-list ThemePreferenceController
                                validates against, mirrors resources/js/services/theme.ts
                                (see docs/theming.md)
@@ -595,8 +622,11 @@ resources/
                                is too, see docs/status.md)
       gif/                     GifPicker (same lazy-chunk + error-boundary pattern as
                                EmojiPicker above, wrapping GifPickerPanel — provider
-                               tabs, debounced search/trending, infinite-scroll grid,
-                               send-and-attach), see docs/gif-picker.md
+                               tabs plus Favorites/Custom tabs, debounced
+                               search/trending, infinite-scroll grid, send-and-attach,
+                               a hover star on every tile toggling a favorite, and a
+                               `onInsertText` path for a Custom tile — see
+                               docs/gif-picker.md)
     hooks/                    useChat (one scope's message window: loadOlder/
                                loadNewer/jumpToPresent/commitSent — see docs/
                                messages-and-pagination.md), useAutoScroll, useNotifications,
@@ -659,10 +689,15 @@ routes/
                                members|bans (kick/ban — see docs/roles-and-permissions.md),
                                PATCH/DELETE /rooms/{room} + POST /rooms/{room}/leave (room
                                settings — same doc),
-                               /settings/instance (signup-path toggles, self-fetched by
+                               /settings/instance (signup-path toggles plus
+                               max_gif_favorites, self-fetched by
                                Settings' Server tab; plus /settings/instance/rooms and
                                /settings/instance/default-room for the default room) and /server-invites (list/create/revoke —
                                see docs/conversations-and-invites.md's "Server invites");
+                               /gif-favorites (index/store/destroy) +
+                               /gif-favorites/{favorite}/send, /gif-custom-urls
+                               (index/store/destroy) — see docs/gif-picker.md's
+                               "Favorites"/"Custom lists";
                                write-heavy POST/PATCH routes carry `->middleware('throttle:<name>')`
                                (see the rate-limit Conventions bullet) — GETs, focus/blur,
                                voice, notifications and settings/role CRUD are unthrottled;
