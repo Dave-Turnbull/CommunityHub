@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
         // keeps the default binding, which 404s a soft-deleted row.
         Route::bind('listedMessage', fn (string $id) => Message::listed()->findOrFail($id));
 
-        foreach (['messages', 'uploads', 'reactions', 'invites', 'conversations'] as $name) {
+        foreach (['messages', 'uploads', 'reactions', 'invites', 'conversations', 'gifs'] as $name) {
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute(
                 (int) config("rate_limits.{$name}")
             )->by($request->user()?->id ?? $request->ip()));

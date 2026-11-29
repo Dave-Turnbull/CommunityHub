@@ -10,4 +10,5 @@ return [
     'reactions' => (int) env('RATE_LIMIT_REACTIONS_PER_MINUTE', 120),
     'invites' => (int) env('RATE_LIMIT_INVITES_PER_MINUTE', 20),
     'conversations' => (int) env('RATE_LIMIT_CONVERSATIONS_PER_MINUTE', 20),
+    'gifs' => (int) env('RATE_LIMIT_GIFS_PER_MINUTE', 120),
 ];

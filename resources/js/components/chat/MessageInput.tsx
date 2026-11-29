@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
-import { Plus, Smile, X } from 'lucide-react'
+import { Clapperboard, Plus, Smile, X } from 'lucide-react'
 import { usePage } from '@inertiajs/react'
 import { useDropzone } from 'react-dropzone'
 import { EmojiPicker } from '@/components/emoji/EmojiPicker'
+import { GifPicker } from '@/components/gif/GifPicker'
 import { ReplyPreviewContent } from '@/components/chat/ReplyPreviewContent'
 import { describeApiError } from '@/services/errorMessages'
 import { uploadFile, sendChannelMessage, sendComment, sendConversationMessage } from '@/services/api'
 import { useMessages } from '@/stores'
-import type { Message, SharedProps } from '@/types'
+import type { Attachment, Message, SharedProps } from '@/types'
 import type { SendPayload } from '@/services/api'
 
 interface Mentionable {
@@ -57,6 +58,13 @@ interface Props {
     onTyping?: () => void
     /** Candidates for @mention autocomplete. Omitted entirely disables the feature. */
     mentionables?: Mentionable[]
+    /**
+     * Whether this scope grants `text.send_images` — gates the file-attach
+     * button and the GIF picker trigger. Defaults to true so every existing
+     * caller keeps showing both unless it explicitly knows otherwise (see
+     * Channel.can_send_images/Conversation.can_send_images).
+     */
+    canSendImages?: boolean
 }
 
 interface ComposerError {
@@ -71,11 +79,15 @@ class ComposerFriendlyError extends Error {}
 
 export function MessageInput({
     scopeId, scopeType, placeholder, replyTo, onClearReply, onSend, onSent, leading, showTitleField, onTyping,
-    mentionables,
+    mentionables, canSendImages = true,
 }: Props) {
     const [text, setText] = useState('')
     const [title, setTitle] = useState('')
     const [files, setFiles] = useState<File[]>([])
+    // GIFs the user picked — already turned into Attachments server-side
+    // (GifController::send), so they're sent as-is alongside `files`
+    // (which still need uploadFile()) rather than re-uploaded.
+    const [gifAttachments, setGifAttachments] = useState<Attachment[]>([])
     const [busy, setBusy] = useState(false)
     const [errors, setErrors] = useState<ComposerError[]>([])
     const areaRef = useRef<HTMLTextAreaElement>(null)
@@ -164,7 +176,7 @@ export function MessageInput({
     const send = async () => {
         const content = text.trim()
         const hasTitle = showTitleField && title.trim().length > 0
-        if ((!content && !files.length && !hasTitle) || busy) return
+        if ((!content && !files.length && !gifAttachments.length && !hasTitle) || busy) return
 
         setErrors([])
         setBusy(true)
@@ -180,7 +192,7 @@ export function MessageInput({
             const payload: SendPayload = {
                 content: content || undefined,
                 title: showTitleField ? (title.trim() || undefined) : undefined,
-                attachment_ids: uploaded.map((a) => a.id),
+                attachment_ids: [...uploaded.map((a) => a.id), ...gifAttachments.map((a) => a.id)],
                 reply_to_id: replyTo?.id,
             }
 
@@ -197,6 +209,7 @@ export function MessageInput({
             setText('')
             setTitle('')
             setFiles([])
+            setGifAttachments([])
             setMention(null)
             onClearReply()
             if (areaRef.current) areaRef.current.style.height = 'auto'
@@ -291,7 +304,7 @@ export function MessageInput({
                     </div>
                 )}
 
-                {!!files.length && (
+                {(!!files.length || !!gifAttachments.length) && (
                     <div className="flex gap-2 flex-wrap px-3 py-2 bg-fifth border-b border-sixth">
                         {files.map((f, i) => (
                             <div key={i} className="relative group/file">
@@ -317,6 +330,19 @@ export function MessageInput({
                                 </button>
                             </div>
                         ))}
+                        {gifAttachments.map((a, i) => (
+                            <div key={a.id} className="relative group/file">
+                                <img src={a.url} alt={a.filename} className="h-16 w-16 rounded object-cover" />
+                                <button
+                                    onClick={() => setGifAttachments((prev) => prev.filter((_, j) => j !== i))}
+                                    className="absolute -top-1 -right-1 w-4 h-4 grid place-items-center rounded-full
+                                               bg-danger text-inverse opacity-0 group-hover/file:opacity-100"
+                                    aria-label={`Remove ${a.filename}`}
+                                >
+                                    <X className="w-2.5 h-2.5" />
+                                </button>
+                            </div>
+                        ))}
                     </div>
                 )}
 
@@ -324,24 +350,26 @@ export function MessageInput({
                     {...getRootProps()}
                     className={clsx(
                         'flex items-center bg-fifth rounded-lg border-panel border-panel-border',
-                        (showTitleField || replyTo || files.length) && 'rounded-t-none',
+                        (showTitleField || replyTo || files.length || gifAttachments.length) && 'rounded-t-none',
                         isDragActive && 'ring-2 ring-accent-primary',
                     )}
                 >
                     <input {...getInputProps()} />
 
-                    <label aria-label="Attach a file" className="p-3 text-text-muted hover:text-text-primary cursor-pointer leading-none">
-                        <Plus className="w-5 h-5" />
-                        <input
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => {
-                                addFiles(Array.from(e.target.files ?? []))
-                                e.target.value = ''
-                            }}
-                        />
-                    </label>
+                    {canSendImages && (
+                        <label aria-label="Attach a file" className="p-3 text-text-muted hover:text-text-primary cursor-pointer leading-none">
+                            <Plus className="w-5 h-5" />
+                            <input
+                                type="file"
+                                multiple
+                                className="hidden"
+                                onChange={(e) => {
+                                    addFiles(Array.from(e.target.files ?? []))
+                                    e.target.value = ''
+                                }}
+                            />
+                        </label>
+                    )}
 
                     <textarea
                         ref={areaRef}
@@ -388,6 +416,17 @@ export function MessageInput({
                                    placeholder:text-text-muted focus:outline-none resize-none leading-relaxed"
                     />
 
+                    {canSendImages && (
+                        <GifPicker
+                            onPicked={(a) => setGifAttachments((prev) => [...prev, a])}
+                            onError={(message) => pushError(message)}
+                        >
+                            <button aria-label="Add a GIF" className="p-3 text-text-muted hover:text-text-primary leading-none">
+                                <Clapperboard className="w-5 h-5" />
+                            </button>
+                        </GifPicker>
+                    )}
+
                     <EmojiPicker
                         onSelect={(e) => { setText((t) => t + e); areaRef.current?.focus() }}
                         onError={() => pushError("Couldn't load the emoji picker. Try again.")}
@@ -397,7 +436,7 @@ export function MessageInput({
                         </button>
                     </EmojiPicker>
 
-                    {(text.trim() || files.length > 0 || (showTitleField && title.trim())) && (
+                    {(text.trim() || files.length > 0 || gifAttachments.length > 0 || (showTitleField && title.trim())) && (
                         <button
                             onClick={send}
                             disabled={busy}

@@ -111,6 +111,7 @@ function TextChannelTypeContent({
             initialMessages={initialMessages ?? EMPTY_PAGE}
             initialHighlightMessageId={initialHighlightMessageId}
             canPost={channel.can_post ?? true}
+            canSendImages={channel.can_send_images}
             placeholder={`Message #${channel.name}`}
             memberNames={memberNames}
             selfUsername={selfUsername}
@@ -151,6 +152,7 @@ function MessageAndCommentChannelTypeContent({
             initialMessages={initialMessages ?? EMPTY_PAGE}
             initialHighlightMessageId={initialHighlightMessageId}
             canPost={channel.can_post ?? true}
+            canSendImages={channel.can_send_images}
             placeholder={`Message #${channel.name}`}
             commentsEnabled={(settings.comments_enabled as boolean | undefined) ?? true}
             maxCommentDepth={(settings.max_comment_depth as number | null | undefined) ?? 1}

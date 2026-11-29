@@ -70,6 +70,9 @@ class ChannelController extends Controller
 
         $channel->load(['visibilityRoles', 'permissionOverrides']);
         $channel->setAttribute('can_post', Gate::allows('post', $channel));
+        // Drives whether the composer offers file/GIF attachment affordances
+        // at all — see docs/gif-picker.md and docs/capabilities-and-channel-types.md.
+        $channel->setAttribute('can_send_images', $channel->hasCapability('text.send_images'));
 
         return Inertia::render('Channels/Show', [
             'room'                             => $room,

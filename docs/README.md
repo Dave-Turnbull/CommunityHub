@@ -77,6 +77,10 @@ encode the actual dependency graph between subsystems.
 - [responsive-layout.md](responsive-layout.md) — the breakpoint contract
   (`useBreakpoint.ts`), `AppShell`'s inline-vs-drawer rendering, how a drawer
   closes, and the `SidebarToggleButton` affordance.
+- [gif-picker.md](gif-picker.md) — the multi-provider GIF search/trending picker
+  (`GifProvider`/`GiphyProvider`/`KlipyProvider`, availability/cooldown failover,
+  response caching), sending a picked GIF as an attachment, and the inline link
+  auto-preview for bare `.gif`/`.webp`/`.mp4`/`.webm` message links.
 - [theming.md](theming.md) — the CSS-variable-backed theme token system
   (backgrounds, panel borders, text, accent/status/feedback colors, radius,
   border width, typography), the

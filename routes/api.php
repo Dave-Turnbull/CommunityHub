@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChannelFocusController;
 use App\Http\Controllers\Api\ConversationController;
+use App\Http\Controllers\Api\GifController;
 use App\Http\Controllers\Api\InstanceSettingsController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NotificationController;
@@ -115,6 +116,12 @@ Route::middleware('auth')->group(function () {
 
     // Uploads
     Route::post('/upload', [UploadController::class, 'store'])->middleware('throttle:uploads');
+
+    // GIF picker — see docs/gif-picker.md and App\Support\Gifs.
+    Route::get('/gifs/providers', [GifController::class, 'providers']);
+    Route::get('/gifs/{provider}/search', [GifController::class, 'search'])->middleware('throttle:gifs');
+    Route::get('/gifs/{provider}/trending', [GifController::class, 'trending'])->middleware('throttle:gifs');
+    Route::post('/gifs/{provider}/send', [GifController::class, 'send'])->middleware('throttle:uploads');
 
     // Room invites
     Route::get('/rooms/{room}/invites',  [RoomInviteController::class, 'index']);

@@ -29,6 +29,8 @@ interface Props {
     broadcastScope?: { id: string; type: 'channel' | 'conversation' }
     /** username → display name, forwarded to MessageRow/MessageContent for @mention chips. */
     memberNames?: Record<string, string>
+    /** Forwarded to MessageRow/MessageContent — see MessageContent's doc on `showLinkPreviews`. */
+    showLinkPreviews?: boolean
     /** The viewer's own username — see MessageContent. */
     selfUsername?: string
 }
@@ -87,7 +89,7 @@ function firstVisibleRow(container: HTMLElement): HTMLElement | null {
 export function MessageList({
     messages, scopeId, currentUser, hasOlder, hasNewer, onLoadOlder, onLoadNewer, jumpToken = 0,
     onReply, onJumpToMessage, scrollTo, emptyState, commentsEnabled = false, maxCommentDepth = null, broadcastScope,
-    memberNames, selfUsername,
+    memberNames, selfUsername, showLinkPreviews,
 }: Props) {
     const { ref, onScroll, stickToBottom } = useAutoScroll(messages.length, !hasNewer)
     const topSentinel = useRef<HTMLDivElement>(null)
@@ -215,6 +217,7 @@ export function MessageList({
                             broadcastScope={broadcastScope}
                             memberNames={memberNames}
                             selfUsername={selfUsername}
+                            showLinkPreviews={showLinkPreviews}
                         />
                     </div>
                 )

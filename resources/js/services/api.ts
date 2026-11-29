@@ -5,6 +5,8 @@ import type {
     Attachment,
     Channel,
     Conversation,
+    GifProviderInfo,
+    GifResultPage,
     IceServer,
     Message,
     NotificationPreference,
@@ -187,6 +189,29 @@ export async function uploadFile(file: File): Promise<Attachment> {
     const { data } = await axios.post('/api/upload', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
     })
+    return data
+}
+
+// ── GIF picker — see docs/gif-picker.md ─────────────────────────────────
+
+export async function fetchGifProviders(): Promise<GifProviderInfo[]> {
+    const { data } = await axios.get('/api/gifs/providers')
+    return data
+}
+
+export async function searchGifs(provider: string, q: string, cursor?: string | null): Promise<GifResultPage> {
+    const { data } = await axios.get(`/api/gifs/${provider}/search`, { params: { q, cursor: cursor ?? undefined } })
+    return data
+}
+
+export async function fetchTrendingGifs(provider: string, cursor?: string | null): Promise<GifResultPage> {
+    const { data } = await axios.get(`/api/gifs/${provider}/trending`, { params: { cursor: cursor ?? undefined } })
+    return data
+}
+
+/** Fetches the chosen GIF server-side and turns it into a normal Attachment, same as uploadFile. */
+export async function sendGif(provider: string, url: string, title?: string): Promise<Attachment> {
+    const { data } = await axios.post(`/api/gifs/${provider}/send`, { url, title })
     return data
 }
 

@@ -124,3 +124,46 @@ describe('MessageContent mentions', () => {
         expect(screen.getByTestId('root').textContent).toBe('hey @dave')
     })
 })
+
+describe('MessageContent link auto-preview', () => {
+    it('renders an inline image preview below a .gif link', () => {
+        const { container } = renderContent('https://media.giphy.com/x.gif')
+        expect(screen.getByRole('link')).toBeInTheDocument()
+        const img = container.querySelector('img')!
+        expect(img).toHaveAttribute('src', 'https://media.giphy.com/x.gif')
+    })
+
+    it('renders a muted looping video preview for an .mp4 link', () => {
+        const { container } = renderContent('https://cdn.example.com/clip.mp4')
+        const video = container.querySelector('video')! as HTMLVideoElement
+        expect(video).toHaveAttribute('src', 'https://cdn.example.com/clip.mp4')
+        expect(video.muted).toBe(true)
+        expect(video).toHaveAttribute('loop')
+    })
+
+    it('ignores query/hash suffixes when checking the extension', () => {
+        const { container } = renderContent('https://cdn.example.com/x.webp?a=1#frag')
+        expect(container.querySelector('img')).not.toBeNull()
+    })
+
+    it('does not preview a non-media link', () => {
+        const { container } = renderContent('https://example.com/page.html')
+        expect(container.querySelector('img')).toBeNull()
+        expect(container.querySelector('video')).toBeNull()
+    })
+
+    it('suppresses the preview (keeping the plain link) when showLinkPreviews is false', () => {
+        const { container } = render(
+            <div data-testid="root">
+                <MessageContent content="https://media.giphy.com/x.gif" showLinkPreviews={false} />
+            </div>,
+        )
+        expect(screen.getByRole('link')).toBeInTheDocument()
+        expect(container.querySelector('img')).toBeNull()
+    })
+
+    it('previews a .gif link found inside bold text', () => {
+        const { container } = renderContent('**https://media.giphy.com/x.gif**')
+        expect(container.querySelector('img')).not.toBeNull()
+    })
+})

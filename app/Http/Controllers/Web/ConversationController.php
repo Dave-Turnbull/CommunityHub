@@ -28,6 +28,9 @@ class ConversationController extends Controller
 
         $readMarkers->markConversationRead($conversation, $user);
 
+        // See ChannelController::show's matching attribute.
+        $conversation->setAttribute('can_send_images', $conversation->hasCapability('text.send_images'));
+
         // A "go to message" direct link redirects here with ?message= — see
         // ChannelController::show for the matching Channel-side comment.
         $highlightMessageId = $request->query('message');

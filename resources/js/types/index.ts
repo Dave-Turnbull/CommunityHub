@@ -323,6 +323,10 @@ export interface Channel {
     // active channel, not on every Channel payload (e.g. the sidebar list) —
     // drives whether TextChannelTypeContent renders MessageInput at all.
     can_post?: boolean
+    // Whether this channel grants `text.send_images` — gates the composer's
+    // file-attach button and GIF picker. Only computed on
+    // Web\ChannelController::show's active channel, same caveat as can_post.
+    can_send_images?: boolean
 }
 
 export interface Attachment {
@@ -333,6 +337,28 @@ export interface Attachment {
     size_bytes: number
     width: number | null
     height: number | null
+}
+
+// ── GIF picker — see docs/gif-picker.md ─────────────────────────────────
+
+export interface GifProviderInfo {
+    key: string
+    display_name: string
+    available: boolean
+}
+
+export interface GifItem {
+    id: string
+    title: string
+    preview_url: string | null
+    full_url: string | null
+    width: number | null
+    height: number | null
+}
+
+export interface GifResultPage {
+    items: GifItem[]
+    next_cursor: string | null
 }
 
 export interface ReactionSummary {
@@ -416,6 +442,9 @@ export interface Conversation {
     voice_mode: VoiceConnectionMode
     participants?: ConversationParticipant[]
     last_message?: Message
+    // See Channel.can_send_images — same gate, only computed on
+    // Web\ConversationController::show's active conversation.
+    can_send_images?: boolean
 }
 
 /**
