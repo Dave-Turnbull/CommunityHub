@@ -71,6 +71,9 @@ export function useDrawerDrag({ side, open, reducedMotion, onOpenChange }: UseDr
     const rafRef = useRef<number | null>(null)
     const pendingProgressRef = useRef<number | null>(null)
     const [mounted, setMounted] = useState(open)
+    const pendingOpenRef = useRef(false)
+    const reducedMotionRef = useRef(reducedMotion)
+    reducedMotionRef.current = reducedMotion
 
     const write = useCallback((progress: number, transitionMs: number | null) => {
         const panel = panelNodeRef.current
@@ -95,8 +98,13 @@ export function useDrawerDrag({ side, open, reducedMotion, onOpenChange }: UseDr
 
         if (open) {
             setMounted(true)
-            progressRef.current = 1
-            write(1, reducedMotion ? 0 : OPEN_DURATION)
+            if (panelNodeRef.current) {
+                progressRef.current = 1
+                write(1, reducedMotion ? 0 : OPEN_DURATION)
+            } else {
+                progressRef.current = 0
+                pendingOpenRef.current = true
+            }
         } else {
             const duration = reducedMotion ? 0 : OPEN_DURATION
             progressRef.current = 0
@@ -178,7 +186,16 @@ export function useDrawerDrag({ side, open, reducedMotion, onOpenChange }: UseDr
 
     const panelRef = useCallback((node: HTMLDivElement | null) => {
         panelNodeRef.current = node
-        if (node) write(progressRef.current, draggingRef.current ? null : 0)
+        if (!node) return
+        write(progressRef.current, draggingRef.current ? null : 0)
+        if (pendingOpenRef.current) {
+            pendingOpenRef.current = false
+            // Force a reflow so the browser commits the closed position before
+            // the transition to open starts — otherwise the panel pops in.
+            node.getBoundingClientRect()
+            progressRef.current = 1
+            write(1, reducedMotionRef.current ? 0 : OPEN_DURATION)
+        }
     }, [write])
 
     const backdropRef = useCallback((node: HTMLDivElement | null) => {
