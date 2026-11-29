@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const router = vi.hoisted(() => ({
     reload: vi.fn(),
     visit: vi.fn(),
+    on: vi.fn(),
 }))
 
 vi.mock('@inertiajs/react', () => ({ router }))
@@ -12,6 +13,7 @@ describe('roomSync', () => {
         vi.useFakeTimers()
         router.reload.mockClear()
         router.visit.mockClear()
+        router.on.mockClear()
     })
 
     afterEach(() => {
@@ -31,7 +33,7 @@ describe('roomSync', () => {
 
         vi.advanceTimersByTime(1)
         expect(router.reload).toHaveBeenCalledTimes(1)
-        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onError: expect.any(Function) })
+        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onFinish: expect.any(Function) })
     })
 
     it('reloads only rooms for a room that is not currently open', async () => {
@@ -42,7 +44,7 @@ describe('roomSync', () => {
         scheduleRoomSync('room-other')
         vi.runAllTimers()
 
-        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onError: expect.any(Function) })
+        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onFinish: expect.any(Function) })
     })
 
     it('reloads rooms + members + room for the currently open room', async () => {
@@ -53,7 +55,7 @@ describe('roomSync', () => {
         scheduleRoomSync('room-open')
         vi.runAllTimers()
 
-        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms', 'members', 'room'], onError: expect.any(Function) })
+        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms', 'members', 'room'], onFinish: expect.any(Function) })
     })
 
     it('coalesces a burst of events into a single reload with the union of keys', async () => {
@@ -95,7 +97,7 @@ describe('roomSync', () => {
         vi.runAllTimers()
 
         expect(router.visit).not.toHaveBeenCalled()
-        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onError: expect.any(Function) })
+        expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onFinish: expect.any(Function) })
     })
 
     it('resetRoomSync clears any pending timer and state', async () => {
@@ -109,16 +111,68 @@ describe('roomSync', () => {
         expect(router.reload).not.toHaveBeenCalled()
     })
 
-    it('a partial reload that errors falls back to a full visit', async () => {
-        const { scheduleRoomSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
+    it('an invalid response during an in-flight sync reload redirects home instead of showing the error modal', async () => {
+        const { scheduleRoomSync, resetRoomSync, resetInvalidHandlerRegistration, setOpenRoomId } =
+            await import('@/services/roomSync')
+        resetInvalidHandlerRegistration()
         resetRoomSync()
         setOpenRoomId(null)
 
         scheduleRoomSync('room-1')
         vi.runAllTimers()
 
-        router.reload.mock.calls[0][0].onError()
+        const invalidHandler = router.on.mock.calls.find(([event]) => event === 'invalid')?.[1]
+        expect(invalidHandler).toBeInstanceOf(Function)
+
+        const event = { preventDefault: vi.fn() }
+        invalidHandler!(event)
+
+        expect(event.preventDefault).toHaveBeenCalled()
         expect(router.visit).toHaveBeenCalledWith('/')
+    })
+
+    it('an invalid response with no sync reload in flight is left untouched', async () => {
+        const { resetRoomSync, resetInvalidHandlerRegistration, setOpenRoomId } = await import('@/services/roomSync')
+        resetInvalidHandlerRegistration()
+        resetRoomSync()
+        setOpenRoomId(null)
+
+        // Register the handler without any sync reload ever having been scheduled,
+        // by driving one to completion first, then clearing state and firing 'invalid'
+        // after it finished — an ordinary navigation's invalid event, not ours.
+        const { scheduleRoomSync } = await import('@/services/roomSync')
+        scheduleRoomSync('room-1')
+        vi.runAllTimers()
+        router.reload.mock.calls[0][0].onFinish()
+        router.visit.mockClear()
+
+        const invalidHandler = router.on.mock.calls.find(([event]) => event === 'invalid')?.[1]
+        const event = { preventDefault: vi.fn() }
+        invalidHandler!(event)
+
+        expect(event.preventDefault).not.toHaveBeenCalled()
+        expect(router.visit).not.toHaveBeenCalled()
+    })
+
+    it('clears the in-flight flag once the sync reload finishes, so a later invalid event is left untouched', async () => {
+        const { scheduleRoomSync, resetRoomSync, resetInvalidHandlerRegistration, setOpenRoomId } =
+            await import('@/services/roomSync')
+        resetInvalidHandlerRegistration()
+        resetRoomSync()
+        setOpenRoomId(null)
+
+        scheduleRoomSync('room-1')
+        vi.runAllTimers()
+
+        const { onFinish } = router.reload.mock.calls[0][0]
+        onFinish()
+
+        const invalidHandler = router.on.mock.calls.find(([event]) => event === 'invalid')?.[1]
+        const event = { preventDefault: vi.fn() }
+        invalidHandler!(event)
+
+        expect(event.preventDefault).not.toHaveBeenCalled()
+        expect(router.visit).not.toHaveBeenCalled()
     })
 
     describe('scheduleUserStateSync', () => {
@@ -130,7 +184,7 @@ describe('roomSync', () => {
             scheduleUserStateSync({ reason: 'role_changed', room_id: 'room-other' })
             vi.runAllTimers()
 
-            expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onError: expect.any(Function) })
+            expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onFinish: expect.any(Function) })
         })
 
         it('channel_visibility reloads rooms + members + room when it matches the open room', async () => {
@@ -152,7 +206,7 @@ describe('roomSync', () => {
             scheduleUserStateSync({ reason: 'conversation_added' })
             vi.runAllTimers()
 
-            expect(router.reload).toHaveBeenCalledWith({ only: ['conversations'], onError: expect.any(Function) })
+            expect(router.reload).toHaveBeenCalledWith({ only: ['conversations'], onFinish: expect.any(Function) })
         })
 
         it('read reloads both rooms and conversations', async () => {
@@ -181,15 +235,21 @@ describe('roomSync', () => {
             expect(router.reload.mock.calls[0][0].only.sort()).toEqual(['conversations', 'members', 'room', 'rooms'])
         })
 
-        it('a user-state reload that errors falls back to a full visit', async () => {
-            const { scheduleUserStateSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
+        it('an invalid response during an in-flight user-state sync reload redirects home', async () => {
+            const { scheduleUserStateSync, resetRoomSync, resetInvalidHandlerRegistration, setOpenRoomId } =
+                await import('@/services/roomSync')
+            resetInvalidHandlerRegistration()
             resetRoomSync()
             setOpenRoomId(null)
 
             scheduleUserStateSync({ reason: 'read' })
             vi.runAllTimers()
 
-            router.reload.mock.calls[0][0].onError()
+            const invalidHandler = router.on.mock.calls.find(([event]) => event === 'invalid')?.[1]
+            const event = { preventDefault: vi.fn() }
+            invalidHandler!(event)
+
+            expect(event.preventDefault).toHaveBeenCalled()
             expect(router.visit).toHaveBeenCalledWith('/')
         })
     })

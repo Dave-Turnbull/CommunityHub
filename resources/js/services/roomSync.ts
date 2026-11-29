@@ -6,18 +6,36 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let pendingOnly = new Set<string>()
 let pendingVisit = false
 let currentRoomId: string | null = null
+let syncReloadInFlight = false
+let invalidHandlerRegistered = false
 
 /**
  * None of this module's partial reloads ever submit form data, so there is
- * no legitimate 422-shaped validation error they could fail with — an
- * `onError` firing on one of these at all means the request itself was
- * rejected (e.g. the user lost visibility of the room/channel they're on, or
- * was demoted while viewing a mod channel), not a field-level problem. Treat
- * any failure here as auth-shaped and fall back to a full navigation, which
- * re-resolves the user to wherever they're actually still allowed to be.
+ * no legitimate 422-shaped validation error they could fail with. The
+ * failure mode we actually care about — the user lost visibility of the
+ * room/channel they're on, or was demoted while viewing a mod channel — is
+ * a non-Inertia response (a plain `abort(403)`), which Inertia surfaces as
+ * a global 'invalid' event, not `onError` (that only fires for
+ * Inertia-formatted validation errors). So instead of wiring `onError` on
+ * each reload, we register a single `router.on('invalid', ...)` listener
+ * the first time this module is used, and only act on it while one of our
+ * own debounced reloads is in flight — otherwise it's an ordinary
+ * navigation's invalid response and none of our business.
  */
-function onAuthError(): void {
-    router.visit('/')
+function ensureInvalidHandlerRegistered(): void {
+    if (invalidHandlerRegistered) return
+    invalidHandlerRegistered = true
+    router.on('invalid', (event) => {
+        if (!syncReloadInFlight) return
+        event.preventDefault()
+        router.visit('/')
+    })
+}
+
+/** Test-only: allow a fresh module state across test files/runs. */
+export function resetInvalidHandlerRegistration(): void {
+    invalidHandlerRegistered = false
+    syncReloadInFlight = false
 }
 
 function flush() {
@@ -31,7 +49,14 @@ function flush() {
     const only = Array.from(pendingOnly)
     pendingOnly.clear()
     if (only.length === 0) return
-    router.reload({ only, onError: onAuthError })
+    ensureInvalidHandlerRegistered()
+    syncReloadInFlight = true
+    router.reload({
+        only,
+        onFinish: () => {
+            syncReloadInFlight = false
+        },
+    })
 }
 
 function schedule() {

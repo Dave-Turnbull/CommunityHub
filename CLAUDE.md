@@ -619,11 +619,13 @@ resources/
                                set/timer, so a mixed burst still coalesces into one
                                reload — into a partial `router.reload({ only: [...] })`,
                                or a full `router.visit('/')` when the room deleted is
-                               the one currently open; every partial reload passes an
-                               `onError` that falls back to `router.visit('/')`, since
-                               none of these reloads submit form data, so a rejected
-                               one is always auth-shaped (lost visibility, demotion),
-                               never a validation error; tracks the open room id for
+                               the one currently open; a global `router.on('invalid')`
+                               handler — active only while one of its own reloads is
+                               in flight — redirects to `/` instead of showing the
+                               error modal, since a rejected sync reload is always
+                               auth-shaped (lost visibility, demotion), and Inertia
+                               never calls reload's `onError` for a non-Inertia 403;
+                               tracks the open room id for
                                app.tsx to set), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
                                connectionQuality.ts (getStats()-based per-peer quality
