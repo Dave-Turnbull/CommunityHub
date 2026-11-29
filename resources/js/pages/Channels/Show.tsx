@@ -44,6 +44,12 @@ export default function ChannelShow({
             .map((member) => ({ username: member.user!.username, displayName: member.user!.display_name }))
     }, [members])
 
+    // The lock button opens one panel covering two independent abilities —
+    // channel rename/reorder/delete (ManageChannels) and visibility/permission
+    // overrides (ManageChannelVisibility) — so either one on its own is enough
+    // to have something to show.
+    const canOpenChannelSettings = can_manage_channel_visibility || can_manage_channels
+
     const isTextCapable = isTextCapableChannelType(channel.type)
     const descriptor = channelTypeDescriptor(channel.type)
     const Content = descriptor.Content
@@ -105,7 +111,6 @@ export default function ChannelShow({
                         currentUser={auth.user}
                         recentCustomStatuses={recentCustomStatuses}
                         creatableChannelTypes={creatable_channel_types}
-                        canManageChannels={can_manage_channels}
                         onSelectCreateChannel={closeDrawerThen(() => setMainView({ type: 'create-channel' }))}
                         onSelectInvite={closeDrawerThen(() => setMainView({ type: 'invite' }))}
                         onSelectRoomSettings={closeDrawerThen(() => setMainView({ type: 'room-settings' }))}
@@ -137,7 +142,7 @@ export default function ChannelShow({
                                 </>
                             )}
 
-                            {can_manage_channel_visibility && (
+                            {canOpenChannelSettings && (
                                 <button
                                     onClick={() => setVisibilityOpen((open) => !open)}
                                     className={clsx(
@@ -146,7 +151,7 @@ export default function ChannelShow({
                                             ? 'bg-sixth text-text-primary'
                                             : 'text-text-muted hover:text-text-primary hover:bg-fifth',
                                     )}
-                                    title="Channel permissions"
+                                    title="Channel settings"
                                 >
                                     🔒
                                 </button>
@@ -166,6 +171,8 @@ export default function ChannelShow({
                                 <ChannelPermissionsPanel
                                     channel={channel}
                                     roomRoles={room.roles ?? []}
+                                    canManageVisibility={can_manage_channel_visibility}
+                                    canManageChannel={can_manage_channels}
                                     onUpdated={setChannel}
                                     onClose={() => setVisibilityOpen(false)}
                                 />

@@ -641,8 +641,11 @@ curated set is valid and the grant-guard above); adding a new channel-overridabl
 permission means one line in `OVERRIDABLE_PERMISSION_REQUIREMENTS`, not touching every
 existing type.
 
-- **UI**: `Channels/Show` renders the 🔒 button in the channel header and, when
-  `visibilityOpen`, `ChannelPermissionsPanel` directly below it — absolutely positioned
+- **UI**: `Channels/Show` renders the lock button in the channel header — shown when the
+  viewer holds `can_manage_channel_visibility` *or* `can_manage_channels`, since the
+  panel also hosts the channel's rename/reorder/delete section (see
+  `docs/capabilities-and-channel-types.md`'s "Renaming, reordering, and deleting") — and,
+  when `visibilityOpen`, `ChannelPermissionsPanel` directly below it — absolutely positioned
   (`top-full` off a `relative` header wrapper) so it reads visually as sitting right
   below the title, above the channel content, without actually pushing that content
   down: opening/closing it must never move the message list's scroll position. Not a
@@ -654,6 +657,9 @@ existing type.
   close, since there's no Radix dismissal behavior to lean on here; `ChannelPermissionsPanel`
   itself only owns the form and closes via its `onClose` prop — clicking the lock icon
   again, clicking outside the header, clicking Cancel, or a successful save all call it.
+  The visibility/override half renders only with `can_manage_channel_visibility`; a
+  viewer holding only `can_manage_channels` gets the Channel section and a plain Close
+  button instead of Cancel/Save, since a save would post fields the server would 403 on.
   Visibility renders as a `Toggle` per role (same component RoleCard uses); overrides
   render as a `TriStateOverride` segmented control (Inherit/Allow/Deny) per role ×
   applicable permission — a real third state a binary `Toggle` can't represent, since "no

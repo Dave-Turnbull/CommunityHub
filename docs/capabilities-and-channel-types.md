@@ -249,30 +249,40 @@ literals), but both paths seed `settings` from the type's `defaultSettings()`.
 
 ### Renaming, reordering, and deleting
 
-With `canManageChannels` (the `can_manage_channels` Inertia prop, `Gate::allows('manage',
+All three live in `ChannelPermissionsPanel`'s **Channel** section, the panel the channel
+header's lock button opens (see "Inline panels" below). The section renders only with
+`canManageChannels` (the `can_manage_channels` Inertia prop, `Gate::allows('manage',
 $channel)` — `ChannelPolicy::manage`, the same ability `update`/`destroy`/`reorder`
-authorize against), `ChannelSidebar` wraps every channel row — the default link row and
-any type's `SidebarItem` alike — in a hover-revealed `ChannelRowMenu` (`⋯`, built on
-`ui/DropdownMenu`). It is deliberately a separate prop from `creatable_channel_types`: a
-per-category create grant can make that list non-empty without conferring `manage`.
+authorize against). That is a *separate* gate from the panel's other half
+(`can_manage_channel_visibility`), matching `Api\ChannelController::update`'s split
+authorization: an actor can hold either one without the other, and the header button
+shows when they hold *either*. It is also deliberately separate from
+`creatable_channel_types`: a per-category create grant can make that list non-empty
+without conferring `manage`.
 
-- **Rename** swaps the row for an inline input (Enter saves, Escape or blur cancels) and
-  calls `updateChannel`; the response replaces the channel in `useChannels`.
+The section acts on the channel the panel is open for — there is no per-channel-row menu
+in `ChannelSidebar`.
+
+- **Rename** is a text field plus a Rename button (Enter also commits), disabled while
+  the value is blank or unchanged. It calls `updateChannel`; the response replaces the
+  channel in `useChannels`, which is what the sidebar and the channel header both read
+  their name from.
 - **Move up / Move down** swap the channel with its neighbor *within its type group* (the
   sidebar groups by type) in the store's full channel list, send that whole id list to
   `reorderChannels`, and on success write the list back to the store with `position`
-  renumbered. The menu omits Move up on a group's first channel and Move down on its last.
+  renumbered. Move up is disabled on a group's first channel, Move down on its last.
   The reorder endpoint does not broadcast, so other clients see the new order only on
   their next page load.
-- **Delete** asks `window.confirm`, calls `deleteChannel`, removes the channel from the
-  store, and — when it was the channel being viewed — `router.visit`s `/rooms/{id}`, which
-  redirects to the room's first visible text channel (or `/` when none remains; the
-  backend permits deleting a room's last channel).
+- **Delete** takes two clicks: "Delete channel" reveals a confirmation line plus "Yes,
+  delete"/"Keep channel". Confirming calls `deleteChannel`, removes the channel from the
+  store, and `router.visit`s `/rooms/{id}`, which redirects to the room's first visible
+  text channel (or `/` when none remains; the backend permits deleting a room's last
+  channel). The panel is always open for the channel being viewed, so there is no
+  "deleted some other channel" case to stay put for.
 
-Failures surface as a single error line, cleared by the next action, at the top of the channel
-list (`describeApiError`). The acting client updates `useChannels` itself from each HTTP
-response because the Channel* broadcasts use `->toOthers()`. `Channels/Show` reads the
-viewed channel's name from the store so a rename updates its header too.
+Failures surface as a single error line inside the section, cleared by the next action
+(`describeApiError`). The acting client updates `useChannels` itself from each HTTP
+response because the Channel* broadcasts use `->toOthers()`.
 
 ### Inline panels
 

@@ -125,6 +125,19 @@ describe('Channels/Show — drawer dismissal on mainView-swapping affordances', 
         expect(screen.getByTestId('room-settings-panel')).toBeInTheDocument()
     })
 
+    it('opens the channel settings button on either channel permission, and on neither hides it', () => {
+        const { unmount: a } = render(<ChannelShow {...baseProps()} />)
+        expect(screen.queryByTitle('Channel settings')).not.toBeInTheDocument()
+        a()
+
+        const { unmount: b } = render(<ChannelShow {...baseProps()} can_manage_channel_visibility />)
+        expect(screen.getByTitle('Channel settings')).toBeInTheDocument()
+        b()
+
+        render(<ChannelShow {...baseProps()} can_manage_channels />)
+        expect(screen.getByTitle('Channel settings')).toBeInTheDocument()
+    })
+
     it('has no separate roles view — room role management lives in the room settings panel', () => {
         render(<ChannelShow {...baseProps()} />)
 

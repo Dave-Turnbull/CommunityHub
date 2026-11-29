@@ -448,10 +448,10 @@ resources/
                                `mainView` state and renders the matching panel in place
                                of the channel content, showing that affordance as
                                "active" the same way an active channel row is — see
-                               docs/capabilities-and-channel-types.md; when
-                               `canManageChannels`, every channel row of any type is
-                               wrapped with ChannelRowMenu — rename/move/delete, see that
-                               doc's "Renaming, reordering, and deleting"), DMSidebar (unread_count badge),
+                               docs/capabilities-and-channel-types.md; channel rows carry
+                               no per-row menu — rename/move/delete live in
+                               ChannelPermissionsPanel, see that doc's "Renaming,
+                               reordering, and deleting"), DMSidebar (unread_count badge),
                                MemberList (renders a per-member ⋯ action menu for every
                                member but the viewer whenever a roomId is passed, e.g.
                                from Channels/Show; its items are gated individually —
@@ -459,18 +459,24 @@ resources/
                                docs/conversations-and-invites.md), Kick/Ban on
                                canManageMembers/canBanMembers — see docs/
                                roles-and-permissions.md),
-                               ChannelPermissionsPanel (visibility — who sees this
-                               channel — and, filtered to what the channel's type
+                               ChannelPermissionsPanel (two independently-gated halves:
+                               a "Channel" section — rename/move up/move down/delete,
+                               gated on can_manage_channels, see docs/
+                               capabilities-and-channel-types.md's "Renaming, reordering,
+                               and deleting" — and, gated on
+                               can_manage_channel_visibility, visibility — who sees this
+                               channel — plus, filtered to what the channel's type
                                actually supports, per-role curated permission overrides,
                                one panel/one save — see docs/roles-and-permissions.md's
-                               "Room permission ceilings"; unlike the `mainView` panels
+                               "Room permission ceilings". Channels/Show's lock button
+                               opens it on *either* permission; unlike the `mainView` panels
                                above, this one is toggled by Channels/Show independently
                                of `mainView`: absolutely positioned below the channel
                                header (not a modal, not a floating Radix popover) so it
                                reads as inline without resizing the channel content
                                beneath it or moving the message list's scroll position;
-                               closes on a second click of the 🔒 button, a click outside
-                               the header, or Cancel/a successful save), UserPanel
+                               closes on a second click of the lock button, a click
+                               outside the header, or Cancel/a successful save), UserPanel
                                (the avatar+name trigger — see docs/status.md),
                                UserStatusPopover (the popup itself: status switcher,
                                custom status color+text+save, recent statuses,
