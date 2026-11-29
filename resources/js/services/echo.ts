@@ -2,7 +2,7 @@ import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { useChannels, useMessages, useNotifications, usePresence, useTyping } from '@/stores'
 import * as cache from '@/services/messageCache'
-import { handleRoomDeleted, scheduleRoomSync } from '@/services/roomSync'
+import { handleRoomDeleted, scheduleRoomSync, scheduleUserStateSync, type UserStateChangedEvent } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
 
 declare global {
@@ -259,18 +259,20 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
 }
 
 /**
- * Subscribe to the current user's private channel — notifications today,
- * a foundation for any future user-targeted push. Returns a cleanup function.
+ * Subscribe to the current user's private channel — notifications,
+ * `.UserStateChanged` (role/visibility/conversation/read-state changes with
+ * no client store of their own — delegated to roomSync.ts the same way
+ * subscribeRooms() delegates RoomMemberJoined/etc.), and a foundation for
+ * any future user-targeted push. Returns a cleanup function.
  */
 export function subscribeNotifications(userId: string): () => void {
     const e = getEcho()
     const store = useNotifications.getState()
     const name = `App.Models.User.${userId}`
 
-    e.private(name).listen(
-        '.NotificationCreated',
-        (ev: { notification: AppNotification }) => store.add(ev.notification)
-    )
+    e.private(name)
+        .listen('.NotificationCreated', (ev: { notification: AppNotification }) => store.add(ev.notification))
+        .listen('.UserStateChanged', (ev: UserStateChangedEvent) => scheduleUserStateSync(ev))
 
     return () => e.leave(name)
 }

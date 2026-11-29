@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Events\MessageSent;
+use App\Events\UserStateChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Attachment;
 use App\Models\Conversation;
@@ -87,6 +88,10 @@ class ConversationController extends Controller
                     'user_id'         => $participantId,
                 ]);
             }
+
+            foreach ($participantIds as $participantId) {
+                broadcast(new UserStateChanged($participantId, 'conversation_added', scopeType: 'conversation', scopeId: $conversation->id))->toOthers();
+            }
         }
 
         $message = Message::create([
@@ -125,6 +130,7 @@ class ConversationController extends Controller
 
         $existingIds = $conversation->participants()->pluck('user_id')->all();
         $groupName = $conversation->name ?? 'Group Chat';
+        $addedIds = [];
 
         foreach ($newIds as $id) {
             if (in_array($id, $existingIds, true)) {
@@ -143,6 +149,17 @@ class ConversationController extends Controller
                 'sender_name'     => $user->display_name,
                 'preview'         => "Added you to {$groupName}",
             ]);
+
+            $addedIds[] = $id;
+            broadcast(new UserStateChanged($id, 'conversation_added', scopeType: 'conversation', scopeId: $conversation->id))->toOthers();
+        }
+
+        foreach ($existingIds as $existingId) {
+            if ($existingId === $user->id || in_array($existingId, $addedIds, true)) {
+                continue;
+            }
+
+            broadcast(new UserStateChanged($existingId, 'conversation_added', scopeType: 'conversation', scopeId: $conversation->id))->toOthers();
         }
 
         return response()->json($conversation->load(self::PARTICIPANT_COLUMNS));

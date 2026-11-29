@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\UserStateChanged;
 use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\ReadMarker;
@@ -24,6 +25,8 @@ class ReadMarkerService
         abort_unless($channel->isVisibleTo($user), 403);
 
         $this->upsert($user, 'channel_id', $channel->id);
+
+        broadcast(new UserStateChanged($user->id, 'read', scopeType: 'channel', scopeId: $channel->id, roomId: $channel->room_id))->toOthers();
     }
 
     public function markConversationRead(Conversation $conversation, User $user): void
@@ -31,6 +34,8 @@ class ReadMarkerService
         abort_unless($conversation->hasParticipant($user->id), 403);
 
         $this->upsert($user, 'conversation_id', $conversation->id);
+
+        broadcast(new UserStateChanged($user->id, 'read', scopeType: 'conversation', scopeId: $conversation->id))->toOthers();
     }
 
     /**

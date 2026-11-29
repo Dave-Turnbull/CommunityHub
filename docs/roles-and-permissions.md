@@ -851,6 +851,29 @@ opens the tab.
 No broadcast events are emitted for any of these: other clients see a rename on their next
 navigation or reload, and a deleted room 404s for them on their next request.
 
+## User-channel resync events
+
+`App\Events\UserStateChanged` broadcasts on a user's own private channel
+(`App.Models.User.{id}`, the same one `NotificationCreated` uses — see
+`routes/channels.php`) whenever something changes server-side that could make
+that user's already-loaded client state stale, without carrying the new state
+itself: the client treats it as a cue to refetch, not as a patch. Payload is
+`reason` plus optional `scope_type`/`scope_id`/`room_id`. It is always
+dispatched `->toOthers()`, so the acting tab never resyncs itself.
+
+Reasons: `role_changed` (a role the user is or was assigned to had its
+permissions/categories/ceiling edited, or the user's own assignment to a role
+changed — fired to every current or just-removed assignee of the affected
+role, from `Api\RoleController` and `Api\RoleRoomCeilingController`),
+`channel_visibility` (a room's channel visibility changed — fired to every
+member of the room from `Api\ChannelController::update`, since the exact
+audience depends on a per-user recompute the frontend already does on reload),
+`conversation_added` (a new conversation was created or a participant was
+added — fired to the other participants from `Api\ConversationController`),
+and `read` (the user marked a channel or conversation read — fired to the
+acting user themselves, from `ReadMarkerService`, so the user's other open
+tabs/sessions pick up the new read marker).
+
 ## Backfill migration
 
 `2024_01_01_000017_backfill_room_roles.php` is a one-way data migration that gave every

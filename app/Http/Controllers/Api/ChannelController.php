@@ -6,6 +6,7 @@ use App\Events\ChannelCreated;
 use App\Events\ChannelDeleted;
 use App\Events\ChannelsReordered;
 use App\Events\ChannelUpdated;
+use App\Events\UserStateChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
 use App\Models\ChannelPermissionOverride;
@@ -105,6 +106,12 @@ class ChannelController extends Controller
         });
 
         broadcast(new ChannelUpdated($channel))->toOthers();
+
+        if ($hasVisibility) {
+            $channel->room->members()->pluck('user_id')->unique()->each(function (string $userId) use ($channel) {
+                broadcast(new UserStateChanged($userId, 'channel_visibility', roomId: $channel->room_id))->toOthers();
+            });
+        }
 
         return response()->json($channel->fresh()->load(['visibilityRoles', 'permissionOverrides']));
     }

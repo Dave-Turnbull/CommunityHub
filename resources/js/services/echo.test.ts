@@ -4,6 +4,7 @@ import { useChannels, useMessages, useNotifications, usePresence, useTyping } fr
 const roomSync = vi.hoisted(() => ({
     scheduleRoomSync: vi.fn(),
     handleRoomDeleted: vi.fn(),
+    scheduleUserStateSync: vi.fn(),
 }))
 
 vi.mock('@/services/roomSync', () => roomSync)
@@ -66,6 +67,7 @@ describe('echo service', () => {
         vi.clearAllMocks()
         roomSync.scheduleRoomSync.mockClear()
         roomSync.handleRoomDeleted.mockClear()
+        roomSync.scheduleUserStateSync.mockClear()
         useMessages.setState({ messages: {}, windows: {}, typing: {} })
         usePresence.setState({ statuses: {}, rosterLoaded: false })
         useNotifications.setState({ notifications: [] })
@@ -263,6 +265,18 @@ describe('echo service', () => {
         cleanup()
 
         expect(echoInstance.leave).toHaveBeenCalledWith('App.Models.User.user-1')
+    })
+
+    it('delegates UserStateChanged on the same private channel to roomSync', async () => {
+        const { subscribeNotifications } = await import('@/services/echo')
+        subscribeNotifications('user-1')
+
+        const ev = { reason: 'role_changed' as const }
+        listeners['.UserStateChanged'](ev)
+
+        expect(roomSync.scheduleUserStateSync).toHaveBeenCalledWith(ev)
+        // Never a second subscription to the same channel name.
+        expect(echoInstance.private).toHaveBeenCalledTimes(1)
     })
 
     it('subscribeRooms joins a private channel per room id', async () => {

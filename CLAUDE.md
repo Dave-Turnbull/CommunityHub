@@ -117,7 +117,10 @@ axios. There is no REST layer for page navigation — don't add one.
 app/
   Events/                     ShouldBroadcast events (Message*, ReactionChanged,
                                NotificationCreated, Channel*, Room* — see docs/
-                               capabilities-and-channel-types.md)
+                               capabilities-and-channel-types.md); UserStateChanged
+                               (role/visibility/conversation/read resync pings on
+                               App.Models.User.{id} — see docs/roles-and-permissions.md's
+                               "User-channel resync events")
   Console/Commands/
     BootstrapGlobalAdmin.php  `app:bootstrap-admin {email}` — the one bootstrap path for
                                the first instance-wide Administrator role, see docs/
@@ -606,12 +609,22 @@ resources/
                                Channel*/ChannelsReordered (kept live in useChannels)
                                plus RoomMemberJoined/Left/RoomUpdated/RoomDeleted,
                                which have no client store and instead delegate to
-                               roomSync.ts), roomSync.ts (debounces/coalesces
-                               room/member broadcasts with no client store into a
-                               partial `router.reload({ only: [...] })`, or a full
-                               `router.visit('/')` when the room deleted is the one
-                               currently open; tracks the open room id for app.tsx to
-                               set), voicePresence.ts,
+                               roomSync.ts; `subscribeNotifications()`'s private
+                               `App.Models.User.{id}` channel also carries
+                               `.UserStateChanged` — role/visibility/conversation/
+                               read-state changes with no client store, delegated to
+                               roomSync.ts's `scheduleUserStateSync()`), roomSync.ts
+                               (debounces/coalesces room/member broadcasts AND
+                               `.UserStateChanged` events — sharing one pending-keys
+                               set/timer, so a mixed burst still coalesces into one
+                               reload — into a partial `router.reload({ only: [...] })`,
+                               or a full `router.visit('/')` when the room deleted is
+                               the one currently open; every partial reload passes an
+                               `onError` that falls back to `router.visit('/')`, since
+                               none of these reloads submit form data, so a rejected
+                               one is always auth-shaped (lost visibility, demotion),
+                               never a validation error; tracks the open room id for
+                               app.tsx to set), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
                                connectionQuality.ts (getStats()-based per-peer quality
                                polling, no signaling involved — see docs/voice.md),

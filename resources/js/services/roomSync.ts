@@ -7,6 +7,19 @@ let pendingOnly = new Set<string>()
 let pendingVisit = false
 let currentRoomId: string | null = null
 
+/**
+ * None of this module's partial reloads ever submit form data, so there is
+ * no legitimate 422-shaped validation error they could fail with — an
+ * `onError` firing on one of these at all means the request itself was
+ * rejected (e.g. the user lost visibility of the room/channel they're on, or
+ * was demoted while viewing a mod channel), not a field-level problem. Treat
+ * any failure here as auth-shaped and fall back to a full navigation, which
+ * re-resolves the user to wherever they're actually still allowed to be.
+ */
+function onAuthError(): void {
+    router.visit('/')
+}
+
 function flush() {
     timer = null
     if (pendingVisit) {
@@ -18,7 +31,7 @@ function flush() {
     const only = Array.from(pendingOnly)
     pendingOnly.clear()
     if (only.length === 0) return
-    router.reload({ only })
+    router.reload({ only, onError: onAuthError })
 }
 
 function schedule() {
@@ -70,4 +83,47 @@ export function resetRoomSync(): void {
     timer = null
     pendingOnly.clear()
     pendingVisit = false
+}
+
+export type UserStateReason = 'role_changed' | 'channel_visibility' | 'conversation_added' | 'read'
+
+export interface UserStateChangedEvent {
+    reason: UserStateReason
+    scope_type?: string
+    scope_id?: string
+    room_id?: string
+}
+
+/**
+ * Maps a `.UserStateChanged` reason to the partial-reload keys it implies.
+ * `role_changed`/`channel_visibility` can change what's in the sidebar for
+ * every room, plus the open room's own member list/room props if the event
+ * names the room currently open — same "is this the open room" split
+ * `scheduleRoomSync` already makes. `conversation_added` only affects the DM
+ * list. `read` touches both `rooms`/`conversations`, since either sidebar's
+ * unread badge can be cleared from another tab.
+ */
+function userStateReasonKeys(ev: UserStateChangedEvent): string[] {
+    switch (ev.reason) {
+        case 'role_changed':
+        case 'channel_visibility':
+            return ev.room_id && ev.room_id === currentRoomId
+                ? ['rooms', 'members', 'room']
+                : ['rooms']
+        case 'conversation_added':
+            return ['conversations']
+        case 'read':
+            return ['rooms', 'conversations']
+    }
+}
+
+/**
+ * Debounce/coalesce `.UserStateChanged` broadcasts the same way
+ * `scheduleRoomSync` does for room/member broadcasts — sharing `pendingOnly`
+ * and the one timer means a burst mixing both kinds of event still lands as
+ * a single reload with the union of every implied key.
+ */
+export function scheduleUserStateSync(ev: UserStateChangedEvent): void {
+    userStateReasonKeys(ev).forEach((key) => pendingOnly.add(key))
+    schedule()
 }

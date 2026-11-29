@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\UserStateChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\RoleAssignment;
@@ -222,6 +223,9 @@ class RoleController extends Controller
             abort_if($notGrantable !== [], 422, 'You cannot grant a channel category you cannot create yourself: ' . implode(', ', $notGrantable));
         }
 
+        $permissionsBefore = $role->rolePermissions->pluck('permission')->map(fn ($p) => $p->value)->sort()->values()->all();
+        $categoriesBefore = $role->channelCategories->pluck('category')->sort()->values()->all();
+
         DB::transaction(function () use ($role, $validated) {
             $role->update(array_filter(
                 $validated,
@@ -251,7 +255,23 @@ class RoleController extends Controller
             }
         });
 
+        $role->refresh();
+        $permissionsAfter = $role->rolePermissions->pluck('permission')->map(fn ($p) => $p->value)->sort()->values()->all();
+        $categoriesAfter = $role->channelCategories->pluck('category')->sort()->values()->all();
+
+        if ($permissionsBefore !== $permissionsAfter || $categoriesBefore !== $categoriesAfter) {
+            $this->broadcastRoleChanged($role);
+        }
+
         return response()->json($role->fresh(['rolePermissions', 'channelCategories']));
+    }
+
+    /** Notifies every user currently assigned $role that their effective permissions may have changed. */
+    private function broadcastRoleChanged(Role $role): void
+    {
+        $role->assignments()->pluck('user_id')->unique()->each(function (string $userId) use ($role) {
+            broadcast(new UserStateChanged($userId, 'role_changed', roomId: $role->room_id))->toOthers();
+        });
     }
 
     /**
@@ -296,6 +316,10 @@ class RoleController extends Controller
             Role::where('id', $roleId)->update(['position' => $count - $index]);
         }
 
+        foreach ($roles as $role) {
+            $this->broadcastRoleChanged($role);
+        }
+
         return response()->json(['reordered' => true]);
     }
 
@@ -331,6 +355,10 @@ class RoleController extends Controller
             Role::where('id', $roleId)->update(['position' => $count - $index]);
         }
 
+        foreach ($roles as $role) {
+            $this->broadcastRoleChanged($role);
+        }
+
         return response()->json(['reordered' => true]);
     }
 
@@ -339,6 +367,8 @@ class RoleController extends Controller
         Gate::authorize('manage', $role);
 
         abort_if($role->is_system, 422, 'This role is managed by the system and cannot be deleted.');
+
+        $assigneeIds = $role->assignments()->pluck('user_id')->unique()->all();
 
         // Anyone who held only this role would otherwise be left with none
         // once it's gone — fall back to the default role for their scope
@@ -360,7 +390,12 @@ class RoleController extends Controller
             });
         }
 
+        $roomId = $role->room_id;
         $role->delete();
+
+        foreach ($assigneeIds as $userId) {
+            broadcast(new UserStateChanged($userId, 'role_changed', roomId: $roomId))->toOthers();
+        }
 
         return response()->json(['deleted' => true]);
     }
@@ -379,6 +414,8 @@ class RoleController extends Controller
         }
 
         RoleAssignment::firstOrCreate(['role_id' => $role->id, 'user_id' => $target->id]);
+
+        broadcast(new UserStateChanged($target->id, 'role_changed', roomId: $role->room_id))->toOthers();
 
         return response()->json(['assigned' => true], 201);
     }
@@ -404,6 +441,8 @@ class RoleController extends Controller
         }
 
         RoleAssignment::where('role_id', $role->id)->where('user_id', $user->id)->delete();
+
+        broadcast(new UserStateChanged($user->id, 'role_changed', roomId: $role->room_id))->toOthers();
 
         return response()->json(['removed' => true]);
     }

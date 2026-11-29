@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\UserStateChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\RoleRoomChannelCategoryCeiling;
@@ -86,6 +87,10 @@ class RoleRoomCeilingController extends Controller
         });
 
         $role->refresh()->load(['roomPermissionCeilings', 'roomChannelCategoryCeilings']);
+
+        $role->assignments()->pluck('user_id')->unique()->each(function (string $userId) use ($role) {
+            broadcast(new UserStateChanged($userId, 'role_changed', roomId: $role->room_id))->toOthers();
+        });
 
         return response()->json([
             'has_room_permission_ceiling'   => $role->has_room_permission_ceiling,
