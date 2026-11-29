@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\AdminStateChanged;
 use App\Http\Controllers\Controller;
 use App\Models\InstanceSetting;
 use App\Models\Room;
@@ -39,6 +40,8 @@ class InstanceSettingsController extends Controller
         $settings = InstanceSetting::current();
         $settings->update($validated);
 
+        broadcast(new AdminStateChanged('instance_settings'))->toOthers();
+
         return response()->json($settings);
     }
 
@@ -65,6 +68,10 @@ class InstanceSettingsController extends Controller
 
         $room = $validated['room_id'] ? Room::find($validated['room_id']) : null;
 
-        return response()->json($defaultRoom->set($room, (bool) ($validated['enroll_existing'] ?? false)));
+        $result = $defaultRoom->set($room, (bool) ($validated['enroll_existing'] ?? false));
+
+        broadcast(new AdminStateChanged('instance_settings'))->toOthers();
+
+        return response()->json($result);
     }
 }

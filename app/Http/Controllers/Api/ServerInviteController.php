@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\AdminStateChanged;
 use App\Http\Controllers\Controller;
 use App\Mail\ServerInviteMail;
 use App\Models\ServerInvite;
@@ -41,6 +42,8 @@ class ServerInviteController extends Controller
             Mail::to($invite->email)->send(new ServerInviteMail($invite));
         }
 
+        broadcast(new AdminStateChanged('server_invites'))->toOthers();
+
         return response()->json([
             'invite'  => $invite,
             'url'     => url("/register?invite={$invite->token}"),
@@ -52,6 +55,8 @@ class ServerInviteController extends Controller
         Gate::authorize('delete', $serverInvite);
 
         $service->revoke($request->user(), $serverInvite);
+
+        broadcast(new AdminStateChanged('server_invites'))->toOthers();
 
         return response()->json(['message' => 'Invite revoked.']);
     }

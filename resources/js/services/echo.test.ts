@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useChannels, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
+import { useChannels, useInvalidations, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
 
 const roomSync = vi.hoisted(() => ({
     scheduleRoomSync: vi.fn(),
@@ -84,6 +84,7 @@ describe('echo service', () => {
             roomHasUnread: {},
             seededRoomId: null,
         })
+        useInvalidations.setState({ roomInvites: {} })
         for (const key of Object.keys(listeners)) delete listeners[key]
         for (const key of Object.keys(whisperListeners)) delete whisperListeners[key]
         hereCallbacks.length = 0
@@ -473,6 +474,36 @@ describe('echo service', () => {
 
         expect(echoInstance.leave).toHaveBeenCalledWith('room.room-1')
         expect(echoInstance.leave).toHaveBeenCalledWith('room.room-2')
+    })
+
+    it('bumps the roomInvites counter on RoomInvitesChanged', async () => {
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.RoomInvitesChanged']({ room_id: 'room-1' })
+        listeners['.RoomInvitesChanged']({ room_id: 'room-1' })
+
+        expect(useInvalidations.getState().roomInvites['room-1']).toBe(2)
+    })
+
+    it('subscribeAdminState joins the admin.instance private channel and forwards the area', async () => {
+        const { subscribeAdminState } = await import('@/services/echo')
+        const onChange = vi.fn()
+
+        subscribeAdminState(onChange)
+
+        expect(echoInstance.private).toHaveBeenCalledWith('admin.instance')
+        listeners['.AdminStateChanged']({ area: 'global_roles' })
+        expect(onChange).toHaveBeenCalledWith('global_roles')
+    })
+
+    it('subscribeAdminState returns a cleanup function that leaves admin.instance', async () => {
+        const { subscribeAdminState } = await import('@/services/echo')
+
+        const cleanup = subscribeAdminState(vi.fn())
+        cleanup()
+
+        expect(echoInstance.leave).toHaveBeenCalledWith('admin.instance')
     })
 
     it('announceVoiceJoin whispers voice-join on the per-user private channel', async () => {

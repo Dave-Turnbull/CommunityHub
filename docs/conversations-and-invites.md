@@ -150,6 +150,29 @@ create response. `DELETE /api/server-invites/{serverInvite}` hard-deletes the ro
 `RoomInvite` does), so `validateToken()` no longer finds the token. Settings' "Server"
 tab renders the list below the create-invite card, with a Revoke button per row.
 
+`ServerInviteController::store`/`destroy` both fire `AdminStateChanged('server_invites')`
+(`->toOthers()`) — see `docs/roles-and-permissions.md`'s "Admin screens live resync" for
+the full mechanism (`admin.instance` channel, `RegistrationSettings.tsx`'s debounced
+refetch). `InstanceSettingsController::update`/`updateDefaultRoom` fire the same event
+with area `instance_settings`, for the signup toggles and default-room picker on that
+same tab. **Known, accepted limit:** the guest-facing `registrationPaths` prop that
+drives `/login`/`/register`'s own signup-path affordances cannot resync live — a guest
+has no authenticated socket — so a toggle flipped by an admin only reaches an already-
+loaded guest page on its next full load.
+
+### Room invites resync live
+
+`RoomInvitesChanged` (`app/Events/RoomInvitesChanged.php`, queued `ShouldBroadcast`)
+broadcasts `{room_id}` on the existing `room.{roomId}` private channel (not a new
+channel — every room member already gets this one) whenever `Api\RoomInviteController::
+store`/`destroy` changes a room's per-email invite list. Payload is scalar only, never
+invite data — `room.{id}` is an all-members channel with no per-invite audience
+narrowing, unlike the invite list itself (gated by `RoomPolicy::invite`). `services/
+echo.ts`'s `subscribeRooms()` listens for it and bumps a per-room counter in
+`stores/index.ts`'s `useInvalidations` (`roomInvites: Record<roomId, number>`); an open
+`InvitePanel` re-runs its `fetchRoomInvites` call whenever its own room's counter
+changes, keeping two concurrently-open invite panels for the same room from drifting.
+
 ### Default room
 
 `InstanceSetting.default_room_id` (nullable; the foreign key nulls itself if the room

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\RoomInvitesChanged;
 use App\Http\Controllers\Controller;
 use App\Mail\RoomInviteMail;
 use App\Models\Notification;
@@ -80,6 +81,8 @@ class RoomInviteController extends Controller
             Mail::to($email)->send(new RoomInviteMail($invite));
         }
 
+        broadcast(new RoomInvitesChanged($room->id))->toOthers();
+
         return response()->json($invite->load('invitedBy:id,username,display_name,avatar_url'), 201);
     }
 
@@ -87,7 +90,10 @@ class RoomInviteController extends Controller
     {
         Gate::authorize('invite', $invite->room);
 
+        $roomId = $invite->room_id;
         $invite->delete();
+
+        broadcast(new RoomInvitesChanged($roomId))->toOthers();
 
         return response()->json(['message' => 'Invite revoked.']);
     }

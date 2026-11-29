@@ -4,6 +4,8 @@ use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\Room;
 use App\Services\VoiceSignalingService;
+use App\Support\Permission;
+use App\Support\PermissionChecker;
 use Illuminate\Support\Facades\Broadcast;
 
 // Room text channel — presence channel so we get a member list for free.
@@ -83,6 +85,16 @@ Broadcast::channel('presence.global', function ($user) {
         'custom_status'       => $user->custom_status,
         'custom_status_color' => $user->custom_status_color,
     ];
+});
+
+// Instance-wide admin resync — mirrors InstanceSettingPolicy's gate exactly
+// (ManageRoles at global tier), the same audience that can manage global
+// roles/instance settings/server invites. Broadcast::channel() registration
+// is boot-time, so this closure runs with whatever the default broadcaster
+// was at boot — see ChannelAuthTest's re-require-routes/channels.php trick
+// for exercising this with the reverb driver in tests.
+Broadcast::channel('admin.instance', function ($user) {
+    return PermissionChecker::can($user, Permission::ManageRoles, null);
 });
 
 // Per-user private channel — the foundation for anything targeted at a

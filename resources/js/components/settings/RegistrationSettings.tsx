@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Toggle } from '@/components/ui/Toggle'
 import {
     createServerInvite,
@@ -9,6 +9,7 @@ import {
     updateDefaultRoom,
     updateInstanceSettings,
 } from '@/services/api'
+import { subscribeAdminState } from '@/services/echo'
 import type { DefaultRoomOption, InstanceSettings } from '@/services/api'
 import type { ServerInvite } from '@/types'
 
@@ -42,6 +43,40 @@ export function RegistrationSettings() {
         })
         fetchDefaultRoomOptions().then(setRooms)
         fetchServerInvites().then(setInvites)
+    }, [])
+
+    // Resync with other concurrently-open admin screens (another tab
+    // editing the same signup toggles/default room/invites) — see
+    // services/echo.ts's subscribeAdminState() and docs/conversations-and-
+    // invites.md's "Server invites". Debounced per area so a burst of edits
+    // triggers one refetch, not one per event; only reruns while mounted.
+    const mountedRef = useRef(true)
+    useEffect(() => {
+        mountedRef.current = true
+        const timers: Record<string, ReturnType<typeof setTimeout>> = {}
+
+        const unsubscribe = subscribeAdminState((area) => {
+            if (area !== 'instance_settings' && area !== 'server_invites') return
+            if (timers[area]) clearTimeout(timers[area])
+            timers[area] = setTimeout(() => {
+                if (!mountedRef.current) return
+                if (area === 'instance_settings') {
+                    fetchInstanceSettings().then((loaded) => {
+                        setSettings(loaded)
+                        setSelectedRoomId(loaded.default_room_id ?? '')
+                    })
+                    fetchDefaultRoomOptions().then(setRooms)
+                } else {
+                    fetchServerInvites().then(setInvites)
+                }
+            }, 500)
+        })
+
+        return () => {
+            mountedRef.current = false
+            Object.values(timers).forEach(clearTimeout)
+            unsubscribe()
+        }
     }, [])
 
     const saveDefaultRoom = async (roomId: string | null, addExisting: boolean) => {

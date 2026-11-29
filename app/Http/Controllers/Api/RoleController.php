@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\AdminStateChanged;
 use App\Events\UserStateChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
@@ -158,6 +159,8 @@ class RoleController extends Controller
         $role->load(['rolePermissions', 'channelCategories']);
         $this->decorateRole($role, $request->user());
 
+        broadcast(new AdminStateChanged('global_roles'))->toOthers();
+
         return response()->json($role, 201);
     }
 
@@ -261,6 +264,9 @@ class RoleController extends Controller
 
         if ($permissionsBefore !== $permissionsAfter || $categoriesBefore !== $categoriesAfter) {
             $this->broadcastRoleChanged($role);
+            if ($role->room_id === null) {
+                broadcast(new AdminStateChanged('global_roles'))->toOthers();
+            }
         }
 
         return response()->json($role->fresh(['rolePermissions', 'channelCategories']));
@@ -358,6 +364,7 @@ class RoleController extends Controller
         foreach ($roles as $role) {
             $this->broadcastRoleChanged($role);
         }
+        broadcast(new AdminStateChanged('global_roles'))->toOthers();
 
         return response()->json(['reordered' => true]);
     }
@@ -395,6 +402,9 @@ class RoleController extends Controller
 
         foreach ($assigneeIds as $userId) {
             broadcast(new UserStateChanged($userId, 'role_changed', roomId: $roomId))->toOthers();
+        }
+        if ($roomId === null) {
+            broadcast(new AdminStateChanged('global_roles'))->toOthers();
         }
 
         return response()->json(['deleted' => true]);

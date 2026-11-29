@@ -127,7 +127,14 @@ app/
                                UserProfileUpdated (display_name/avatar_url change,
                                broadcast on presence.global like UserStatusChanged but as
                                a normal queued ShouldBroadcast sent ->toOthers() — see
-                               docs/status.md's "The status popover" section)
+                               docs/status.md's "The status popover" section);
+                               AdminStateChanged (admin.instance resync ping, area:
+                               'global_roles'|'instance_settings'|'server_invites' — see
+                               docs/roles-and-permissions.md's "Admin screens live
+                               resync"); RoomInvitesChanged (room.{roomId} resync ping
+                               for an open InvitePanel, scalar room_id payload only —
+                               see docs/conversations-and-invites.md's "Room invites
+                               resync live")
   Console/Commands/
     BootstrapGlobalAdmin.php  `app:bootstrap-admin {email}` — the one bootstrap path for
                                the first instance-wide Administrator role, see docs/
@@ -639,7 +646,19 @@ resources/
                                visibility-restricted channel's ping is targeted at this
                                channel instead of room.{id} — see docs/
                                unread-counts.md's "Channel visibility inside the query"
-                               and `ChannelActivity::broadcastOn`)); `subscribePresence()`'s
+                               and `ChannelActivity::broadcastOn`)); `subscribeRooms()`
+                               also carries `.RoomInvitesChanged` per room, bumping a
+                               per-room counter in `stores/index.ts`'s `useInvalidations`
+                               rather than any reload (see docs/conversations-and-
+                               invites.md's "Room invites resync live");
+                               `subscribeAdminState(onChange)` is a separate, standalone
+                               subscription to the admin.instance private channel —
+                               one `.AdminStateChanged` listener forwarding `area` to the
+                               caller, used by Settings' Roles/Server tabs (see docs/
+                               roles-and-permissions.md's "Admin screens live resync"),
+                               not folded into subscribeRooms()/subscribeNotifications()
+                               since it has nothing to do with any room/user scope;
+                               `subscribePresence()`'s
                                `presence.global` channel also carries `.UserProfileUpdated`
                                (display_name/avatar_url change — no client store of its
                                own, delegated to roomSync.ts's `scheduleProfileSync()`, see
@@ -689,7 +708,12 @@ resources/
                                useTheme (current preset + per-variable overrides — see docs/theming.md),
                                useUnread (live channel/conversation unread counts, seeded from
                                Inertia props by app.tsx and kept live by `.ChannelActivity`/
-                               `.ConversationActivity` — see docs/unread-counts.md's "Live counts")
+                               `.ConversationActivity` — see docs/unread-counts.md's "Live counts"),
+                               useInvalidations (tiny per-id version counters a live-only
+                               broadcast bumps and a mounted consumer watches — today just
+                               `roomInvites`, bumped on `.RoomInvitesChanged`, watched by
+                               InvitePanel — see docs/conversations-and-invites.md's "Room
+                               invites resync live")
     types/                    all shared interfaces + Inertia page-prop types;
                                `ChannelType` is `string`, not a closed union
     test/setup.ts             Vitest setup — @testing-library/jest-dom matchers +
@@ -727,7 +751,10 @@ routes/
                                roles-and-permissions.md's "Channel visibility"),
                                conversation.{id} private, room.{id} private (see docs/
                                capabilities-and-channel-types.md), voice.channel.{id}/
-                               voice.conversation.{id} presence (see docs/voice.md)
+                               voice.conversation.{id} presence (see docs/voice.md),
+                               admin.instance private (global ManageRoles — the
+                               InstanceSettingPolicy check, reused exactly — see docs/
+                               roles-and-permissions.md's "Admin screens live resync")
   console.php
 tests/
   Feature/                    one folder per feature area (Auth, Rooms, Channels,

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InvitePanel } from '@/components/layout/InvitePanel'
 import * as api from '@/services/api'
+import { useInvalidations } from '@/stores'
 import type { Room, RoomInvite } from '@/types'
 
 vi.mock('@/services/api', () => ({
@@ -108,5 +109,22 @@ describe('InvitePanel', () => {
 
         await waitFor(() => expect(api.revokeRoomInvite).toHaveBeenCalledWith('invite-1'))
         expect(screen.queryByText('pending@example.com')).not.toBeInTheDocument()
+    })
+
+    it('refetches invites when the room\'s invalidation counter bumps (another tab sent/revoked one)', async () => {
+        useInvalidations.setState({ roomInvites: {} })
+        vi.mocked(api.fetchRoomInvites).mockResolvedValueOnce([invite])
+
+        render(<InvitePanel room={room} onClose={vi.fn()} />)
+        await screen.findByText('pending@example.com')
+        expect(api.fetchRoomInvites).toHaveBeenCalledTimes(1)
+
+        const second: RoomInvite = { ...invite, id: 'invite-2', email: 'other@example.com' }
+        vi.mocked(api.fetchRoomInvites).mockResolvedValueOnce([invite, second])
+
+        useInvalidations.getState().bumpRoomInvites(room.id)
+
+        expect(await screen.findByText('other@example.com')).toBeInTheDocument()
+        expect(api.fetchRoomInvites).toHaveBeenCalledTimes(2)
     })
 })

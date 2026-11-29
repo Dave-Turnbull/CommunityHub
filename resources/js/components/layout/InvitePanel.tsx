@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchRoomInvites, revokeRoomInvite, sendRoomInvite } from '@/services/api'
+import { useInvalidations } from '@/stores'
 import type { Room, RoomInvite } from '@/types'
 
 interface Props {
@@ -21,9 +22,14 @@ export function InvitePanel({ room, onClose }: Props) {
 
     const inviteLink = `${window.location.origin}/join/${room.invite_code}`
 
+    // Re-fetched whenever another tab's invite send/revoke bumps this
+    // room's version counter — see services/echo.ts's `.RoomInvitesChanged`
+    // listener / stores/index.ts's useInvalidations.
+    const roomInviteVersion = useInvalidations((s) => s.roomInvites[room.id] ?? 0)
+
     useEffect(() => {
         fetchRoomInvites(room.id).then(setInvites).catch(() => {})
-    }, [room.id])
+    }, [room.id, roomInviteVersion])
 
     useEffect(() => {
         if (!copied) return

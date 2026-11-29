@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GlobalRolesSettings } from '@/components/settings/GlobalRolesSettings'
 import * as api from '@/services/api'
+import * as echo from '@/services/echo'
 import type { Role, User } from '@/types'
 
 vi.mock('@/services/api', () => ({
@@ -13,6 +14,10 @@ vi.mock('@/services/api', () => ({
     removeRoleMember: vi.fn(),
     reorderGlobalRoles: vi.fn(),
     updateRole: vi.fn(),
+}))
+
+vi.mock('@/services/echo', () => ({
+    subscribeAdminState: vi.fn(() => vi.fn()),
 }))
 
 const alice: User = {
@@ -103,5 +108,40 @@ describe('GlobalRolesSettings', () => {
         await u.click(within(card).getByRole('combobox'))
 
         expect(within(card).getByText('Bob')).toBeInTheDocument()
+    })
+
+    it('refetches on a matching admin-state area, debounced, and ignores other areas', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        let onChange: (area: string) => void = () => {}
+        vi.mocked(echo.subscribeAdminState).mockImplementation((cb) => {
+            onChange = cb
+            return vi.fn()
+        })
+        vi.mocked(api.fetchGlobalRoles).mockResolvedValue({ roles: [admin, member], users: [alice, bob] })
+
+        render(<GlobalRolesSettings />)
+        await vi.waitFor(() => expect(api.fetchGlobalRoles).toHaveBeenCalledTimes(1))
+
+        act(() => onChange('instance_settings'))
+        await act(() => vi.advanceTimersByTimeAsync(600))
+        expect(api.fetchGlobalRoles).toHaveBeenCalledTimes(1)
+
+        act(() => { onChange('global_roles'); onChange('global_roles') })
+        await act(() => vi.advanceTimersByTimeAsync(600))
+        expect(api.fetchGlobalRoles).toHaveBeenCalledTimes(2)
+
+        vi.useRealTimers()
+    })
+
+    it('tears down the admin-state subscription on unmount', async () => {
+        const unsubscribe = vi.fn()
+        vi.mocked(echo.subscribeAdminState).mockReturnValue(unsubscribe)
+        vi.mocked(api.fetchGlobalRoles).mockResolvedValue({ roles: [admin, member], users: [alice, bob] })
+
+        const { unmount } = render(<GlobalRolesSettings />)
+        await screen.findByRole('heading', { name: 'Administrator' })
+        unmount()
+
+        expect(unsubscribe).toHaveBeenCalledTimes(1)
     })
 })

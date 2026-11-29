@@ -14,6 +14,10 @@ vi.mock('@/services/api', () => ({
     updateInstanceSettings: vi.fn(),
 }))
 
+vi.mock('@/services/echo', () => ({
+    subscribeAdminState: vi.fn(() => vi.fn()),
+}))
+
 const settings = {
     signup_manual_enabled: true,
     signup_email_invite_enabled: true,
@@ -154,5 +158,46 @@ describe('RegistrationSettings outstanding invites', () => {
 
         expect(await screen.findByText('new@example.com')).toBeInTheDocument()
         expect(screen.queryByText('No outstanding invites.')).not.toBeInTheDocument()
+    })
+})
+
+describe('RegistrationSettings admin-state resync', () => {
+    afterEach(() => {
+        vi.clearAllMocks()
+    })
+
+    it('refetches invites on a server_invites event and settings on an instance_settings event', async () => {
+        const echo = await import('@/services/echo')
+        let onChange: (area: string) => void = () => {}
+        vi.mocked(echo.subscribeAdminState).mockImplementation((cb) => {
+            onChange = cb
+            return vi.fn()
+        })
+
+        mount(null, [invite('i1', 'a@example.com')])
+        await screen.findByText('a@example.com')
+
+        vi.mocked(api.fetchServerInvites).mockResolvedValue([invite('i2', 'b@example.com')])
+        onChange('server_invites')
+        expect(await screen.findByText('b@example.com', {}, { timeout: 2000 })).toBeInTheDocument()
+
+        onChange('conversation_added' as never)
+        expect(api.fetchInstanceSettings).toHaveBeenCalledTimes(1)
+    })
+
+    it('tears down the admin-state subscription on unmount', async () => {
+        const echo = await import('@/services/echo')
+        const unsubscribe = vi.fn()
+        vi.mocked(echo.subscribeAdminState).mockReturnValue(unsubscribe)
+
+        vi.mocked(api.fetchServerInvites).mockResolvedValue([])
+        vi.mocked(api.fetchInstanceSettings).mockResolvedValue({ ...settings, default_room_id: null })
+        vi.mocked(api.fetchDefaultRoomOptions).mockResolvedValue([])
+
+        const { unmount } = render(<RegistrationSettings />)
+        await screen.findByText('No outstanding invites.')
+        unmount()
+
+        expect(unsubscribe).toHaveBeenCalledTimes(1)
     })
 })

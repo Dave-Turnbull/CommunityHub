@@ -874,6 +874,35 @@ and `read` (the user marked a channel or conversation read — fired to the
 acting user themselves, from `ReadMarkerService`, so the user's other open
 tabs/sessions pick up the new read marker).
 
+## Admin screens live resync
+
+`admin.instance` (`routes/channels.php`) is a private channel authorized by exactly
+the same global-tier check `InstanceSettingPolicy`/the global-roles gate use
+(`PermissionChecker::can($user, Permission::ManageRoles, null)`) — the one audience
+that can manage global roles, instance settings, and server invites. `AdminStateChanged`
+(`app/Events/AdminStateChanged.php`, queued `ShouldBroadcast`, `broadcastAs:
+'AdminStateChanged'`) broadcasts on it whenever one of those areas changes, carrying
+only `{area: 'global_roles' | 'instance_settings' | 'server_invites'}` — a cue to
+refetch, same "no payload data" shape as `UserStateChanged`. Fired `->toOthers()` from
+`Api\RoleController` (`storeGlobal`/`update`/`destroy`/`reorderGlobal`, only when the
+role is global), `Api\RoleRoomCeilingController::update`, `Api\InstanceSettingsController`
+(`update`/`updateDefaultRoom`), and `Api\ServerInviteController` (`store`/`destroy`).
+
+This exists because the three self-fetching Settings tabs (`GlobalRolesSettings.tsx`,
+`RegistrationSettings.tsx`) only ever fetched on mount — two admins with the same tab
+open in separate tabs/sessions would silently drift. `services/echo.ts`'s
+`subscribeAdminState(onChange)` subscribes once and forwards every event's `area` to the
+caller; both components call it from an effect, debounce ~500ms (coalescing a burst of
+edits into one refetch), and re-run their own fetch only on a matching area, only while
+mounted. A non-admin never mounts either component, so there is no failed-auth noise
+from a plain user in normal use — a failed `admin.instance` auth is silent either way,
+same as any other private-channel auth failure.
+
+**Known, accepted limit.** The guest-facing `registrationPaths` shared prop (which signup
+paths `/login`/`/register` show) cannot update live when an admin flips a signup toggle —
+a guest has no authenticated socket to carry the resync to. It catches up on the guest's
+next full page load.
+
 ## Backfill migration
 
 `2024_01_01_000017_backfill_room_roles.php` is a one-way data migration that gave every

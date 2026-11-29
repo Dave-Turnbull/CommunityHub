@@ -812,3 +812,21 @@ export const useUnread = create<UnreadStore>((set) => ({
             return { channelUnread, roomHasUnread: { ...s.roomHasUnread, [roomId]: false } }
         }),
 }))
+
+// ── Live invalidation counters ───────────────────────────────────────────
+// Tiny, purpose-built counters a live-only broadcast bumps and a mounted
+// consumer watches for change — not a cache of any data itself, just a
+// signal to go refetch. `roomInvites` is keyed by roomId, bumped by
+// services/echo.ts's subscribeRooms() on `.RoomInvitesChanged`, watched by
+// InvitePanel to resync its invite list across concurrently-open tabs.
+interface InvalidationsStore {
+    roomInvites: Record<string, number>
+    bumpRoomInvites: (roomId: string) => void
+}
+
+export const useInvalidations = create<InvalidationsStore>((set) => ({
+    roomInvites: {},
+
+    bumpRoomInvites: (roomId) =>
+        set((s) => ({ roomInvites: { ...s.roomInvites, [roomId]: (s.roomInvites[roomId] ?? 0) + 1 } })),
+}))

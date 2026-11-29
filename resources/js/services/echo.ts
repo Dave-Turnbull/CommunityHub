@@ -1,6 +1,6 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
-import { useChannels, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
+import { useChannels, useInvalidations, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
 import * as cache from '@/services/messageCache'
 import { handleRoomDeleted, isOpenScope, scheduleProfileSync, scheduleRoomSync, scheduleUserStateSync, type UserStateChangedEvent } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
@@ -289,9 +289,35 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
             // activity pings".
             .listen('.ChannelActivity', (ev: { room_id: string; channel_id: string }) =>
                 bumpChannelActivity(ev))
+            // Bumps a per-room version counter so an open InvitePanel for
+            // this room knows to refetch its invite list — see
+            // stores/index.ts's useInvalidations. Payload is scalar only
+            // (room_id), never invite data (room.{id} is all-members).
+            .listen('.RoomInvitesChanged', (ev: { room_id: string }) =>
+                useInvalidations.getState().bumpRoomInvites(ev.room_id))
     }
 
     return () => { for (const name of names) e.leave(name) }
+}
+
+/**
+ * Subscribe to the instance-wide admin resync channel (admin.instance) —
+ * one `.AdminStateChanged` listener telling every other open admin screen
+ * (Settings' Roles/Server tabs) which area changed server-side, so it can
+ * refetch instead of drifting out of sync with a concurrently-open tab. See
+ * routes/channels.php's admin.instance gate (global ManageRoles, the same
+ * audience InstanceSettingPolicy/the Roles tab already require) — a non-admin
+ * never mounts a consumer of this, so there's no failed-auth noise in normal
+ * use. Returns a cleanup function that leaves the channel.
+ */
+export function subscribeAdminState(onChange: (area: string) => void): () => void {
+    const e = getEcho()
+    const name = 'admin.instance'
+
+    const listener = (ev: { area: string }) => onChange(ev.area)
+    e.private(name).listen('.AdminStateChanged', listener)
+
+    return () => e.leave(name)
 }
 
 /**

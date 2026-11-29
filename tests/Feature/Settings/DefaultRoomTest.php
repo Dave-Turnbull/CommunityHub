@@ -62,7 +62,7 @@ class DefaultRoomTest extends TestCase
             ->assertJsonPath('default_room_id', null);
         $this->assertNull(InstanceSetting::current()->default_room_id);
 
-        Queue::assertNothingPushed();
+        Queue::assertNotPushed(EnrollExistingUsersInDefaultRoom::class);
     }
 
     public function test_the_default_room_must_be_an_existing_room(): void

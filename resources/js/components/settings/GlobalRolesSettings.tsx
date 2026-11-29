@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RoleCard } from '@/components/roles/RoleCard'
 import { createGlobalRole, deleteRole, fetchGlobalRoles, reorderGlobalRoles } from '@/services/api'
+import { subscribeAdminState } from '@/services/echo'
 import type { Role, User } from '@/types'
 
 /**
@@ -30,6 +31,31 @@ export function GlobalRolesSettings() {
 
     useEffect(() => {
         reload()
+    }, [])
+
+    // Resync with other concurrently-open admin screens — see
+    // services/echo.ts's subscribeAdminState() and docs/
+    // roles-and-permissions.md's "admin.instance resync". Debounced so a
+    // burst of edits (e.g. a reorder touching several roles) triggers one
+    // refetch, not one per event; only reruns while this tab is mounted.
+    const mountedRef = useRef(true)
+    useEffect(() => {
+        mountedRef.current = true
+        let timer: ReturnType<typeof setTimeout> | null = null
+
+        const unsubscribe = subscribeAdminState((area) => {
+            if (area !== 'global_roles') return
+            if (timer) clearTimeout(timer)
+            timer = setTimeout(() => {
+                if (mountedRef.current) reload()
+            }, 500)
+        })
+
+        return () => {
+            mountedRef.current = false
+            if (timer) clearTimeout(timer)
+            unsubscribe()
+        }
     }, [])
 
     const memberOptions = users.map((u) => ({ id: u.id, display_name: u.display_name }))
