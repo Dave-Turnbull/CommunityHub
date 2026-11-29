@@ -5,18 +5,17 @@ namespace App\Support\Gifs;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Klipy's REST API. Klipy's public docs were not reachable while writing
- * this class, so its request/response shape below is an ASSUMPTION rather
- * than a verified contract — modeled on the Tenor-compatible shape Klipy
- * advertises (api_key as a path segment, cursor-based paging, a nested
- * `images`-style rendition object per GIF). Every URL, param name, and
- * response field lives in this one class so correcting any of it later (once
- * a real key + real response are available) never touches GifSearchService,
- * the registry, or the controller.
+ * Klipy's REST API, per docs.klipy.com: app key as a path segment
+ * (/api/v1/{app_key}/gifs/...), page-based paging (page/per_page), items
+ * under data.data[] each carrying a `file` rendition map (hd/md/sm, each
+ * with gif/webp/mp4 variants). Rendition sub-shapes haven't been exercised
+ * against a live key yet; everything about the contract lives in this one
+ * class so an adjustment never touches GifSearchService, the registry, or
+ * the controller. Klipy ToS: media URLs must be used exactly as returned.
  */
 class KlipyProvider implements GifProvider
 {
-    private const BASE_URL = 'https://api.klipy.co/api/v1';
+    private const BASE_URL = 'https://api.klipy.com/api/v1';
 
     public function key(): string
     {
@@ -56,7 +55,7 @@ class KlipyProvider implements GifProvider
 
     public function allowedHosts(): array
     {
-        return ['cdn.klipy.co', 'media.klipy.co'];
+        return ['static.klipy.com', 'static1.klipy.com', 'static2.klipy.com'];
     }
 
     public function attribution(): ?string
@@ -81,26 +80,41 @@ class KlipyProvider implements GifProvider
 
     private function toPage(\Illuminate\Http\Client\Response $response): GifResultPage
     {
-        $data = $response->json('data') ?? [];
-
         $items = array_map(function (array $gif) {
-            $images = $gif['images'] ?? [];
-            $preview = $images['preview']['webp'] ?? $images['preview']['url'] ?? null;
-            $full = $images['original']['url'] ?? $images['original']['gif'] ?? null;
-            $dims = $images['original'] ?? [];
+            $file = $gif['file'] ?? [];
+            $sm = $file['sm'] ?? $file['md'] ?? [];
+            $hd = $file['hd'] ?? $file['md'] ?? $file['sm'] ?? [];
 
             return [
-                'id'          => (string) ($gif['id'] ?? ''),
+                'id'          => (string) ($gif['id'] ?? $gif['slug'] ?? ''),
                 'title'       => $gif['title'] ?? '',
-                'preview_url' => $preview,
-                'full_url'    => $full,
-                'width'       => isset($dims['width']) ? (int) $dims['width'] : null,
-                'height'      => isset($dims['height']) ? (int) $dims['height'] : null,
+                'preview_url' => $this->variantUrl($sm, ['webp', 'gif']),
+                'full_url'    => $this->variantUrl($hd, ['gif', 'webp', 'mp4']),
+                'width'       => isset($hd['gif']['width']) ? (int) $hd['gif']['width'] : null,
+                'height'      => isset($hd['gif']['height']) ? (int) $hd['gif']['height'] : null,
             ];
-        }, $data);
+        }, $response->json('data.data') ?? []);
 
-        $nextCursor = $response->json('next_cursor') ?? $response->json('next');
+        $page = (int) ($response->json('data.current_page') ?? 1);
+        $hasNext = (bool) ($response->json('data.has_next') ?? false);
 
-        return new GifResultPage($items, $nextCursor !== null ? (string) $nextCursor : null);
+        return new GifResultPage($items, $hasNext ? (string) ($page + 1) : null);
+    }
+
+    /** A rendition size's URL in the first format present, tolerating both
+     *  ['gif' => ['url' => ...]] and ['gif' => '<url>'] shapes. */
+    private function variantUrl(array $size, array $formats): ?string
+    {
+        foreach ($formats as $format) {
+            $v = $size[$format] ?? null;
+            if (is_string($v)) {
+                return $v;
+            }
+            if (is_array($v) && isset($v['url'])) {
+                return $v['url'];
+            }
+        }
+
+        return null;
     }
 }
