@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Events\RoomMemberLeft;
+use App\Events\RoomUpdated;
 use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\Room;
@@ -98,6 +100,8 @@ class RoomMembershipService
             $room->update(['owner_id' => $actor->id]);
             RoleAssignment::where('role_id', $ownerRole->id)->where('user_id', $target->id)->delete();
             RoleAssignment::firstOrCreate(['role_id' => $ownerRole->id, 'user_id' => $actor->id]);
+
+            broadcast(new RoomUpdated($room))->toOthers();
         }
 
         $this->detach($room, $target);
@@ -107,5 +111,7 @@ class RoomMembershipService
     {
         RoleAssignment::whereIn('role_id', $room->roles()->pluck('id'))->where('user_id', $user->id)->delete();
         RoomMember::where('room_id', $room->id)->where('user_id', $user->id)->delete();
+
+        broadcast(new RoomMemberLeft($room->id, $user->id))->toOthers();
     }
 }

@@ -335,11 +335,23 @@ still broadcasts to every room member's sidebar store (see
 `Api\ChannelController::store`/`update`/`destroy` each dispatch
 `ChannelCreated`/`ChannelUpdated`/`ChannelDeleted` (`app/Events/`) with `->toOthers()`.
 `ChannelUpdated`/`ChannelDeleted` are triggered by the sidebar row menu (see "Renaming,
-reordering, and deleting").
+reordering, and deleting"). `Api\ChannelController::reorder` additionally dispatches
+`ChannelsReordered`, carrying the full post-reorder `order` array
+(`[{id, position}, ...]`) rather than a delta.
+
+The same `room.{roomId}` channel also carries room- and membership-level events:
+`RoomMemberJoined` (`Room::addMember` — every join path, invite link or otherwise) with
+the joining member's user payload; `RoomMemberLeft` (`RoomMembershipService::detach` —
+the single chokepoint under kick/ban/leave) with just `room_id`/`user_id`; `RoomUpdated`
+(`RoomService::update`, an owner transfer inside `RoomMembershipService`, and
+`AvatarService::upload` for `purpose: 'room'`) with the room's `id`/`name`/`icon_url`/
+`owner_id`; and `RoomDeleted` (`RoomService::delete`, dispatched before the room row and
+its cascades are removed) carrying only the scalar `room_id` — never the model itself,
+since by the time a queued listener processes it the row may already be gone.
 
 Frontend: `services/echo.ts`'s `subscribeRoomChannels(roomId)` joins `room.{roomId}` and
-dispatches all three events into `useChannels` (`stores/index.ts`, keyed by `roomId`,
-same reducer-style shape as `useMessages`, with the same id-based dup-guard on
+dispatches all three channel events into `useChannels` (`stores/index.ts`, keyed by
+`roomId`, same reducer-style shape as `useMessages`, with the same id-based dup-guard on
 `addChannel`). `ChannelSidebar` seeds `useChannels` from its `channels` prop on
 mount/room-change and calls `subscribeRoomChannels()` alongside it, then reads its
 channel list from the store instead of local component state.
