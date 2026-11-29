@@ -62,7 +62,7 @@ directly to decide whether it's allowed to open.
 
 ## SidebarToggleButton
 
-`components/layout/SidebarToggleButton.tsx` is the ☰ affordance that calls
+`components/layout/SidebarToggleButton.tsx` is the hamburger-menu affordance that calls
 `toggleLeftSidebar`. It's the only way to open the left drawer below 1024px —
 pages render it in their header/room-rail area when `leftSidebarInline` is
 false. There's no equivalent toggle needed for the member list; it's opened

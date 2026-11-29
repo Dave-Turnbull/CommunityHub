@@ -50,7 +50,7 @@ describe('UserPicker', () => {
         render(<UserPicker selected={[bob]} onChange={onChange} />)
 
         expect(screen.getByText('Bob Builder')).toBeInTheDocument()
-        await user.click(screen.getByRole('button', { name: '✕' }))
+        await user.click(screen.getByRole('button', { name: 'Remove Bob Builder' }))
 
         expect(onChange).toHaveBeenCalledWith([])
     })

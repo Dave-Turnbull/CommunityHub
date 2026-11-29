@@ -86,7 +86,7 @@ describe('RoomRolesPanel', () => {
         const traineeHeading = await screen.findByText('Trainee')
         const card = traineeHeading.closest('div.bg-second') as HTMLElement
 
-        expect(screen.getByText('🔒 Locked')).toBeInTheDocument()
+        expect(screen.getByText('Locked')).toBeInTheDocument()
         expect(within(card).queryByRole('button', { name: 'Save permissions' })).not.toBeInTheDocument()
         expect(within(card).queryByRole('button', { name: 'Delete role' })).not.toBeInTheDocument()
     })

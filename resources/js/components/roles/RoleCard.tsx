@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChevronDown, ChevronUp, Lock } from 'lucide-react'
 import { addRoleMember, removeRoleMember, updateRole } from '@/services/api'
 import { CHANNEL_CATEGORY_LABELS, KNOWN_CHANNEL_CATEGORIES } from '@/services/channelTypes'
 import { PermissionToggleList } from '@/components/roles/PermissionToggleList'
@@ -155,17 +156,17 @@ export function RoleCard({
                                 onClick={() => onMove('up')}
                                 disabled={!canMoveUp || !canManage}
                                 title="Move up"
-                                className="text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed leading-none text-xs"
+                                className="text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed leading-none"
                             >
-                                ▲
+                                <ChevronUp className="w-3.5 h-3.5" />
                             </button>
                             <button
                                 onClick={() => onMove('down')}
                                 disabled={!canMoveDown || !canManage}
                                 title="Move down"
-                                className="text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed leading-none text-xs"
+                                className="text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed leading-none"
                             >
-                                ▼
+                                <ChevronDown className="w-3.5 h-3.5" />
                             </button>
                         </div>
                     )}
@@ -182,10 +183,11 @@ export function RoleCard({
                     )}
                     {!isOwnerTier && !canManage && (
                         <span
-                            className="text-[10px] uppercase tracking-wide bg-fifth text-text-muted px-1.5 py-0.5 rounded"
+                            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide bg-fifth text-text-muted px-1.5 py-0.5 rounded"
                             title="This role's rank is equal to or higher than your own — you can't manage it"
                         >
-                            🔒 Locked
+                            <Lock className="w-2.5 h-2.5" />
+                            Locked
                         </span>
                     )}
                 </div>

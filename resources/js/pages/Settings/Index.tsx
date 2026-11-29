@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react'
+import { X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Tabs } from '@/components/ui/Tabs'
 import type { TabItem } from '@/components/ui/Tabs'
@@ -39,9 +40,10 @@ export default function SettingsIndex({ user, can_manage_global_roles, can_manag
                         <h1 className="text-2xl font-bold text-text-primary">Settings</h1>
                         <Link
                             href="/"
-                            className="text-sm text-text-muted hover:text-text-primary"
+                            className="flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary"
                         >
-                            ✕ Close
+                            <X className="w-3.5 h-3.5" />
+                            Close
                         </Link>
                     </div>
 

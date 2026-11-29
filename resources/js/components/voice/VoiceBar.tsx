@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { Mic } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ParticipantVolumeControl } from '@/components/voice/ParticipantVolumeControl'
 import { useVoiceChannel } from '@/hooks/useVoiceChannel'
@@ -57,7 +58,8 @@ export function VoiceBar({ conversation, currentUser }: Props) {
                     onClick={join}
                     className="rounded bg-accent-primary hover:bg-accent-secondary px-3 py-1 text-xs font-medium text-inverse transition-colors duration-100"
                 >
-                    🎙️ Join Voice
+                    <Mic className="inline-block mr-1.5 w-4 h-4" />
+                    Join Voice
                 </button>
             )}
         </div>

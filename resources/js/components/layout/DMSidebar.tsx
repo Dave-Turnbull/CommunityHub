@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Paperclip, PenLine, Users } from 'lucide-react'
 import { clsx } from 'clsx'
 import { Link } from '@inertiajs/react'
 import { Avatar } from '@/components/ui/Avatar'
@@ -66,15 +67,20 @@ export function DMSidebar({ conversations, currentUser, recentCustomStatuses, ac
                                 <Avatar user={other.user} size="sm" showStatus />
                             ) : (
                                 <span className="w-8 h-8 grid place-items-center rounded-full bg-sixth">
-                                    👥
+                                    <Users className="w-4 h-4" />
                                 </span>
                             )}
 
                             <div className="flex-1 min-w-0">
                                 <p className="truncate">{title(c, currentUser.id)}</p>
                                 {c.last_message && (
-                                    <p className="text-[11px] text-text-muted truncate">
-                                        {c.last_message.content ?? '📎 Attachment'}
+                                    <p className="flex items-center gap-1 text-[11px] text-text-muted truncate">
+                                        {c.last_message.content ?? (
+                                            <>
+                                                <Paperclip className="w-2.5 h-2.5 flex-shrink-0" />
+                                                Attachment
+                                            </>
+                                        )}
                                     </p>
                                 )}
                             </div>
@@ -103,9 +109,7 @@ export function DMSidebar({ conversations, currentUser, recentCustomStatuses, ac
                     title="New message"
                     className="text-text-muted hover:text-text-primary transition-colors duration-100 flex-shrink-0"
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                        <path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4L8.6 14.4l-3.3.9a.5.5 0 0 1-.6-.6l.9-3.3L14.7 2.3ZM3 17h14v1.5H3V17Z" />
-                    </svg>
+                    <PenLine className="w-4 h-4" />
                 </button>
             </div>
 

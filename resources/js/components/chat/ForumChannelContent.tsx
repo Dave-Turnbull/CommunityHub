@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ArrowLeft, ClipboardList, MessageSquare, Paperclip } from 'lucide-react'
 import { clsx } from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { MessageAttachments } from '@/components/chat/MessageAttachments'
@@ -141,7 +142,7 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
             <div className="flex flex-col gap-3 p-6">
                 {posts.length === 0 && !composing && (
                     <div className="text-center py-16">
-                        <p className="text-3xl mb-2">📋</p>
+                        <ClipboardList className="w-8 h-8 mx-auto mb-2 text-text-muted" />
                         <p className="text-text-primary font-semibold">No posts yet</p>
                         <p className="text-sm text-text-muted">Be the first to start a discussion.</p>
                     </div>
@@ -173,10 +174,14 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                                 <p className="text-text-primary line-clamp-2">{post.content}</p>
                             )}
                             {!!post.attachments?.length && (
-                                <p className="text-xs text-text-muted mt-1">📎 {post.attachments.length} attachment{post.attachments.length === 1 ? '' : 's'}</p>
+                                <p className="flex items-center gap-1.5 text-xs text-text-muted mt-1">
+                                    <Paperclip className="w-3 h-3 flex-shrink-0" />
+                                    {post.attachments.length} attachment{post.attachments.length === 1 ? '' : 's'}
+                                </p>
                             )}
-                            <p className="text-xs text-text-muted mt-1.5">
-                                💬 {post.comment_count ? `${post.comment_count} comment${post.comment_count === 1 ? '' : 's'}` : 'No comments yet'}
+                            <p className="flex items-center gap-1.5 text-xs text-text-muted mt-1.5">
+                                <MessageSquare className="w-3 h-3 flex-shrink-0" />
+                                {post.comment_count ? `${post.comment_count} comment${post.comment_count === 1 ? '' : 's'}` : 'No comments yet'}
                             </p>
                         </div>
                     </button>
@@ -216,8 +221,9 @@ function PostDetail({
     return (
         <div className="flex flex-col h-full overflow-y-auto">
             <div className="px-6 pt-4">
-                <button onClick={onBack} className="text-sm text-text-secondary hover:text-text-primary">
-                    ← Back to posts
+                <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary">
+                    <ArrowLeft className="w-4 h-4" />
+                    Back to posts
                 </button>
             </div>
 

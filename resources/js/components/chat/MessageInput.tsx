@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
+import { Plus, Smile, X } from 'lucide-react'
 import { usePage } from '@inertiajs/react'
 import { useDropzone } from 'react-dropzone'
 import { EmojiPicker } from '@/components/emoji/EmojiPicker'
@@ -251,7 +252,7 @@ export function MessageInput({
                                     aria-label="Dismiss"
                                     className="flex-shrink-0 hover:text-text-primary"
                                 >
-                                    ✕
+                                    <X className="w-3.5 h-3.5" />
                                 </button>
                             </div>
                         ))}
@@ -282,9 +283,10 @@ export function MessageInput({
                         <ReplyPreviewContent message={replyTo} />
                         <button
                             onClick={onClearReply}
+                            aria-label="Cancel reply"
                             className="ml-auto hover:text-text-primary flex-shrink-0"
                         >
-                            ✕
+                            <X className="w-3.5 h-3.5" />
                         </button>
                     </div>
                 )}
@@ -308,9 +310,10 @@ export function MessageInput({
                                 <button
                                     onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
                                     className="absolute -top-1 -right-1 w-4 h-4 grid place-items-center rounded-full
-                                               bg-danger text-inverse text-[9px] opacity-0 group-hover/file:opacity-100"
+                                               bg-danger text-inverse opacity-0 group-hover/file:opacity-100"
+                                    aria-label={`Remove ${f.name}`}
                                 >
-                                    ✕
+                                    <X className="w-2.5 h-2.5" />
                                 </button>
                             </div>
                         ))}
@@ -327,8 +330,8 @@ export function MessageInput({
                 >
                     <input {...getInputProps()} />
 
-                    <label className="p-3 text-text-muted hover:text-text-primary cursor-pointer text-lg leading-none">
-                        +
+                    <label aria-label="Attach a file" className="p-3 text-text-muted hover:text-text-primary cursor-pointer leading-none">
+                        <Plus className="w-5 h-5" />
                         <input
                             type="file"
                             multiple
@@ -389,8 +392,8 @@ export function MessageInput({
                         onSelect={(e) => { setText((t) => t + e); areaRef.current?.focus() }}
                         onError={() => pushError("Couldn't load the emoji picker. Try again.")}
                     >
-                        <button className="p-3 text-text-muted hover:text-text-primary text-lg leading-none">
-                            😀
+                        <button aria-label="Insert an emoji" className="p-3 text-text-muted hover:text-text-primary leading-none">
+                            <Smile className="w-5 h-5" />
                         </button>
                     </EmojiPicker>
 

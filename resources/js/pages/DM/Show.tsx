@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Users } from 'lucide-react'
 import { Head } from '@inertiajs/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
@@ -63,7 +64,7 @@ export default function DMShow({
                     {conversation.type === 'dm' && other?.user ? (
                         <Avatar user={other.user} size="sm" showStatus />
                     ) : (
-                        <span className="text-xl">👥</span>
+                        <Users className="w-5 h-5 flex-shrink-0 text-text-muted" />
                     )}
 
                     <span className="font-semibold text-text-primary">{name}</span>

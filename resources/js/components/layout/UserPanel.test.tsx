@@ -47,8 +47,8 @@ describe('UserPanel', () => {
         await userEvent.click(screen.getByRole('button', { name: /Alice/ }))
 
         expect(await screen.findByText('Online')).toBeInTheDocument()
-        expect(screen.getByText('⚙ Settings')).toBeInTheDocument()
-        expect(screen.getByText('⏻ Log out')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
     })
 
     it('shows the live custom status from presence over the stale seeded prop, when status is custom', () => {

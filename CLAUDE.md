@@ -14,7 +14,7 @@ running and walks through one real change in under ten minutes.
 - **Backend:** Laravel 13 (PHP 8.4), PostgreSQL 16, Redis 7
 - **Realtime:** Laravel Reverb (WebSockets) over `laravel-echo` + `pusher-js`
 - **Auth:** Sanctum SPA mode — session cookies, NOT bearer tokens
-- **Frontend:** React 18 + Inertia.js (server-driven routing, no client router) + Vite + Tailwind
+- **Frontend:** React 18 + Inertia.js (server-driven routing, no client router) + Vite + Tailwind + `lucide-react` icons
 - **Client state:** Zustand (messages/presence), TanStack Query available but sparse
 - **Everything runs in Docker.** No local PHP/Node/Postgres is expected.
 
@@ -391,7 +391,7 @@ resources/
                                MessageRow (its reply-context block is a button that
                                jumps to the replied-to message, rendering
                                ReplyPreviewContent for what it's replying to; its
-                               optional "💬 comment" popout — see
+                               optional "comment" popout — see
                                `commentsEnabled`/`maxCommentDepth`/`broadcastScope`,
                                forwarded from TextChannelContent via MessageList — is
                                how the `message_and_comment` channel type surfaces
@@ -404,11 +404,11 @@ resources/
                                MessageRow's reply-context and MessageInput's "Replying
                                to…" bar — an actual thumbnail for an image attachment,
                                not just its filename; text content if present alongside
-                               it; a plain 📎 filename fallback only for a non-image
+                               it; a paperclip-plus-filename fallback only for a non-image
                                attachment with no content; nothing extra if neither),
                                MessageAttachments
                                (renders a message's `attachments[]` as inline embeds —
-                               image/video thumbnail or a generic 📎 download link —
+                               image/video thumbnail or a generic paperclip download link —
                                reusable anywhere a list of Attachment needs rendering,
                                not just MessageRow), AttachmentPreviewModal (the
                                lightbox MessageAttachments opens on an image/video
@@ -437,7 +437,7 @@ resources/
       layout/                 AppShell (wraps every authenticated page: room rail +
                                sidebar + main content + optional right panel, owns
                                inline-vs-drawer responsive behavior — see docs/
-                               responsive-layout.md), SidebarToggleButton (the ☰
+                               responsive-layout.md), SidebarToggleButton (the hamburger
                                affordance that opens the left sidebar drawer below
                                `lg` — see docs/responsive-layout.md), RoomRail
                                (unread dot from a room's `has_unread`), ChannelSidebar
@@ -584,7 +584,9 @@ resources/
                                useVoiceChannel (see docs/voice.md)
     services/                 api.ts (axios — the only place a component may call axios
                                directly), channelTypes.tsx (frontend channel-type
-                               registry — see docs/capabilities-and-channel-types.md),
+                               registry; its `icon` field is a lucide-react icon
+                               component, not a string — see docs/
+                               capabilities-and-channel-types.md),
                                echo.ts (Reverb subscriptions; `typing` whisper via
                                `sendTyping`/`subscribe`'s listener), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
@@ -828,6 +830,16 @@ assuming something is undocumented.
   variable block). When the same class string repeats across a component, copy the
   literal utility string rather than introducing a shared CSS class; use
   `clsx(...)` for conditional variants.
+- **UI icons are `lucide-react` components, never emoji.** Every affordance's glyph —
+  buttons, sidebar rows, headers, empty states, channel-type icons — is a lucide icon
+  rendered inline, sized with Tailwind (`className="w-4 h-4"`) and left to inherit its
+  color from the surrounding text; never hardcode `fill`/`stroke`/a color class on one
+  just to make it visible. Emoji survive in exactly two places: message/reaction
+  *content* (what a user typed or reacted with) and the emoji picker's own grid. An
+  icon-only button needs a `title` or `aria-label`, since the glyph carries no text node
+  for a test or a screen reader to find. `ChannelTypeDescriptor.icon`
+  (`services/channelTypes.tsx`) is a `LucideIcon` component, not a string — consumers
+  render `<descriptor.icon className="…" />`.
 - **`RoomRail` is a horizontal bar across the top of every authenticated page**
   (`h-room-rail`, 56px). Pages render it via the shared `AppShell` component
   (`flex flex-col h-screen` with a `flex flex-1 min-h-0` row underneath holding

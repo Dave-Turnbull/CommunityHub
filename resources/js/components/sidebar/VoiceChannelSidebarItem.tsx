@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { clsx } from 'clsx'
+import { Loader, Mic, PhoneOff, Volume2 } from 'lucide-react'
 import { VoiceParticipantList } from '@/components/sidebar/VoiceParticipantList'
 import { useVoiceChannel } from '@/hooks/useVoiceChannel'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
@@ -75,7 +76,7 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
                     href={`/channels/${channel.id}`}
                     className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
                 >
-                    <span className="text-text-muted">🔊</span>
+                    <Volume2 className="w-4 h-4 flex-shrink-0 text-text-muted" />
                     <span className="truncate">{channel.name}</span>
                 </Link>
 
@@ -95,7 +96,11 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
                         isActive ? 'opacity-100 text-danger' : 'opacity-0 group-hover:opacity-100 text-text-muted hover:text-text-primary',
                     )}
                 >
-                    {isActive ? '📵' : connectionState === 'connecting' ? '…' : '🎙️'}
+                    {isActive
+                        ? <PhoneOff className="w-4 h-4" />
+                        : connectionState === 'connecting'
+                            ? <Loader className="w-4 h-4 animate-spin" />
+                            : <Mic className="w-4 h-4" />}
                 </button>
             </div>
 

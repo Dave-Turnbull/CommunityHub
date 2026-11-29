@@ -236,6 +236,18 @@ describe('ChannelSidebar', () => {
         expect(screen.queryByText('general')).not.toBeInTheDocument()
     })
 
+    it('renders a channel type icon as an inline svg that inherits the surrounding text color', () => {
+        const channels: Channel[] = [channel({ id: 'c-text', name: 'general', type: 'text' })]
+
+        render(<ChannelSidebar room={room} channels={channels} activeChannelId="c-text" {...defaultProps} />)
+
+        const icon = screen.getByText('general').closest('a')!.querySelector('svg')!
+
+        expect(icon).toBeInTheDocument()
+        expect(icon.getAttribute('stroke')).toBe('currentColor')
+        expect(icon.getAttribute('fill')).toBe('none')
+    })
+
     it('renders no per-channel row menu — rename/move/delete live in the channel settings panel', () => {
         const three: Channel[] = [
             channel({ id: 'c-a', name: 'alpha', position: 0 }),

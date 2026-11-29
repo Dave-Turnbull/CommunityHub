@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Hash, Volume2 } from 'lucide-react'
 import {
     channelTypeDescriptor,
     isTextCapableChannelType,
@@ -12,7 +13,7 @@ describe('channelTypeDescriptor', () => {
         const descriptor = channelTypeDescriptor('voice')
 
         expect(descriptor.label).toBe('Voice Channels')
-        expect(descriptor.icon).toBe('🔊')
+        expect(descriptor.icon).toBe(Volume2)
         expect(descriptor.category).toBe('standard')
         expect(descriptor.description).not.toBe('')
         expect(descriptor.isTextCapable).toBe(false)
@@ -30,7 +31,7 @@ describe('channelTypeDescriptor', () => {
         const descriptor = channelTypeDescriptor('drawing')
 
         expect(descriptor.label).toBe('Drawing Channels')
-        expect(descriptor.icon).toBe('#')
+        expect(descriptor.icon).toBe(Hash)
         expect(descriptor.category).toBe('standard')
         expect(descriptor.isTextCapable).toBe(false)
         expect(descriptor.capabilities).toEqual([])

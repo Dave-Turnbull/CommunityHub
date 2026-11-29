@@ -284,6 +284,17 @@ Failures surface as a single error line inside the section, cleared by the next 
 (`describeApiError`). The acting client updates `useChannels` itself from each HTTP
 response because the Channel* broadcasts use `->toOthers()`.
 
+### Type icons
+
+`ChannelTypeDescriptor.icon` (`resources/js/services/channelTypes.tsx`) is a
+`LucideIcon` *component*, not a string. Consumers render it as
+`<descriptor.icon className="w-4 h-4" />` (or assign it to a capitalized local first,
+since JSX needs an uppercase identifier) and let it inherit `currentColor` from the
+surrounding text — `ChannelSidebar`'s default row, `Channels/Show`'s channel header, and
+`CreateChannelPanel`'s type picker all do exactly that. An unregistered type falls back
+to `Hash`. The backend `ChannelType::icon()` is a separate string the frontend never
+reads.
+
 ### Inline panels
 
 `Channels/Show` tracks a `mainView: MainView` union (`types/index.ts`) — `{ type:

@@ -49,7 +49,7 @@ describe('VoiceBar', () => {
     it('shows a Join Voice button when not connected', () => {
         render(<VoiceBar conversation={conversation} currentUser={currentUser} />)
 
-        expect(screen.getByText('🎙️ Join Voice')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Join Voice' })).toBeInTheDocument()
     })
 
     it('rings a participant\'s avatar while useSpeaking reports them as speaking', () => {

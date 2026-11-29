@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { clsx } from 'clsx'
 import { castVote, removeVote } from '@/services/api'
 import type { Message, VoteSummary } from '@/types'
@@ -57,7 +58,7 @@ export function VoteControl({ message, onChange }: Props) {
                     mine === 1 ? 'text-accent-primary' : 'text-text-secondary',
                 )}
             >
-                ▲
+                <ArrowUp className="w-4 h-4" />
             </button>
             <span className="min-w-[1.5rem] text-center text-text-primary tabular-nums">{score}</span>
             <button
@@ -70,7 +71,7 @@ export function VoteControl({ message, onChange }: Props) {
                     mine === -1 ? 'text-accent-primary' : 'text-text-secondary',
                 )}
             >
-                ▼
+                <ArrowDown className="w-4 h-4" />
             </button>
         </div>
     )

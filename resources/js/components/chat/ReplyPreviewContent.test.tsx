@@ -36,7 +36,7 @@ describe('ReplyPreviewContent', () => {
 
         const thumbnail = screen.getByAltText('vacation.png') as HTMLImageElement
         expect(thumbnail.src).toContain('/storage/vacation.png')
-        expect(screen.queryByText('📎 vacation.png')).not.toBeInTheDocument()
+        expect(screen.queryByText('vacation.png')).not.toBeInTheDocument()
     })
 
     it('renders both the thumbnail and the text when an image attachment has accompanying content', () => {
@@ -49,7 +49,7 @@ describe('ReplyPreviewContent', () => {
     it('renders filename text (no thumbnail) for a non-image attachment', () => {
         render(<ReplyPreviewContent message={{ ...baseMessage, content: null, attachments: [pdf] }} />)
 
-        expect(screen.getByText('📎 report.pdf')).toBeInTheDocument()
+        expect(screen.getByText('report.pdf')).toBeInTheDocument()
         expect(screen.queryByRole('img')).not.toBeInTheDocument()
     })
 
@@ -57,7 +57,7 @@ describe('ReplyPreviewContent', () => {
         render(<ReplyPreviewContent message={{ ...baseMessage, content: 'see attached', attachments: [pdf] }} />)
 
         expect(screen.getByText('see attached')).toBeInTheDocument()
-        expect(screen.queryByText('📎 report.pdf')).not.toBeInTheDocument()
+        expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
     })
 
     it('renders nothing extra when there is neither content nor an attachment', () => {

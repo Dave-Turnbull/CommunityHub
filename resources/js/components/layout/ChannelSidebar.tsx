@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { clsx } from 'clsx'
+import { Plus, Settings, UserPlus } from 'lucide-react'
 import { Link } from '@inertiajs/react'
 import { UserPanel } from './UserPanel'
 import { channelTypeDescriptor, orderedTypesIn } from '@/services/channelTypes'
@@ -22,6 +23,7 @@ interface Props {
 
 function DefaultChannelRow({ channel, active }: { channel: Channel; active: boolean }) {
     const descriptor = channelTypeDescriptor(channel.type)
+    const Icon = descriptor.icon
 
     return (
         <Link
@@ -33,7 +35,7 @@ function DefaultChannelRow({ channel, active }: { channel: Channel; active: bool
                     : 'text-text-secondary hover:text-text-primary hover:bg-fifth',
             )}
         >
-            <span className="text-text-muted">{descriptor.icon}</span>
+            <Icon className="w-4 h-4 flex-shrink-0 text-text-muted" />
             <span className="truncate">{channel.name}</span>
         </Link>
     )
@@ -69,13 +71,13 @@ export function ChannelSidebar({
                             onClick={onSelectCreateChannel}
                             title="Add channel"
                             className={clsx(
-                                'p-1 rounded text-lg leading-none transition-colors duration-100',
+                                'p-1 rounded transition-colors duration-100',
                                 activeView.type === 'create-channel'
                                     ? 'bg-sixth text-text-primary'
                                     : 'text-text-muted hover:text-text-primary',
                             )}
                         >
-                            +
+                            <Plus className="w-4 h-4" />
                         </button>
                     )}
                     <button
@@ -88,9 +90,7 @@ export function ChannelSidebar({
                                 : 'text-text-muted hover:text-text-primary',
                         )}
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                            <path d="M11 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM3 15.5c0-2.5 2.5-4 5-4s5 1.5 5 4v.5H3v-.5ZM15.5 7v2h2v1.5h-2v2H14v-2h-2V9h2V7h1.5Z" />
-                        </svg>
+                        <UserPlus className="w-4 h-4" />
                     </button>
                     <button
                         onClick={onSelectRoomSettings}
@@ -102,7 +102,7 @@ export function ChannelSidebar({
                                 : 'text-text-muted hover:text-text-primary',
                         )}
                     >
-                        ⚙
+                        <Settings className="w-4 h-4" />
                     </button>
                 </div>
             </div>

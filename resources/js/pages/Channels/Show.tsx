@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
+import { Lock, Mail, Plus, Settings, Users, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Head } from '@inertiajs/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { RoomRail } from '@/components/layout/RoomRail'
@@ -17,7 +19,9 @@ import { useChannels, useUI } from '@/stores'
 import { channelTypeDescriptor, isTextCapableChannelType } from '@/services/channelTypes'
 import type { ChannelPageProps, MainView } from '@/types'
 
-const VIEW_ICONS = { 'create-channel': '+', invite: '✉', 'room-settings': '⚙' }
+const VIEW_ICONS: Partial<Record<MainView['type'], LucideIcon>> = {
+    'create-channel': Plus, invite: Mail, 'room-settings': Settings,
+}
 const VIEW_LABELS = { 'create-channel': 'Create channel', invite: 'Invite people', 'room-settings': 'Room settings' }
 
 export default function ChannelShow({
@@ -52,6 +56,8 @@ export default function ChannelShow({
 
     const isTextCapable = isTextCapableChannelType(channel.type)
     const descriptor = channelTypeDescriptor(channel.type)
+    const ChannelIcon = descriptor.icon
+    const ViewIcon = VIEW_ICONS[mainView.type]
     const Content = descriptor.Content
 
     const { memberListOpen, toggleMemberList, setLeftSidebarOpen } = useUI()
@@ -98,7 +104,7 @@ export default function ChannelShow({
 
     return (
         <>
-            <Head title={mainView.type === 'channel' ? `${descriptor.icon} ${channelName}` : channelName} />
+            <Head title={channelName} />
 
             <AppShell
                 roomRail={<RoomRail rooms={rooms} currentUserId={auth.user.id} activeRoomId={room.id} />}
@@ -132,7 +138,7 @@ export default function ChannelShow({
                     <div ref={headerRef} className="relative border-b border-third flex-shrink-0">
                         <header className="h-12 px-4 flex items-center gap-3">
                             {!leftSidebarInline && <SidebarToggleButton />}
-                            <span className="text-text-muted font-bold text-lg">{descriptor.icon}</span>
+                            <ChannelIcon className="w-5 h-5 flex-shrink-0 text-text-muted" />
                             <span className="font-semibold text-text-primary">{channelName}</span>
 
                             {channel.topic && (
@@ -153,7 +159,7 @@ export default function ChannelShow({
                                     )}
                                     title="Channel settings"
                                 >
-                                    🔒
+                                    <Lock className="w-4 h-4" />
                                 </button>
                             )}
 
@@ -162,7 +168,7 @@ export default function ChannelShow({
                                 className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
                                 title="Toggle member list"
                             >
-                                👥
+                                <Users className="w-4 h-4" />
                             </button>
                         </header>
 
@@ -182,9 +188,7 @@ export default function ChannelShow({
                 ) : (
                     <header className="h-12 px-4 flex items-center gap-3 border-b border-third flex-shrink-0">
                         {!leftSidebarInline && <SidebarToggleButton />}
-                        <span className="font-bold text-lg">
-                            {VIEW_ICONS[mainView.type]}
-                        </span>
+                        {ViewIcon && <ViewIcon className="w-5 h-5 flex-shrink-0 text-text-muted" />}
                         <span className="font-semibold text-text-primary">
                             {VIEW_LABELS[mainView.type]}
                         </span>
@@ -194,7 +198,7 @@ export default function ChannelShow({
                             className="ml-auto p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-fifth"
                             title={`Back to ${channelName}`}
                         >
-                            ✕
+                            <X className="w-4 h-4" />
                         </button>
                     </header>
                 )}

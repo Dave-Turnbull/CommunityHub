@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
+import { MoreHorizontal } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { DropdownMenu } from '@/components/ui/DropdownMenu'
 import { OwnerTransferModal } from '@/components/rooms/OwnerTransferModal'
@@ -134,7 +135,7 @@ export function MemberList({ members, roomId, currentUserId, canManageMembers, c
                                             className="opacity-0 group-hover:opacity-100 text-text-muted hover:text-text-primary transition-opacity duration-100 px-1"
                                             title="Member actions"
                                         >
-                                            ⋯
+                                            <MoreHorizontal className="w-4 h-4" />
                                         </button>
                                     }
                                     className="bg-third border border-sixth rounded-lg shadow-lg p-1 min-w-[140px]"
