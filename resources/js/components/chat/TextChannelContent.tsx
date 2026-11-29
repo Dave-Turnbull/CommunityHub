@@ -52,6 +52,8 @@ interface Props {
     selfUsername?: string
     /** Candidates for the composer's @mention autocomplete — see MessageInput. */
     mentionables?: { username: string; displayName: string }[]
+    /** Forwarded to MessageInput — see its own doc on `canSendImages`. */
+    canSendImages?: boolean
 }
 
 /**
@@ -64,7 +66,7 @@ interface Props {
  */
 export function TextChannelContent({
     scopeId, scopeType, currentUser, initialMessages, placeholder, emptyState, initialHighlightMessageId, canPost = true,
-    commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername, mentionables,
+    commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername, mentionables, canSendImages,
 }: Props) {
     const [replyTo, setReplyTo] = useState<Message | null>(null)
     // Bumped per jump so MessageList re-pins to the bottom even when two jumps
@@ -150,6 +152,7 @@ export function TextChannelContent({
                 broadcastScope={{ id: scopeId, type: scopeType }}
                 memberNames={memberNames}
                 selfUsername={selfUsername}
+                showLinkPreviews={canSendImages ?? true}
             />
 
             <TypingIndicator scopeId={scopeId} currentUserId={currentUser.id} resolveName={resolveTypingName} />
@@ -165,6 +168,7 @@ export function TextChannelContent({
                     leading={jumpButton}
                     onTyping={announceTyping}
                     mentionables={mentionables}
+                    canSendImages={canSendImages}
                 />
             ) : (
                 // No composer at all when the viewer can't post — but the

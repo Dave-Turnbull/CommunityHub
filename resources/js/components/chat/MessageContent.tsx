@@ -2,6 +2,37 @@ import { Fragment, useMemo, type ReactNode } from 'react'
 import { clsx } from 'clsx'
 import { formatMessage, type InlineToken, type MessageToken } from '@/services/messageFormat'
 
+// Matches a link whose path (ignoring query/hash) ends in one of these —
+// the inline auto-preview extension set. Case-insensitive (CDNs commonly
+// upper-case extensions).
+const PREVIEWABLE_EXTENSION_RE = /\.(gif|webp|mp4|webm)(?:[?#].*)?$/i
+
+function isPreviewableMediaUrl(href: string): boolean {
+    try {
+        return PREVIEWABLE_EXTENSION_RE.test(new URL(href).pathname)
+    } catch {
+        return PREVIEWABLE_EXTENSION_RE.test(href)
+    }
+}
+
+function collectPreviewableLinks(tokens: MessageToken[]): string[] {
+    const links: string[] = []
+    const visitInline = (inline: InlineToken[]) => {
+        for (const token of inline) {
+            if (token.type === 'link' && isPreviewableMediaUrl(token.href)) {
+                links.push(token.href)
+            } else if (token.type === 'bold' || token.type === 'italic' || token.type === 'strike') {
+                visitInline(token.children)
+            }
+        }
+    }
+    for (const token of tokens) {
+        if (token.type === 'quote') visitInline(token.children)
+        else if (token.type !== 'codeBlock') visitInline([token as InlineToken])
+    }
+    return links
+}
+
 interface MentionContext {
     memberNames?: Record<string, string>
     selfUsername?: string
@@ -75,18 +106,62 @@ function renderBlock(token: MessageToken, key: number, mentions: MentionContext)
     }
 }
 
+function LinkPreview({ href }: { href: string }) {
+    const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(href)
+
+    return isVideo ? (
+        <video
+            src={href}
+            muted
+            loop
+            autoPlay
+            playsInline
+            className="max-w-sm max-h-80 rounded mt-1 cursor-pointer"
+            onClick={() => window.open(href, '_blank', 'noopener,noreferrer')}
+        />
+    ) : (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+        <img
+            src={href}
+            alt=""
+            className="max-w-sm max-h-80 rounded mt-1 cursor-pointer object-contain"
+            onClick={() => window.open(href, '_blank', 'noopener,noreferrer')}
+        />
+    )
+}
+
 export function MessageContent({
     content,
     memberNames,
     selfUsername,
+    showLinkPreviews = true,
 }: {
     content: string
     /** username → display name, used to resolve `@username` mentions into chips. */
     memberNames?: Record<string, string>
     /** The viewer's own username — renders a stronger chip variant for self-mentions. */
     selfUsername?: string
+    /**
+     * Whether a `link` token whose URL ends in .gif/.webp/.mp4/.webm also
+     * renders an inline media preview below the link text — suppressed (link
+     * only) when the scope lacks `text.send_images`. Defaults to true so
+     * every existing call site (DMs, comments) keeps previewing unless it
+     * explicitly knows the scope can't send images — see
+     * Channel.can_send_images/Conversation.can_send_images.
+     */
+    showLinkPreviews?: boolean
 }) {
     const tokens = useMemo(() => formatMessage(content), [content])
     const mentions: MentionContext = { memberNames, selfUsername }
-    return <>{tokens.map((token, i) => renderBlock(token, i, mentions))}</>
+    const previewLinks = useMemo(
+        () => (showLinkPreviews ? collectPreviewableLinks(tokens) : []),
+        [tokens, showLinkPreviews]
+    )
+
+    return (
+        <>
+            {tokens.map((token, i) => renderBlock(token, i, mentions))}
+            {previewLinks.map((href) => <LinkPreview key={href} href={href} />)}
+        </>
+    )
 }

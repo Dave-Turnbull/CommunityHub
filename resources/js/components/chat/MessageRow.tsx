@@ -34,6 +34,8 @@ interface Props {
     memberNames?: Record<string, string>
     /** The viewer's own username — see MessageContent. */
     selfUsername?: string
+    /** Forwarded to MessageContent — see its doc on `showLinkPreviews`. */
+    showLinkPreviews?: boolean
 }
 
 const time = (iso: string) =>
@@ -46,7 +48,7 @@ const fullTime = (iso: string) =>
 
 export function MessageRow({
     message, scopeId, grouped, currentUser, onReply, onJumpToMessage, highlighted,
-    commentsEnabled, maxCommentDepth = null, broadcastScope, memberNames, selfUsername,
+    commentsEnabled, maxCommentDepth = null, broadcastScope, memberNames, selfUsername, showLinkPreviews,
 }: Props) {
     const [editing, setEditing] = useState(false)
     const [draft, setDraft] = useState(message.content ?? '')
@@ -162,7 +164,7 @@ export function MessageRow({
                         </div>
                     ) : (
                         <div className="text-text-primary leading-relaxed break-words whitespace-pre-wrap">
-                            <MessageContent content={message.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} />
+                            <MessageContent content={message.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} showLinkPreviews={showLinkPreviews} />
                             {message.is_edited && (
                                 <span className="text-[10px] text-text-muted ml-1">(edited)</span>
                             )}

@@ -28,4 +28,20 @@ return [
         // Provider::getBaseUrl() appends /application/o/authorize|token/.
         'base_url'      => env('AUTHENTIK_BASE_URL'),
     ],
+
+    // GIF picker providers — see docs/gif-picker.md and App\Support\Gifs.
+    // `enabled` defaults to "a key is set" so dev (no keys) simply never
+    // shows the provider rather than needing a separate flag flipped too.
+    'giphy' => [
+        'enabled' => (bool) env('GIPHY_ENABLED', (bool) env('GIPHY_API_KEY')),
+        'api_key' => env('GIPHY_API_KEY'),
+    ],
+    'klipy' => [
+        'enabled' => (bool) env('KLIPY_ENABLED', (bool) env('KLIPY_API_KEY')),
+        'api_key' => env('KLIPY_API_KEY'),
+    ],
+
+    // Priority order the GIF provider registry lists enabled providers in —
+    // Giphy first.
+    'gif_provider_priority' => ['giphy', 'klipy'],
 ];

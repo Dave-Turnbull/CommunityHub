@@ -171,6 +171,9 @@ app/
                                candidates/resolve/store/addParticipants (see docs/
                                conversations-and-invites.md); VoiceIceServersController/
                                VoiceDevicePreferenceController (see docs/voice.md);
+                               GifController is providers/search/trending/send — the
+                               GIF picker, backed by GifSearchService (see
+                               docs/gif-picker.md);
                                ChannelController (distinct from Web\ChannelController) is
                                store/update/destroy/reorder — channel CRUD, plus
                                visibility_role_ids and permission_overrides on update (see
@@ -325,14 +328,23 @@ app/
                                AuthentikLoginService — OAuth identity resolution
                                (linked/linkable/provision), see docs/auth-and-sso.md;
                                ReadMarkerService — mark-read + set-based unread counts
-                               (conversations, channels, rooms), see docs/unread-counts.md
+                               (conversations, channels, rooms), see docs/unread-counts.md;
+                               GifSearchService — provider availability/cooldown
+                               failover + response caching for the GIF picker, see
+                               docs/gif-picker.md; AttachmentUploadService — the
+                               shared "store bytes, create the Attachment row" path
+                               behind both UploadController and GifController::send,
+                               see docs/gif-picker.md/docs/attachments.md
   Support/                    ChannelFocus (see docs/notifications.md); Permission/
                                PermissionChecker/PermissionCeiling (the last is the
                                grant-time "can only grant what you hold" primitive, room
                                and server tier both — see docs/
                                roles-and-permissions.md's "Room permission ceilings");
                                ChannelTypes/ + Capabilities/ (see docs/
-                               capabilities-and-channel-types.md); Theme/ThemeTokens —
+                               capabilities-and-channel-types.md); Gifs/ — GifProvider
+                               interface + GiphyProvider/KlipyProvider/
+                               GifProviderRegistry/GifResultPage, see docs/
+                               gif-picker.md; Theme/ThemeTokens —
                                the CSS-variable/preset allow-list ThemePreferenceController
                                validates against, mirrors resources/js/services/theme.ts
                                (see docs/theming.md)
@@ -400,7 +412,10 @@ resources/
                                body's links + fixed inline formatting from
                                `services/messageFormat.ts` tokens — render-only, never
                                `dangerouslySetInnerHTML`; previews stay plain text — see
-                               docs/message-formatting.md),
+                               docs/message-formatting.md; also renders an inline
+                               media preview below a `.gif`/`.webp`/`.mp4`/`.webm`
+                               link, suppressible via its `showLinkPreviews` prop —
+                               see docs/gif-picker.md),
                                MessageRow (its reply-context block is a button that
                                jumps to the replied-to message, rendering
                                ReplyPreviewContent for what it's replying to; its
@@ -425,7 +440,10 @@ resources/
                                reusable anywhere a list of Attachment needs rendering,
                                not just MessageRow), AttachmentPreviewModal (the
                                lightbox MessageAttachments opens on an image/video
-                               thumbnail click), MessageInput (its
+                               thumbnail click), MessageInput (its file-attach button
+                               and GifPicker trigger are both gated by its
+                               `canSendImages` prop, default true — see docs/
+                               gif-picker.md; its
                                `leading` slot is where the jump-to-present button
                                renders, in line with the compose box, when a composer is
                                shown at all — `TextChannelContent` renders that same
@@ -588,6 +606,10 @@ resources/
                                and MessageRow's edit/delete menu are built on these
                                rather than importing Radix directly; UserStatusPopover
                                is too, see docs/status.md)
+      gif/                     GifPicker (same lazy-chunk + error-boundary pattern as
+                               EmojiPicker above, wrapping GifPickerPanel — provider
+                               tabs, debounced search/trending, infinite-scroll grid,
+                               send-and-attach), see docs/gif-picker.md
     hooks/                    useChat (one scope's message window: loadOlder/
                                loadNewer/jumpToPresent/commitSent — see docs/
                                messages-and-pagination.md), useAutoScroll, useNotifications,

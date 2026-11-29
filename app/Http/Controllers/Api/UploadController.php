@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Attachment;
+use App\Services\AttachmentUploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +15,7 @@ class UploadController extends Controller
      * Web\AttachmentController's authorized route (see CLAUDE.md's
      * "Attachment visibility" convention), not a direct file URL.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, AttachmentUploadService $uploads): JsonResponse
     {
         $request->validate([
             'file' => [
@@ -26,23 +26,7 @@ class UploadController extends Controller
             ],
         ]);
 
-        $file = $request->file('file');
-        $path = $file->store('uploads', 'local');
-
-        // Read image dimensions so the frontend can reserve layout space
-        [$width, $height] = str_starts_with($file->getMimeType(), 'image/')
-            ? (getimagesize($file->getRealPath()) ?: [null, null])
-            : [null, null];
-
-        $attachment = Attachment::create([
-            'path'        => $path,
-            'uploader_id' => $request->user()->id,
-            'filename'    => $file->getClientOriginalName(),
-            'mime_type'   => $file->getMimeType(),
-            'size_bytes'  => $file->getSize(),
-            'width'       => $width,
-            'height'      => $height,
-        ]);
+        $attachment = $uploads->storeUploadedFile($request->file('file'), $request->user());
 
         return response()->json($attachment, 201);
     }

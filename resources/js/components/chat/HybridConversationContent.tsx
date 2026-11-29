@@ -39,6 +39,7 @@ export function HybridConversationContent({
                 memberNames={memberNames}
                 selfUsername={selfUsername}
                 mentionables={mentionables}
+                canSendImages={conversation.can_send_images}
                 placeholder={`Message ${name}`}
                 emptyState={
                     <div className="text-center">
