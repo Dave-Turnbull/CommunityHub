@@ -15,8 +15,8 @@ interface Props {
 /**
  * A voice channel's sidebar row, plus a live participant list — see
  * useVoiceChannel. Two ways to join: a hover icon button (single click,
- * toggles join/leave), or double-clicking the channel name itself (join
- * only — see the onDoubleClick handler below for why it never leaves).
+ * toggles join/leave), or double-clicking anywhere on the row (join only —
+ * see the onDoubleClick handler below for why it never leaves).
  */
 export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props) {
     const { participants, selfMuted, selfSpeaking, isActive, connectionState, join, leave } = useVoiceChannel(
@@ -52,6 +52,18 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
     return (
         <div className="group">
             <div
+                onDoubleClick={(e) => {
+                    e.preventDefault()
+                    // Join only, never leave — a double-click is two clicks then a
+                    // dblclick, and each of those clicks already navigates via the
+                    // Link's normal href. Toggling on dblclick too would mean a
+                    // double-click while already connected immediately leaves the
+                    // call the moment you land back on its own page, which reads as
+                    // the sidebar randomly kicking you out. Leaving still has its own
+                    // explicit affordance — the hover button below.
+                    if (!isActive) joinAndCloseDrawer()
+                }}
+                title={isActive ? undefined : 'Double-click to join voice'}
                 className={clsx(
                     'flex items-center gap-2 px-2 py-1.5 rounded transition-colors duration-100',
                     active
@@ -61,18 +73,6 @@ export function VoiceChannelSidebarItem({ channel, active, currentUser }: Props)
             >
                 <Link
                     href={`/channels/${channel.id}`}
-                    onDoubleClick={(e) => {
-                        e.preventDefault()
-                        // Join only, never leave — a double-click is two clicks then a
-                        // dblclick, and each of those clicks already navigates via the
-                        // Link's normal href. Toggling on dblclick too would mean a
-                        // double-click while already connected immediately leaves the
-                        // call the moment you land back on its own page, which reads as
-                        // the sidebar randomly kicking you out. Leaving still has its own
-                        // explicit affordance — the hover button below.
-                        if (!isActive) joinAndCloseDrawer()
-                    }}
-                    title={isActive ? undefined : 'Double-click to join voice'}
                     className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
                 >
                     <span className="text-text-muted">🔊</span>

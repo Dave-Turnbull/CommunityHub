@@ -71,11 +71,11 @@ describe('VoiceChannelSidebarItem', () => {
         vi.clearAllMocks()
     })
 
-    it('joins the call when the name is double-clicked while not connected', async () => {
+    it('joins the call when anywhere on the row is double-clicked while not connected', async () => {
         const user = userEvent.setup()
         render(<VoiceChannelSidebarItem channel={channel} active={false} currentUser={currentUser} />)
 
-        await user.dblClick(screen.getByText('Voice Chat'))
+        await user.dblClick(screen.getByTitle('Double-click to join voice'))
 
         expect(webrtc.joinVoice).toHaveBeenCalledWith(
             'channel', 'chan-1',
@@ -84,7 +84,7 @@ describe('VoiceChannelSidebarItem', () => {
         )
     })
 
-    it('does not leave when the name is double-clicked while already connected — double-click only joins', async () => {
+    it('does not leave when the row is double-clicked while already connected — double-click only joins', async () => {
         useVoice.setState({ scopeId: 'chan-1' })
         const user = userEvent.setup()
         render(<VoiceChannelSidebarItem channel={channel} active={false} currentUser={currentUser} />)
@@ -99,6 +99,15 @@ describe('VoiceChannelSidebarItem', () => {
         render(<VoiceChannelSidebarItem channel={channel} active={false} currentUser={currentUser} />)
 
         expect(screen.getByText('Voice Chat').closest('a')).toHaveAttribute('href', '/channels/chan-1')
+    })
+
+    it('carries the join-on-double-click target on the whole row, not on the channel link', () => {
+        render(<VoiceChannelSidebarItem channel={channel} active={false} currentUser={currentUser} />)
+
+        const row = screen.getByTitle('Double-click to join voice')
+
+        expect(row.tagName).toBe('DIV')
+        expect(screen.getByText('Voice Chat').closest('a')).not.toHaveAttribute('title')
     })
 
     it('joins the call when the hover button is clicked while not connected', async () => {

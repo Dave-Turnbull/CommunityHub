@@ -550,8 +550,8 @@ resources/
                                SidebarItem` — see docs/capabilities-and-channel-types.md),
                                as opposed to voice/'s main-pane content. VoiceChannelSidebarItem
                                (the row — a hover icon button toggles join/leave;
-                               double-clicking the name also joins, but never leaves, see
-                               docs/voice.md) composes the VoiceParticipantList molecule
+                               double-clicking anywhere on the row also joins, but never
+                               leaves, see docs/voice.md) composes the VoiceParticipantList molecule
                                (who's in the call including the current user, muted or
                                not, each row's avatar ringed while its `speaking` flag is set) — kept separate because it's the "list of people/status
                                under a sidebar row" shape a future sidebar addition (a

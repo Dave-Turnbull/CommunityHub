@@ -73,10 +73,12 @@ state, entirely separate from presence subscription:
 
 - A hover icon button (opacity-0 until the row is hovered, or connected — then it stays
   visible) — single click, toggles join/leave.
-- Double-clicking the channel name — join only. It deliberately never leaves: a
-  double-click is two `click` events (each of which already navigates via the `Link`'s
-  own `href`, into the very channel the row represents) followed by a `dblclick`. If the
-  `dblclick` handler also left when already connected, double-clicking a call you're
+- Double-clicking anywhere on the row — join only. The handler sits on the row
+  container, not on the channel-name `Link`, so the row's padding and the whole of its
+  width are a valid target rather than only the text itself. It deliberately never
+  leaves: a double-click is two `click` events (each of which already navigates via the
+  `Link`'s own `href`, into the very channel the row represents) followed by a
+  `dblclick`. If the `dblclick` handler also left when already connected, double-clicking a call you're
   already in would immediately kick you out the moment you land back on its own page —
   reads as the sidebar randomly dropping your call, not a deliberate leave action. Leaving
   has its own explicit affordance (the hover button, or the main-pane panel's Leave
@@ -126,7 +128,7 @@ callback-never-fires failure mode above.
 
 Tearing down the underlying subscription when refCount hits 0 is deliberately delayed by
 a grace period (`TEARDOWN_GRACE_MS`, 5s), not immediate. An Inertia navigation within the
-same scope — e.g. double-clicking a voice channel's sidebar name, which also navigates
+same scope — e.g. double-clicking a voice channel's sidebar row, which also navigates
 there on the double-click's underlying single clicks — unmounts every current subscriber
 before the new page's subscribers mount, and that gap isn't guaranteed to be zero-width
 (the visit is an async fetch). Tearing down immediately would wipe the roster via
