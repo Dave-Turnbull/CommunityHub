@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AvatarController;
 use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChannelFocusController;
 use App\Http\Controllers\Api\ConversationController;
@@ -115,6 +116,7 @@ Route::middleware('auth')->group(function () {
 
     // Uploads
     Route::post('/upload', [UploadController::class, 'store'])->middleware('throttle:uploads');
+    Route::post('/avatars', [AvatarController::class, 'store'])->middleware('throttle:uploads');
 
     // Room invites
     Route::get('/rooms/{room}/invites',  [RoomInviteController::class, 'index']);
