@@ -1,4 +1,5 @@
-import { Head, Link, useForm } from '@inertiajs/react'
+import { useState } from 'react'
+import { Head, Link, router, useForm } from '@inertiajs/react'
 import { X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
@@ -10,6 +11,8 @@ import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { GlobalRolesSettings } from '@/components/settings/GlobalRolesSettings'
 import { RegistrationSettings } from '@/components/settings/RegistrationSettings'
 import { PasswordSettings } from '@/components/settings/PasswordSettings'
+import { deleteAvatar } from '@/services/api'
+import { describeApiError } from '@/services/errorMessages'
 import type { SharedProps, User } from '@/types'
 
 interface Props extends SharedProps {
@@ -28,8 +31,25 @@ export default function SettingsIndex({ user, can_manage_global_roles, can_manag
     const { data, setData, patch, processing, isDirty } = useForm({
         display_name: user.display_name,
         bio:          user.bio ?? '',
-        avatar_url:   user.avatar_url ?? '',
     })
+
+    const [avatarUrl, setAvatarUrl] = useState(user.avatar_url ?? null)
+    const [removingAvatar, setRemovingAvatar] = useState(false)
+    const [avatarError, setAvatarError] = useState<string | null>(null)
+
+    const removeAvatar = async () => {
+        setRemovingAvatar(true)
+        setAvatarError(null)
+        try {
+            await deleteAvatar('user', user.id)
+            setAvatarUrl(null)
+            router.reload()
+        } catch (e) {
+            setAvatarError(describeApiError(e, 'Removing the avatar'))
+        } finally {
+            setRemovingAvatar(false)
+        }
+    }
 
     return (
         <>
@@ -58,7 +78,7 @@ export default function SettingsIndex({ user, can_manage_global_roles, can_manag
                                         {/* Live preview */}
                                         <div className="bg-second rounded-lg p-6 mb-6 flex items-center gap-4">
                                             <Avatar
-                                                user={{ ...user, ...data } as User}
+                                                user={{ ...user, ...data, avatar_url: avatarUrl } as User}
                                                 size="lg"
                                                 showStatus
                                             />
@@ -89,20 +109,29 @@ export default function SettingsIndex({ user, can_manage_global_roles, can_manag
 
                                             <div>
                                                 <label className="block text-xs font-semibold uppercase tracking-wide text-text-secondary mb-1.5">
-                                                    Avatar URL
+                                                    Avatar
                                                 </label>
-                                                <input
-                                                    value={data.avatar_url}
-                                                    onChange={(e) => setData('avatar_url', e.target.value)}
-                                                    placeholder="https://…"
-                                                    className="w-full bg-third border border-sixth rounded px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-colors duration-100"
-                                                />
-                                                <AvatarUploadControl
-                                                    purpose="user"
-                                                    targetId={user.id}
-                                                    onUploaded={(url) => setData('avatar_url', url)}
-                                                    className="mt-2"
-                                                />
+                                                <div className="flex items-center gap-2">
+                                                    <AvatarUploadControl
+                                                        purpose="user"
+                                                        targetId={user.id}
+                                                        onUploaded={(url) => {
+                                                            setAvatarUrl(url)
+                                                            router.reload()
+                                                        }}
+                                                    />
+                                                    {avatarUrl && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={removeAvatar}
+                                                            disabled={removingAvatar}
+                                                            className="px-3 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100 disabled:opacity-50"
+                                                        >
+                                                            {removingAvatar ? 'Removing…' : 'Remove'}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                {avatarError && <p className="text-xs text-danger mt-1.5">{avatarError}</p>}
                                             </div>
 
                                             <div>

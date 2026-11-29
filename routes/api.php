@@ -117,6 +117,7 @@ Route::middleware('auth')->group(function () {
     // Uploads
     Route::post('/upload', [UploadController::class, 'store'])->middleware('throttle:uploads');
     Route::post('/avatars', [AvatarController::class, 'store'])->middleware('throttle:uploads');
+    Route::delete('/avatars', [AvatarController::class, 'destroy'])->middleware('throttle:uploads');
 
     // Room invites
     Route::get('/rooms/{room}/invites',  [RoomInviteController::class, 'index']);

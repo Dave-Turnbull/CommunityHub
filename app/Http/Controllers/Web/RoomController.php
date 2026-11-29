@@ -7,6 +7,7 @@ use App\Models\Channel;
 use App\Models\Role;
 use App\Models\Room;
 use App\Support\ChannelTypes\ChannelTypeRegistry;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,13 +36,12 @@ class RoomController extends Controller
         return Inertia::render('Rooms/Create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         Gate::authorize('create', Room::class);
 
         $validated = $request->validate([
-            'name'     => ['required', 'string', 'max:100'],
-            'icon_url' => ['nullable', 'url'],
+            'name' => ['required', 'string', 'max:100'],
         ]);
 
         $room = Room::create([
@@ -70,7 +70,17 @@ class RoomController extends Controller
             'settings' => ChannelTypeRegistry::for('voice')?->defaultSettings() ?? [],
         ]);
 
-        return redirect("/channels/{$channel->id}");
+        $redirect = "/channels/{$channel->id}";
+
+        // Rooms/Create.tsx needs the new room's id before it can upload a
+        // deferred-cropped icon (no room id exists until this request
+        // completes) — a JSON request gets that id instead of following
+        // the normal Inertia redirect itself.
+        if ($request->wantsJson()) {
+            return response()->json(['room_id' => $room->id, 'redirect' => $redirect]);
+        }
+
+        return redirect($redirect);
     }
 
     public function join(Request $request, string $code): RedirectResponse

@@ -13,7 +13,7 @@ class AvatarController extends Controller
     public function __construct(private readonly AvatarService $avatars) {}
 
     /**
-     * The one upload endpoint for user/room/conversation avatars — see
+     * The upload endpoint for user/room/conversation avatars — see
      * docs/avatars.md. Authorization per purpose happens inside
      * AvatarService::upload, not here; this only validates the request
      * shape (mime/size — the dimension check is server-side too, inside the
@@ -35,5 +35,22 @@ class AvatarController extends Controller
         );
 
         return response()->json(['url' => $avatar->url], 201);
+    }
+
+    /**
+     * Clears a user/room/conversation's avatar_url/icon_url — see
+     * docs/avatars.md. Same authorization-per-purpose as store(), inside
+     * AvatarService::remove.
+     */
+    public function destroy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'purpose'   => ['required', Rule::in(['user', 'room', 'conversation'])],
+            'target_id' => ['required', 'uuid'],
+        ]);
+
+        $this->avatars->remove($request->user(), $validated['purpose'], $validated['target_id']);
+
+        return response()->json(['removed' => true]);
     }
 }

@@ -19,8 +19,7 @@ class RoomController extends Controller
     public function update(Request $request, Room $room): JsonResponse
     {
         $validated = $request->validate([
-            'name'     => ['sometimes', 'required', 'string', 'max:100'],
-            'icon_url' => ['sometimes', 'nullable', 'url'],
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
         ]);
 
         $room = $this->rooms->update($room, $request->user(), $validated);

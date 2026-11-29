@@ -69,6 +69,34 @@ class RoomCreationTest extends TestCase
         }
     }
 
+    public function test_icon_url_is_not_accepted_on_create(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/rooms', [
+            'name'     => 'Icon Room',
+            'icon_url' => 'https://evil.example.com/pwn.png',
+        ]);
+
+        $room = Room::where('name', 'Icon Room')->firstOrFail();
+        $this->assertNull($room->icon_url);
+    }
+
+    public function test_a_json_request_gets_the_new_room_id_and_redirect_target_instead_of_a_redirect(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->postJson('/rooms', ['name' => 'Json Room']);
+
+        $room    = Room::where('name', 'Json Room')->firstOrFail();
+        $channel = $room->channels()->where('type', 'text')->firstOrFail();
+
+        $response->assertOk()->assertJson([
+            'room_id'  => $room->id,
+            'redirect' => "/channels/{$channel->id}",
+        ]);
+    }
+
     public function test_room_name_is_required(): void
     {
         $user = User::factory()->create();

@@ -161,8 +161,9 @@ app/
                                login/register flow), see docs/auth-and-sso.md
     Api/                      JSON controllers (axios targets), thin translators over
                                app/Services/ — see docs/service-layer.md.
-                               AvatarController is store — POST /api/avatars, uploads a
-                               user/room/conversation avatar (see docs/avatars.md);
+                               AvatarController is store/destroy — POST/DELETE /api/avatars,
+                               uploads or removes a user/room/conversation avatar (see
+                               docs/avatars.md);
                                ChannelFocusController is the focus/blur heartbeat
                                endpoint (see docs/notifications.md); ReadMarkerController
                                is channel/conversation mark-read (see docs/unread-counts.md);
@@ -308,9 +309,9 @@ app/
                                Not the same thing as Support/Capabilities' Feature — a
                                Feature declares what a capability *is*, a Service is
                                where the operation actually lives and gets authorized.
-                               AvatarService is upload — one method, three authorization
-                               branches by purpose (self-only/ManageRoom/participancy),
-                               see docs/avatars.md; RoomMembershipService is kick/ban/leave + the owner-transfer
+                               AvatarService is upload/remove — each with the same three
+                               authorization branches by purpose (self-only/ManageRoom/
+                               participancy), see docs/avatars.md; RoomMembershipService is kick/ban/leave + the owner-transfer
                                flow when the target is a room's Owner (see docs/
                                roles-and-permissions.md); RoomService is room edit/delete
                                (delete also clears attachment files and room-keyed
@@ -767,11 +768,16 @@ assuming something is undocumented.
   the original file untouched, so a browser quirk never blocks the upload. Video has no
   client-side compression yet — only images.
 - **User/room/conversation avatars have their own upload path, separate from message
-  attachments** — `AvatarUploadControl` (crop-to-square via `react-easy-crop`, export via
+  attachments, and are upload-only** — `AvatarUploadControl` (crop-to-square via
+  `react-easy-crop`, with a zoom slider alongside wheel/pinch; export via
   `imageCompression.ts`'s `cropAndExportAvatar()`) → `POST /api/avatars` →
-  `AvatarService`/`Avatar`. The plain `avatar_url`/`icon_url` text input stays alongside it
-  as a fallback — the upload path only ever fills that same field with a served URL. See
-  docs/avatars.md.
+  `AvatarService`/`Avatar`; `DELETE /api/avatars` (`{purpose, target_id}`) clears it. There
+  is no plain `avatar_url`/`icon_url` text input anywhere, and neither `PATCH /settings`
+  nor `PATCH/POST /api/rooms` accept those keys — upload/delete are the only ways the
+  columns change going forward (a value set before this restriction keeps rendering). A
+  new room has no id yet, so `Rooms/Create.tsx` uses the control's deferred mode
+  (`onCropped`, no upload) and uploads the chosen icon only after the room is created —
+  see docs/avatars.md.
 - **Write-heavy `/api/*` routes are rate-limited per user through named limiters**, not a
   global `throttle:api`. `AppServiceProvider::boot()` registers `messages` (send, comment,
   edit), `uploads`, `reactions` (reactions + votes), `invites` (room + server) and

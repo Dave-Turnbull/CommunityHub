@@ -4,7 +4,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
-import { deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
+import { deleteAvatar, deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
 import type { TabItem } from '@/components/ui/Tabs'
 import type { Room, RoomBan } from '@/types'
@@ -18,7 +18,7 @@ interface Props {
     canBanMembers: boolean
 }
 
-type Section = 'save' | 'leave' | 'delete'
+type Section = 'save' | 'leave' | 'delete' | 'icon'
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-2'
 const inputClass =
@@ -130,8 +130,15 @@ export function RoomSettingsPanel({
 
     const save = () =>
         run('save', 'Saving the room', async () => {
-            await updateRoom(room.id, { name: name.trim(), icon_url: iconUrl.trim() || null })
+            await updateRoom(room.id, { name: name.trim() })
             setSaved(true)
+            router.reload()
+        })
+
+    const removeIcon = () =>
+        run('icon', 'Removing the icon', async () => {
+            await deleteAvatar('room', room.id)
+            setIconUrl('')
             router.reload()
         })
 
@@ -163,26 +170,28 @@ export function RoomSettingsPanel({
                         className={inputClass}
                     />
 
-                    <p className={`${labelClass} mt-4`}>Icon URL</p>
-                    <input
-                        aria-label="Icon URL"
-                        value={iconUrl}
-                        placeholder="https://example.com/icon.png"
-                        onChange={(e) => {
-                            setIconUrl(e.target.value)
-                            setSaved(false)
-                        }}
-                        className={inputClass}
-                    />
-                    <AvatarUploadControl
-                        purpose="room"
-                        targetId={room.id}
-                        onUploaded={(url) => {
-                            setIconUrl(url)
-                            setSaved(false)
-                        }}
-                        className="mt-2"
-                    />
+                    <p className={`${labelClass} mt-4`}>Icon</p>
+                    <div className="flex items-center gap-2">
+                        <AvatarUploadControl
+                            purpose="room"
+                            targetId={room.id}
+                            onUploaded={(url) => {
+                                setIconUrl(url)
+                                router.reload()
+                            }}
+                        />
+                        {iconUrl && (
+                            <button
+                                type="button"
+                                onClick={removeIcon}
+                                disabled={busy === 'icon'}
+                                className="px-3 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100 disabled:opacity-50"
+                            >
+                                {busy === 'icon' ? 'Removing…' : 'Remove'}
+                            </button>
+                        )}
+                    </div>
+                    {errorFor('icon') && <p className="text-xs text-danger mt-1.5">{errorFor('icon')}</p>}
 
                     <div className="flex items-center gap-3 mt-4">
                         <button

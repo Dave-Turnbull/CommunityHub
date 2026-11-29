@@ -12,21 +12,38 @@ const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
 
 interface Props {
     purpose: AvatarPurpose
-    targetId: string
-    onUploaded: (url: string) => void
-    /** Disabled when there's no target id yet — see Rooms/Create.tsx. */
+    /**
+     * Omit together with `onUploaded` and pass `onCropped` instead for
+     * "deferred" mode — see Rooms/Create.tsx, where no target exists yet to
+     * upload to.
+     */
+    targetId?: string
+    onUploaded?: (url: string) => void
+    /**
+     * Deferred mode: the control crops/exports the image but hands the
+     * resulting file back to the caller instead of uploading it itself —
+     * for a create form with no target id yet. Mutually exclusive with
+     * `targetId`/`onUploaded`.
+     */
+    onCropped?: (file: File) => void
+    /** Disabled when there's no target id yet (non-deferred usage). */
     disabled?: boolean
     className?: string
 }
 
+const MIN_ZOOM = 1
+const MAX_ZOOM = 3
+const ZOOM_STEP = 0.01
+
 /**
  * Pick-an-image -> crop-to-square -> upload control, reusable across the
  * user profile avatar, a room's icon and a conversation's icon — see
- * docs/avatars.md. Does not touch the enclosing form's plain URL text input;
- * it only ever calls `onUploaded` with the resulting served URL, same as if
- * the user had pasted it in themselves.
+ * docs/avatars.md. The only way any of those avatars/icons get set — there
+ * is no plain-URL fallback. `onUploaded` is called with the resulting served
+ * URL; see `onCropped` above for the one case (room creation) that can't
+ * upload immediately.
  */
-export function AvatarUploadControl({ purpose, targetId, onUploaded, disabled, className }: Props) {
+export function AvatarUploadControl({ purpose, targetId, onUploaded, onCropped, disabled, className }: Props) {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [pendingFile, setPendingFile] = useState<File | null>(null)
     const [imageSrc, setImageSrc] = useState<string | null>(null)
@@ -70,8 +87,14 @@ export function AvatarUploadControl({ purpose, targetId, onUploaded, disabled, c
         setError(null)
         try {
             const exported = await cropAndExportAvatar(pendingFile, croppedArea)
-            const url = await uploadAvatar(purpose, targetId, exported)
-            onUploaded(url)
+
+            if (onCropped) {
+                onCropped(exported)
+            } else if (targetId && onUploaded) {
+                const url = await uploadAvatar(purpose, targetId, exported)
+                onUploaded(url)
+            }
+
             reset()
         } catch (e) {
             setError(describeApiError(e, 'The avatar'))
@@ -119,6 +142,8 @@ export function AvatarUploadControl({ purpose, targetId, onUploaded, disabled, c
                                 image={imageSrc}
                                 crop={crop}
                                 zoom={zoom}
+                                minZoom={MIN_ZOOM}
+                                maxZoom={MAX_ZOOM}
                                 aspect={1}
                                 cropShape="round"
                                 onCropChange={setCrop}
@@ -126,6 +151,17 @@ export function AvatarUploadControl({ purpose, targetId, onUploaded, disabled, c
                                 onCropComplete={(_area, areaPixels) => setCroppedArea(areaPixels)}
                             />
                         </div>
+
+                        <input
+                            type="range"
+                            aria-label="Zoom"
+                            min={MIN_ZOOM}
+                            max={MAX_ZOOM}
+                            step={ZOOM_STEP}
+                            value={zoom}
+                            onChange={(e) => setZoom(Number(e.target.value))}
+                            className="w-full mt-3 accent-accent-primary"
+                        />
 
                         {error && <p className="text-xs text-danger mt-3">{error}</p>}
 

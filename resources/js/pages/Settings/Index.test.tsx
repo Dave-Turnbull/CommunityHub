@@ -2,15 +2,22 @@ import { useState } from 'react'
 import { forwardRef } from 'react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import SettingsIndex from '@/pages/Settings/Index'
+import * as api from '@/services/api'
 import type { SharedProps, User } from '@/types'
+
+vi.mock('@/services/api', () => ({
+    deleteAvatar: vi.fn(),
+}))
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: forwardRef<HTMLAnchorElement, { href: string; className?: string; children: ReactNode }>(
         ({ href, className, children }, ref) => <a href={href} className={className} ref={ref}>{children}</a>
     ),
+    router: { reload: vi.fn(), visit: vi.fn() },
     useForm: (initial: Record<string, unknown>) => {
         const [data, setDataState] = useState(initial)
         return {
@@ -68,12 +75,29 @@ const props = (
 })
 
 describe('Settings/Index', () => {
-    it('still renders the display name, avatar URL, and bio fields', () => {
+    it('still renders the display name, avatar, and bio fields', () => {
         render(<SettingsIndex {...props()} />)
 
         expect(screen.getByDisplayValue('Alice')).toBeInTheDocument()
         expect(screen.getByDisplayValue('Hello there')).toBeInTheDocument()
-        expect(screen.getByText('Avatar URL')).toBeInTheDocument()
+        expect(screen.getByText('Avatar')).toBeInTheDocument()
+    })
+
+    it('does not offer a Remove button when no avatar is set', () => {
+        render(<SettingsIndex {...props()} />)
+
+        expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+    })
+
+    it('removes the avatar through the API when Remove is clicked', async () => {
+        const u = userEvent.setup()
+        vi.mocked(api.deleteAvatar).mockResolvedValue(undefined)
+        render(<SettingsIndex {...props()} user={{ ...user, avatar_url: 'https://example.com/pic.jpg' }} />)
+
+        await u.click(screen.getByRole('button', { name: 'Remove' }))
+
+        await waitFor(() => expect(api.deleteAvatar).toHaveBeenCalledWith('user', user.id))
+        expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     })
 
     it('does not render a status grid or custom status input — that moved to the UserPanel popover', () => {

@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Uploads an avatar for a user, room or conversation and points the
- * target's avatar_url/icon_url column at the result — see docs/avatars.md.
- * Authorization lives here, per purpose, as the first act of the one public
- * method (see docs/service-layer.md): self-only for a user avatar,
- * RoomPolicy::update (ManageRoom) for a room icon, participancy for a
- * conversation icon.
+ * Uploads or removes an avatar for a user, room or conversation, pointing
+ * the target's avatar_url/icon_url column at the result (or clearing it) —
+ * see docs/avatars.md. Authorization lives here, per purpose, as the first
+ * act of each public method (see docs/service-layer.md): self-only for a
+ * user avatar, RoomPolicy::update (ManageRoom) for a room icon, participancy
+ * for a conversation icon.
  */
 class AvatarService
 {
@@ -48,6 +48,25 @@ class AvatarService
         }
 
         return $avatar;
+    }
+
+    /**
+     * Clears the target's avatar_url/icon_url column and, if the current
+     * value is a previously-uploaded avatar owned by this exact target,
+     * deletes its file+row too. An arbitrary remote URL is just cleared.
+     * Same per-purpose authorization as upload().
+     */
+    public function remove(User $actor, string $purpose, string $targetId): void
+    {
+        [$target, $column] = $this->resolveTarget($actor, $purpose, $targetId);
+
+        $previousId = Avatar::idFromUrl($target->{$column});
+
+        $target->update([$column => null]);
+
+        if ($previousId) {
+            $this->deleteIfOwnedBy($previousId, $purpose, $targetId);
+        }
     }
 
     /** @return array{0: User|Room|Conversation, 1: string} [target model, column to set] */

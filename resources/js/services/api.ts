@@ -204,6 +204,10 @@ export async function uploadAvatar(purpose: AvatarPurpose, targetId: string, fil
     return data.url
 }
 
+export async function deleteAvatar(purpose: AvatarPurpose, targetId: string): Promise<void> {
+    await axios.delete('/api/avatars', { data: { purpose, target_id: targetId } })
+}
+
 // ── Channels ─────────────────────────────────────────────────────────────
 
 export async function createChannel(
@@ -411,16 +415,23 @@ export async function unbanRoomMember(roomId: string, userId: string): Promise<v
 // ── Room settings (edit / leave / delete) ────────────────────────────────
 // See RoomPolicy and RoomMembershipService::leave. Leaving 422s for the owner.
 
-export async function updateRoom(
-    roomId: string,
-    payload: { name?: string; icon_url?: string | null }
-): Promise<Room> {
+export async function updateRoom(roomId: string, payload: { name?: string }): Promise<Room> {
     const { data } = await axios.patch(`/api/rooms/${roomId}`, payload)
     return data
 }
 
 export async function deleteRoom(roomId: string): Promise<void> {
     await axios.delete(`/api/rooms/${roomId}`)
+}
+
+/**
+ * Creates a room via the web /rooms route, asking for JSON instead of
+ * letting it redirect — Rooms/Create.tsx needs the new room's id before it
+ * can upload a deferred-cropped icon. See Web\RoomController::store.
+ */
+export async function createRoom(name: string): Promise<{ room_id: string; redirect: string }> {
+    const { data } = await axios.post('/rooms', { name }, { headers: { Accept: 'application/json' } })
+    return data
 }
 
 export async function leaveRoom(roomId: string): Promise<void> {

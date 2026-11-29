@@ -30,6 +30,18 @@ class SettingsTest extends TestCase
         $this->assertSame('Hello there', $user->bio);
     }
 
+    public function test_avatar_url_is_not_accepted_through_the_update_endpoint(): void
+    {
+        $user = User::factory()->create(['avatar_url' => 'https://example.com/old.png']);
+
+        $this->actingAs($user)->patch('/settings', [
+            'display_name' => $user->display_name,
+            'avatar_url'   => 'https://evil.example.com/pwn.png',
+        ]);
+
+        $this->assertSame('https://example.com/old.png', $user->fresh()->avatar_url);
+    }
+
     public function test_a_guest_cannot_update_settings(): void
     {
         $response = $this->patch('/settings', ['display_name' => 'Nope']);

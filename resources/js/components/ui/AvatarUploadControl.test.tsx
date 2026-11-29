@@ -103,4 +103,37 @@ describe('AvatarUploadControl', () => {
 
         expect(screen.getByRole('button', { name: /Upload image/ })).toBeDisabled()
     })
+
+    it('renders a zoom slider in the crop modal, bounded 1-3', async () => {
+        render(<AvatarUploadControl purpose="user" targetId="user-1" onUploaded={vi.fn()} />)
+
+        const input = screen.getByLabelText('Choose avatar image') as HTMLInputElement
+        await selectFile(input, new File(['data'], 'icon.png', { type: 'image/png' }))
+        await screen.findByTestId('cropper')
+
+        const slider = screen.getByLabelText('Zoom') as HTMLInputElement
+        expect(slider).toHaveAttribute('type', 'range')
+        expect(slider).toHaveAttribute('min', '1')
+        expect(slider).toHaveAttribute('max', '3')
+        expect(slider.value).toBe('1')
+    })
+
+    it('hands the cropped file back to the caller instead of uploading in deferred mode', async () => {
+        const user = userEvent.setup()
+        const exported = new File(['cropped'], 'icon.webp', { type: 'image/webp' })
+        vi.mocked(cropAndExportAvatar).mockResolvedValue(exported)
+        const onCropped = vi.fn()
+
+        render(<AvatarUploadControl purpose="room" onCropped={onCropped} />)
+
+        const input = screen.getByLabelText('Choose avatar image') as HTMLInputElement
+        await selectFile(input, new File(['data'], 'icon.png', { type: 'image/png' }))
+        await screen.findByTestId('cropper')
+
+        await user.click(screen.getByRole('button', { name: 'Save' }))
+
+        await waitFor(() => expect(onCropped).toHaveBeenCalledWith(exported))
+        expect(uploadAvatar).not.toHaveBeenCalled()
+        expect(screen.queryByTestId('cropper')).not.toBeInTheDocument()
+    })
 })

@@ -13,10 +13,21 @@ here.
 
 `AttachmentPolicy`/`Attachment` are scoped to "is this file on a message I can see" —
 there is no message here, and `users.avatar_url`/`rooms.icon_url`/`conversations.icon_url`
-are plain nullable URL columns a user has always been able to paste an arbitrary remote
-URL into. That plain-URL entry method still works and isn't removed — the upload flow
-below is an alternate, additive way to fill in the same column with a URL the app itself
-served.
+are plain nullable URL columns. Upload is the only way those columns can be set today —
+see "No plain-URL entry" below.
+
+## No plain-URL entry
+
+Earlier revisions let a user paste an arbitrary remote URL into a text input alongside
+the upload control, and the backend accepted `avatar_url`/`icon_url` straight through
+`PATCH /settings` and `PATCH/POST /api/rooms`. Both are gone: `SettingsController::update`
+no longer validates `avatar_url` at all, and `Api\RoomController::update` /
+`Web\RoomController::store` no longer validate `icon_url` — any such key in the request is
+silently dropped, never reaching the column. `AvatarUploadControl` (crop-upload) and
+`DELETE /api/avatars` (remove, see below) are the only two ways either column changes
+going forward. The columns themselves stay nullable strings rather than a dedicated
+"avatar id" FK, so a value set before this change (a legacy pasted URL) keeps rendering —
+nothing retroactively clears it.
 
 ## Client-side crop and export
 
@@ -28,9 +39,11 @@ one exists) a group conversation's icon editor:
    else (notably `image/svg+xml`) is rejected client-side before any upload attempt, since
    an inline-served SVG would be a stored-XSS vector exactly like an attachment one would
    be (see `attachments.md`).
-2. The chosen file opens a crop modal (`react-easy-crop`, `aspect={1}`, `cropShape="round"`)
-   so the user picks a square region interactively rather than uploading a server-side crop
-   guess.
+2. The chosen file opens a crop modal (`react-easy-crop`, `aspect={1}`, `cropShape="round"`,
+   zoom bounded 1–3) so the user picks a square region interactively rather than uploading a
+   server-side crop guess. A visible range slider (`aria-label="Zoom"`) drives the same
+   `zoom`/`onZoomChange` state the scroll-wheel/pinch gestures already do — all three stay
+   in sync since they share one piece of state.
 3. On confirm, `cropAndExportAvatar()` (`resources/js/services/imageCompression.ts`) draws
    the chosen crop rectangle onto a canvas sized to at most 512×512 and re-encodes it as
    webp. It extends the same canvas decode/draw/encode pipeline `compressImageFile()` (the
@@ -39,14 +52,35 @@ one exists) a group conversation's icon editor:
    the point is a known square size, not conditional shrinking), and it deliberately
    flattens an animated GIF to the one frame the canvas draw captures, which is the intended
    "static frame" behavior for an avatar, not a bug.
-4. The exported file is posted to `POST /api/avatars`; the resulting URL is handed back to
-   the caller via `onUploaded(url)`, which sets it into the enclosing form's existing
-   `avatar_url`/`icon_url` field — indistinguishable, from the form's point of view, from the
-   user having pasted that URL in by hand.
+4. What happens to the exported file next depends on the control's mode (set by which
+   props the caller passes, mutually exclusive):
+   - **Upload mode** (`targetId` + `onUploaded`): the file is posted to `POST /api/avatars`;
+     the resulting served URL is handed back via `onUploaded(url)`.
+   - **Deferred mode** (`onCropped` instead): the exported file itself is handed back via
+     `onCropped(file)` with no upload — for `Rooms/Create.tsx`, the one caller with no
+     target id yet (see below).
 
-A room has no id yet at creation time (`Rooms/Create.tsx`), so `AvatarUploadControl` isn't
-wired in there — the plain URL field is the only icon entry method until the room exists,
-when its settings panel's control becomes available.
+### Room creation's deferred upload
+
+A room has no id until `Web\RoomController::store` returns, so `Rooms/Create.tsx` can't
+upload an icon the normal way. It renders `AvatarUploadControl` in deferred mode, holding
+the cropped `File` in local state (plus an object-URL preview) until submit. On submit it:
+
+1. Calls `createRoom()` (`resources/js/services/api.ts`), which posts to the web `/rooms`
+   route with `Accept: application/json` — `Web\RoomController::store` checks
+   `$request->wantsJson()` and returns `{room_id, redirect}` instead of following its
+   normal Inertia redirect, specifically so the frontend can learn the new room's id before
+   navigating away.
+2. If an icon was chosen, uploads it via `uploadAvatar('room', room_id, file)` — the same
+   call `AvatarUploadControl` would have made itself in upload mode.
+3. Navigates to `redirect` (`router.visit`) regardless of whether step 2 succeeded — a
+   failed icon upload must not lose the already-created room. A failure is surfaced as an
+   inline error on the create form before navigating; the icon can be retried afterward
+   from the room's own settings panel.
+
+A plain `post('/rooms')` (no `Accept: application/json`, e.g. a non-JS form submit or any
+existing test) still gets the original redirect-only response — the JSON branch is
+additive, not a behavior change for that path.
 
 ## Server-side storage and authorization
 
@@ -78,28 +112,44 @@ per-avatar visibility check beyond the route's `auth` middleware group — a use
 conversation's avatar is exactly as visible as the user/room/conversation itself already
 is, so any authenticated user may fetch any avatar's bytes by id.
 
-## Cleanup on replacement
+## Cleanup on replacement and removal
 
-Replacing an avatar deletes the previous file+row, but only when the previous value was
-genuinely a previously-uploaded avatar for that same owner — never when it was an arbitrary
-remote URL a user had typed in. `Avatar::idFromUrl()` parses the old column value: if it
-matches the `/avatars/{uuid}` shape `Avatar::url` produces, and an `Avatar` row with that id
-and the same `owner_type`/`owner_id` still exists, its file is deleted from disk and the row
-is deleted (not soft) before the target's column is already pointing at the new one. A
+Replacing an avatar (a new upload) or removing one (`DELETE /api/avatars`, see below)
+deletes the previous file+row, but only when the previous value was genuinely a
+previously-uploaded avatar for that same owner — never when it was an arbitrary remote URL
+(a legacy value predating this feature's upload-only change). `Avatar::idFromUrl()` parses
+the old column value: if it matches the `/avatars/{uuid}` shape `Avatar::url` produces, and
+an `Avatar` row with that id and the same `owner_type`/`owner_id` still exists, its file is
+deleted from disk and the row is deleted (not soft). On replacement this happens after the
+target's column already points at the new one; on removal, after the column is nulled. A
 remote URL that happens to end in something uuid-shaped still won't match unless it also
 has an `Avatar` row recorded for this exact owner, since `idFromUrl` alone isn't enough —
 `AvatarService::deleteIfOwnedBy` re-checks ownership before touching anything.
 
-One known gap: if a user uploads an avatar, then manually overwrites it with a pasted
-remote URL, the original `Avatar` row and file become orphaned — nothing currently sweeps
-rows whose owner's column has moved on to a value that doesn't reference them. This mirrors
-the acceptable-orphan asymmetry attachments already have for message rows vs. files (see
-`attachments.md`'s "Deletion"), just not yet cleaned up from the opposite direction.
+One known gap: a legacy remote URL set before the upload-only change can't be
+distinguished from a future orphaned reference by shape alone — both are "just a string
+that isn't an owned `Avatar` row" to `idFromUrl`, so removing one simply clears the column,
+same as removing any other non-owned value.
+
+## Removal
+
+`DELETE /api/avatars` (`Api\AvatarController::destroy`, `{purpose, target_id}` body) clears
+the target's `avatar_url`/`icon_url` to `null` via `AvatarService::remove` — the same
+per-purpose authorization as `upload()` (self-only / `ManageRoom` / participancy), then the
+same owned-file cleanup described above. The UI affordance is a "Remove" button rendered
+beside `AvatarUploadControl` on the Settings profile tab and `RoomSettingsPanel`'s Overview
+tab, shown only when the target currently has a value set.
 
 ## Tests
 
 | | |
 | --- | --- |
-| `tests/Feature/Uploads/AvatarUploadTest.php` | authorization per purpose (self-only, `ManageRoom`, participancy — each with a rejection case), mime/size rejection, cleanup on replacing a previously-uploaded avatar vs. leaving an arbitrary remote URL alone, serving requires authentication |
+| `tests/Feature/Uploads/AvatarUploadTest.php` | authorization per purpose (self-only, `ManageRoom`, participancy — each with a rejection case) for both upload and removal, mime/size rejection, cleanup on replacing/removing a previously-uploaded avatar vs. leaving/clearing an arbitrary remote URL, serving requires authentication |
+| `tests/Feature/Settings/SettingsTest.php` | `avatar_url` is not accepted through `PATCH /settings` |
+| `tests/Feature/Rooms/RoomUpdateTest.php` | `icon_url` is not accepted through `PATCH /api/rooms/{room}` |
+| `tests/Feature/Rooms/RoomCreationTest.php` | `icon_url` is not accepted on create; a JSON request to `POST /rooms` gets `{room_id, redirect}` instead of a redirect |
 | `resources/js/services/imageCompression.test.ts` | `cropAndExportAvatar`'s canvas export (crop rectangle, square capped at 512px, webp output, error paths) |
-| `resources/js/components/ui/AvatarUploadControl.test.tsx` | mime rejection before the crop modal opens, the crop-confirm-upload happy path, an upload failure surfaced inline, the disabled trigger |
+| `resources/js/components/ui/AvatarUploadControl.test.tsx` | mime rejection before the crop modal opens, the crop-confirm-upload happy path, an upload failure surfaced inline, the disabled trigger, the zoom slider's bounds, deferred mode handing the file back instead of uploading |
+| `resources/js/pages/Rooms/Create.test.tsx` | create-then-upload-icon happy path, navigating to the new room even when the icon upload fails, the blank-name disabled state |
+| `resources/js/pages/Settings/Index.test.tsx` | the Remove button's visibility and its `deleteAvatar` call |
+| `resources/js/components/layout/RoomSettingsPanel.test.tsx` | the Remove button's visibility, its `deleteAvatar` call, and the reload after it |

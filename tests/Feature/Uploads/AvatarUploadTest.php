@@ -218,4 +218,93 @@ class AvatarUploadTest extends RoomSettingsTestCase
 
         $this->get("/avatars/{$avatar->id}")->assertRedirect('/login');
     }
+
+    public function test_a_user_can_remove_their_own_avatar_and_its_file_is_deleted(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+            'file'      => UploadedFile::fake()->image('me.jpg', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+
+        $response = $this->actingAs($user)->deleteJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+        ]);
+
+        $response->assertOk();
+        $this->assertNull($user->fresh()->avatar_url);
+        $this->assertDatabaseMissing('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_a_user_cannot_remove_someone_elses_avatar(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create(['avatar_url' => 'https://example.com/pic.jpg']);
+        $other = User::factory()->create();
+
+        $response = $this->actingAs($other)->deleteJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+        ]);
+
+        $response->assertForbidden();
+        $this->assertSame('https://example.com/pic.jpg', $user->fresh()->avatar_url);
+    }
+
+    public function test_a_manage_room_member_can_remove_a_room_icon(): void
+    {
+        Storage::fake('local');
+        [$room] = $this->roomWithOwner();
+        $manager = $this->manageRoomMember($room);
+        $this->actingAs($manager)->postJson('/api/avatars', [
+            'purpose'   => 'room',
+            'target_id' => $room->id,
+            'file'      => UploadedFile::fake()->image('icon.png', 600, 600),
+        ]);
+
+        $response = $this->actingAs($manager)->deleteJson('/api/avatars', [
+            'purpose'   => 'room',
+            'target_id' => $room->id,
+        ]);
+
+        $response->assertOk();
+        $this->assertNull($room->fresh()->icon_url);
+    }
+
+    public function test_a_plain_member_cannot_remove_a_room_icon(): void
+    {
+        Storage::fake('local');
+        [$room] = $this->roomWithOwner();
+        $member = $this->plainMember($room);
+        $room->update(['icon_url' => 'https://example.com/icon.png']);
+
+        $response = $this->actingAs($member)->deleteJson('/api/avatars', [
+            'purpose'   => 'room',
+            'target_id' => $room->id,
+        ]);
+
+        $response->assertForbidden();
+        $this->assertSame('https://example.com/icon.png', $room->fresh()->icon_url);
+    }
+
+    public function test_removing_a_remote_legacy_url_clears_the_column_without_touching_any_avatar_row(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create(['avatar_url' => 'https://example.com/pic.jpg']);
+
+        $response = $this->actingAs($user)->deleteJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+        ]);
+
+        $response->assertOk();
+        $this->assertNull($user->fresh()->avatar_url);
+        $this->assertDatabaseCount('avatars', 0);
+    }
 }

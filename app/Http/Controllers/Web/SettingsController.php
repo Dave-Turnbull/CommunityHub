@@ -36,7 +36,6 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'display_name' => ['sometimes', 'string', 'max:32'],
             'bio'           => ['nullable', 'string', 'max:190'],
-            'avatar_url'    => ['nullable', 'url'],
         ]);
 
         $request->user()->update($validated);

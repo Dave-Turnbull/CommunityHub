@@ -14,6 +14,7 @@ vi.mock('@/services/api', () => ({
     updateRoom: vi.fn(),
     deleteRoom: vi.fn(),
     leaveRoom: vi.fn(),
+    deleteAvatar: vi.fn(),
     fetchRoomBans: vi.fn(),
     unbanRoomMember: vi.fn(),
     fetchRoomRoles: vi.fn(),
@@ -54,7 +55,7 @@ describe('RoomSettingsPanel', () => {
             render(<RoomSettingsPanel room={room} {...member} canManageRoom />)
 
             expect(screen.getByLabelText('Room name')).toHaveValue('Cool Room')
-            expect(screen.getByLabelText('Icon URL')).toHaveValue('https://example.com/old.png')
+            expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
             expect(screen.getByRole('button', { name: 'Leave room' })).toBeInTheDocument()
             expect(screen.queryByLabelText('Type the room name to confirm')).not.toBeInTheDocument()
         })
@@ -70,31 +71,39 @@ describe('RoomSettingsPanel', () => {
     })
 
     describe('editing', () => {
-        it('saves the name and icon, then reloads the page props', async () => {
+        it('saves the name, then reloads the page props', async () => {
             const u = userEvent.setup()
-            vi.mocked(api.updateRoom).mockResolvedValue({ ...room, name: 'New Name', icon_url: 'https://example.com/new.png' })
+            vi.mocked(api.updateRoom).mockResolvedValue({ ...room, name: 'New Name' })
             render(<RoomSettingsPanel room={room} {...owner} />)
 
             await u.clear(screen.getByLabelText('Room name'))
             await u.type(screen.getByLabelText('Room name'), '  New Name ')
-            await u.clear(screen.getByLabelText('Icon URL'))
-            await u.type(screen.getByLabelText('Icon URL'), 'https://example.com/new.png')
             await u.click(screen.getByRole('button', { name: 'Save' }))
 
             await waitFor(() => expect(router.reload).toHaveBeenCalled())
-            expect(api.updateRoom).toHaveBeenCalledWith('room-1', { name: 'New Name', icon_url: 'https://example.com/new.png' })
+            expect(api.updateRoom).toHaveBeenCalledWith('room-1', { name: 'New Name' })
             expect(screen.getByText('Saved.')).toBeInTheDocument()
         })
 
-        it('sends a null icon when the icon field is cleared', async () => {
+        it('removes the icon through the API and reloads the page props', async () => {
             const u = userEvent.setup()
-            vi.mocked(api.updateRoom).mockResolvedValue(room)
+            vi.mocked(api.deleteAvatar).mockResolvedValue(undefined)
             render(<RoomSettingsPanel room={room} {...owner} />)
 
-            await u.clear(screen.getByLabelText('Icon URL'))
-            await u.click(screen.getByRole('button', { name: 'Save' }))
+            await u.click(screen.getByRole('button', { name: 'Remove' }))
 
-            await waitFor(() => expect(api.updateRoom).toHaveBeenCalledWith('room-1', { name: 'Cool Room', icon_url: null }))
+            await waitFor(() => expect(api.deleteAvatar).toHaveBeenCalledWith('room', 'room-1'))
+            await waitFor(() => expect(router.reload).toHaveBeenCalled())
+        })
+
+        it('does not offer a Remove button once the icon has been removed', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.deleteAvatar).mockResolvedValue(undefined)
+            render(<RoomSettingsPanel room={room} {...owner} />)
+
+            await u.click(screen.getByRole('button', { name: 'Remove' }))
+
+            await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument())
         })
 
         it('disables Save while the name is blank', async () => {
