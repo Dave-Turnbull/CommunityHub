@@ -85,6 +85,7 @@ export function AvatarUploadControl({ purpose, targetId, onUploaded, disabled, c
             <input
                 ref={fileInputRef}
                 type="file"
+                aria-label="Choose avatar image"
                 accept={ACCEPTED_MIME_TYPES.join(',')}
                 className="hidden"
                 onChange={onFileSelected}
@@ -100,7 +101,7 @@ export function AvatarUploadControl({ purpose, targetId, onUploaded, disabled, c
                 Upload image
             </button>
 
-            {error && <p className="text-xs text-danger mt-1.5">{error}</p>}
+            {error && !imageSrc && <p className="text-xs text-danger mt-1.5">{error}</p>}
 
             {imageSrc && (
                 <div
