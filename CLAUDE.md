@@ -373,8 +373,8 @@ resources/
                                ForgotPassword, ResetPassword, ..., Channels, DM, Rooms,
                                Settings, Invite — the invite-accept landing page).
                                Room role management has no page of its own — it's
-                               RoomRolesPanel.tsx, one of Channels/Show's inline
-                               `mainView` panels (see docs/roles-and-permissions.md and
+                               RoomRolesPanel.tsx, the content of RoomSettingsPanel's
+                               Roles tab (see docs/roles-and-permissions.md and
                                the ChannelSidebar/Channels entries below). Its
                                instance-wide equivalent is a Settings tab instead — see
                                components/settings/GlobalRolesSettings.tsx below
@@ -442,8 +442,8 @@ resources/
                                `lg` — see docs/responsive-layout.md), RoomRail
                                (unread dot from a room's `has_unread`), ChannelSidebar
                                (per-row unread badge from `unread_count` — see docs/
-                               unread-counts.md; the "🛡 Roles"/"+ Add
-                               channel"/invite-people affordances don't open modals —
+                               unread-counts.md; the "+ Add channel"/invite-people/
+                               room-settings affordances don't open modals —
                                they call back up to Channels/Show, which swaps its
                                `mainView` state and renders the matching panel in place
                                of the channel content, showing that affordance as
@@ -477,7 +477,8 @@ resources/
                                Settings/Logout — see docs/status.md), InvitePanel,
                                CreateChannelPanel, RoomSettingsPanel (tabbed via ui/Tabs:
                                "Overview" — name/icon edit, leave, delete, each section
-                               gated by can_manage_room/can_delete_room/ownership — and
+                               gated by can_manage_room/can_delete_room/ownership —
+                               "Roles" (RoomRolesPanel, only when can_manage_roles) and
                                "Bans", the room's ban list with per-row Unban, present
                                only when can_ban_members; opened by ChannelSidebar's
                                settings button, shown to every member) — these render inline in
@@ -492,7 +493,9 @@ resources/
                                a room role only ever shows the latter. RoomRolesPanel
                                self-fetches via GET /api/rooms/{room}/roles
                                (Api\RoleController::index) the same way
-                               GlobalRolesSettings.tsx self-fetches the Settings Roles tab.
+                               GlobalRolesSettings.tsx self-fetches the Settings Roles tab;
+                               it renders bare (no pane wrapper/modal chrome) so its
+                               host tab owns the layout.
                                PermissionToggleList — the one shared, Toggle-switch-based
                                permission checklist (grouped by PERMISSION_GROUPS, each
                                row labeled + described from PERMISSION_DESCRIPTIONS, grayed

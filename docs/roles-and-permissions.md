@@ -266,10 +266,10 @@ instance-wide/room staff who hold it can invite even into a room they haven't jo
 Split from `ManageMembers` (which now means "kick" only) — see "Schema" above.
 
 `Api\RoleController::index` (`GET /api/rooms/{room}/roles`) backs the room
-role-management UI — `RoomRolesPanel.tsx`, one of the inline panels
-`Channels/Show` swaps into its main pane in place of the channel content (see
-`docs/capabilities-and-channel-types.md`), self-fetched rather than threaded
-through Inertia props. `Api\RoleController::indexGlobal` (`GET
+role-management UI — `RoomRolesPanel.tsx`, the content of `RoomSettingsPanel`'s
+"Roles" tab (present only when the page's `can_manage_roles` is true),
+self-fetched rather than threaded through Inertia props. It renders bare, with
+no pane wrapper or modal chrome, so the tab owns the layout. `Api\RoleController::indexGlobal` (`GET
 /api/settings/roles`) is its instance-wide equivalent, backing the Roles tab in
 Settings (`components/settings/GlobalRolesSettings.tsx`) — see "Global
 (instance-wide) roles" below. Both surfaces render the same `RoleCard`
@@ -808,8 +808,11 @@ is a thin translator over `RoomService` (edit/delete) and `RoomMembershipService
 The UI is `RoomSettingsPanel.tsx`, opened by the settings button in `ChannelSidebar`'s
 header (shown to every member), one of Channels/Show's inline `mainView` panels. It is
 tabbed (`ui/Tabs`): **Overview** holds the name/icon edit, leave and delete sections
-described below, and **Bans** holds the room's ban list (only present when
-`can_ban_members` — see "Listing bans" above).
+described below, **Roles** holds `RoomRolesPanel` (only present when
+`can_manage_roles`), and **Bans** holds the room's ban list (only present when
+`can_ban_members` — see "Listing bans" above). Radix mounts a tab's content only once
+that tab is selected, so neither the role nor the ban fetch happens until the viewer
+opens the tab.
 
 - **Edit** — `RoomPolicy::update` is `ManageRoom` in that room. Accepts `name` (string,
   max 100, not blank when present) and `icon_url` (nullable URL); an omitted field is left

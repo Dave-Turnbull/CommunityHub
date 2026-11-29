@@ -52,8 +52,7 @@ vi.mock('@/components/layout/MemberList', () => ({ MemberList: () => null }))
 vi.mock('@/components/layout/ChannelPermissionsPanel', () => ({ ChannelPermissionsPanel: () => null }))
 vi.mock('@/components/layout/CreateChannelPanel', () => ({ CreateChannelPanel: () => null }))
 vi.mock('@/components/layout/InvitePanel', () => ({ InvitePanel: () => null }))
-vi.mock('@/components/layout/RoomSettingsPanel', () => ({ RoomSettingsPanel: () => null }))
-vi.mock('@/components/roles/RoomRolesPanel', () => ({ RoomRolesPanel: () => <div data-testid="roles-panel" /> }))
+vi.mock('@/components/layout/RoomSettingsPanel', () => ({ RoomSettingsPanel: () => <div data-testid="room-settings-panel" /> }))
 vi.mock('@/components/layout/UserPanel', () => ({ UserPanel: () => null }))
 vi.mock('@/components/layout/SidebarToggleButton', () => ({ SidebarToggleButton: () => null }))
 vi.mock('@/components/layout/RoomRail', () => ({ RoomRail: () => null }))
@@ -105,14 +104,14 @@ describe('Channels/Show — drawer dismissal on mainView-swapping affordances', 
         vi.clearAllMocks()
     })
 
-    it('closes the left drawer when Roles is selected while the sidebar is a drawer', async () => {
+    it('closes the left drawer when Room settings is selected while the sidebar is a drawer', async () => {
         const user = userEvent.setup()
         render(<ChannelShow {...baseProps()} />)
 
-        await user.click(screen.getByTitle('Manage roles'))
+        await user.click(screen.getByTitle('Room settings'))
 
         expect(useUI.getState().leftSidebarOpen).toBe(false)
-        expect(screen.getByTestId('roles-panel')).toBeInTheDocument()
+        expect(screen.getByTestId('room-settings-panel')).toBeInTheDocument()
     })
 
     it('does not touch the drawer state when the sidebar is already inline', async () => {
@@ -120,9 +119,15 @@ describe('Channels/Show — drawer dismissal on mainView-swapping affordances', 
         const user = userEvent.setup()
         render(<ChannelShow {...baseProps()} />)
 
-        await user.click(screen.getByTitle('Manage roles'))
+        await user.click(screen.getByTitle('Room settings'))
 
         expect(useUI.getState().leftSidebarOpen).toBe(true)
-        expect(screen.getByTestId('roles-panel')).toBeInTheDocument()
+        expect(screen.getByTestId('room-settings-panel')).toBeInTheDocument()
+    })
+
+    it('has no separate roles view — room role management lives in the room settings panel', () => {
+        render(<ChannelShow {...baseProps()} />)
+
+        expect(screen.queryByTitle('Manage roles')).not.toBeInTheDocument()
     })
 })

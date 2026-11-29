@@ -277,15 +277,17 @@ viewed channel's name from the store so a rename updates its header too.
 ### Inline panels
 
 `Channels/Show` tracks a `mainView: MainView` union (`types/index.ts`) — `{ type:
-'channel' }` normally, or `{ type: 'roles' | 'create-channel' | 'invite' }` while one of
-`ChannelSidebar`'s three room-management affordances (🛡 Roles, "+" Add channel, invite)
-is open. Its header and body both branch on `mainView.type`: the `'channel'` case is the
-normal channel header/content described above; the other three render a small header
-(icon, title, a "✕ Back to {channel}" button that resets `mainView`) and the matching
-panel — `RoomRolesPanel`/`CreateChannelPanel`/`InvitePanel` — in place of the channel
-content, none of them a centered modal. `ChannelSidebar` is purely presentational about
-this: it takes `activeView: MainView` plus `onSelectRoles`/`onSelectCreateChannel`/
-`onSelectInvite` callbacks rather than owning any open/closed state itself, and gives the
+'channel' }` normally, or `{ type: 'create-channel' | 'invite' | 'room-settings' }` while
+one of `ChannelSidebar`'s three room-management affordances ("+" Add channel, invite,
+settings) is open. Its header and body both branch on `mainView.type`: the `'channel'`
+case is the normal channel header/content described above; the other three render a small
+header (icon, title, a close button that resets `mainView`) and the matching
+panel — `CreateChannelPanel`/`InvitePanel`/`RoomSettingsPanel` — in place of the channel
+content, none of them a centered modal. Room role management is not a `mainView` of its
+own: it is the Roles tab inside `RoomSettingsPanel` (see
+`docs/roles-and-permissions.md`). `ChannelSidebar` is purely presentational about
+this: it takes `activeView: MainView` plus `onSelectCreateChannel`/`onSelectInvite`/
+`onSelectRoomSettings` callbacks rather than owning any open/closed state itself, and gives the
 triggering affordance the same active styling a selected channel row gets
 (`activeView.type === '…'`), while a channel row is only "active" when `activeView.type
 === 'channel'` — so opening one of these panels visually deactivates whatever channel
@@ -293,7 +295,7 @@ was previously showing. This state is plain `useState`, not a Zustand store: onl
 `Channels/Show` needs it, and Inertia's default `preserveState: false` already remounts
 the page (resetting it for free) on every channel switch.
 
-`ChannelVisibilityPanel` (the 🔒 icon) is a different mechanic, not part of `mainView` —
+`ChannelVisibilityPanel` (the lock icon) is a different mechanic, not part of `mainView` —
 see `docs/roles-and-permissions.md`'s "Channel visibility" for why it's absolutely
 positioned below the channel header instead (reading as inline without actually
 resizing/pushing the channel content, so the message list's scroll position never

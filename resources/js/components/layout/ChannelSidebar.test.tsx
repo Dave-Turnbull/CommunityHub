@@ -51,7 +51,6 @@ const defaultProps = {
     currentUser: user,
     recentCustomStatuses: [],
     activeView: channelView,
-    onSelectRoles: vi.fn(),
     onSelectCreateChannel: vi.fn(),
     onSelectInvite: vi.fn(),
     onSelectRoomSettings: vi.fn(),
@@ -99,13 +98,13 @@ describe('ChannelSidebar', () => {
         expect(screen.getByText('general').closest('a')).toHaveClass('bg-sixth')
     })
 
-    it('does not highlight the active channel link while another view (e.g. Roles) is showing', () => {
+    it('does not highlight the active channel link while another view (e.g. Room settings) is showing', () => {
         const channels: Channel[] = [channel({ id: 'c-text', name: 'general', type: 'text' })]
 
         render(
             <ChannelSidebar
                 room={room} channels={channels} activeChannelId="c-text" {...defaultProps}
-                activeView={{ type: 'roles' }}
+                activeView={{ type: 'room-settings' }}
             />
         )
 
@@ -163,27 +162,10 @@ describe('ChannelSidebar', () => {
         expect(screen.queryByTitle('Add channel')).not.toBeInTheDocument()
     })
 
-    it('shows a roles button that calls onSelectRoles when canManageRoles is true', async () => {
-        const onSelectRoles = vi.fn()
-        const u = userEvent.setup()
+    it('has no roles button — room role management lives in the room settings panel', () => {
+        render(<ChannelSidebar room={room} channels={[]} activeChannelId="" {...defaultProps} />)
 
-        render(
-            <ChannelSidebar room={room} channels={[]} activeChannelId="" {...defaultProps} canManageRoles onSelectRoles={onSelectRoles} />
-        )
-
-        await u.click(screen.getByTitle('Manage roles'))
-        expect(onSelectRoles).toHaveBeenCalled()
-    })
-
-    it('shows the roles button as active while the roles view is showing', () => {
-        render(
-            <ChannelSidebar
-                room={room} channels={[]} activeChannelId="" {...defaultProps} canManageRoles
-                activeView={{ type: 'roles' }}
-            />
-        )
-
-        expect(screen.getByTitle('Manage roles')).toHaveClass('bg-sixth')
+        expect(screen.queryByTitle('Manage roles')).not.toBeInTheDocument()
     })
 
     it('calls onSelectCreateChannel when the add-channel button is clicked', async () => {

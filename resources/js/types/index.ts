@@ -640,7 +640,6 @@ export interface DMPageProps extends SharedProps {
 // remounts Channels/Show on every channel switch, resetting this for free.
 export type MainView =
     | { type: 'channel' }
-    | { type: 'roles' }
     | { type: 'create-channel' }
     | { type: 'invite' }
     | { type: 'room-settings' }

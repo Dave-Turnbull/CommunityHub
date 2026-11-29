@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Tabs } from '@/components/ui/Tabs'
+import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
 import { deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
 import type { TabItem } from '@/components/ui/Tabs'
@@ -12,6 +13,7 @@ interface Props {
     currentUserId: string
     canManageRoom: boolean
     canDeleteRoom: boolean
+    canManageRoles: boolean
     canBanMembers: boolean
 }
 
@@ -95,10 +97,13 @@ function RoomBansSection({ roomId }: { roomId: string }) {
  * The room's settings, rendered inline in Channels/Show's main pane (see
  * ChannelSidebar's settings button / Channels/Show's `mainView` state).
  * Tabbed: "Overview" (name/icon, leave, delete — each section gated by
- * ChannelPageProps.can_manage_room/can_delete_room/ownership) and "Bans",
- * the latter only existing for a viewer who may ban.
+ * ChannelPageProps.can_manage_room/can_delete_room/ownership), "Roles" and
+ * "Bans" — the last two only existing for a viewer who may manage roles or
+ * ban, respectively.
  */
-export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDeleteRoom, canBanMembers }: Props) {
+export function RoomSettingsPanel({
+    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers,
+}: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
     const [saved, setSaved] = useState(false)
@@ -247,6 +252,10 @@ export function RoomSettingsPanel({ room, currentUserId, canManageRoom, canDelet
     )
 
     const tabs: TabItem[] = [{ value: 'overview', label: 'Overview', content: overview }]
+
+    if (canManageRoles) {
+        tabs.push({ value: 'roles', label: 'Roles', content: <RoomRolesPanel room={room} /> })
+    }
 
     if (canBanMembers) {
         tabs.push({ value: 'bans', label: 'Bans', content: <RoomBansSection roomId={room.id} /> })

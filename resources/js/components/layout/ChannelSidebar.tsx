@@ -18,9 +18,7 @@ interface Props {
     currentUser: User
     recentCustomStatuses: RecentCustomStatus[]
     creatableChannelTypes?: string[]
-    canManageRoles?: boolean
     canManageChannels?: boolean
-    onSelectRoles: () => void
     onSelectCreateChannel: () => void
     onSelectInvite: () => void
     onSelectRoomSettings: () => void
@@ -47,7 +45,7 @@ function DefaultChannelRow({ channel, active }: { channel: Channel; active: bool
 
 export function ChannelSidebar({
     room, channels, activeChannelId, activeView, currentUser, recentCustomStatuses,
-    creatableChannelTypes = [], canManageRoles, canManageChannels, onSelectRoles, onSelectCreateChannel, onSelectInvite,
+    creatableChannelTypes = [], canManageChannels, onSelectCreateChannel, onSelectInvite,
     onSelectRoomSettings,
 }: Props) {
     const list = useChannels((s) => s.channels[room.id] ?? channels)
@@ -140,20 +138,6 @@ export function ChannelSidebar({
             <div className="h-12 px-4 flex items-center justify-between gap-2 border-b border-third flex-shrink-0">
                 <span className="font-semibold text-text-primary truncate">{room.name}</span>
                 <div className="flex items-center gap-1 flex-shrink-0">
-                    {canManageRoles && (
-                        <button
-                            onClick={onSelectRoles}
-                            title="Manage roles"
-                            className={clsx(
-                                'p-1 rounded transition-colors duration-100',
-                                activeView.type === 'roles'
-                                    ? 'bg-sixth text-text-primary'
-                                    : 'text-text-muted hover:text-text-primary',
-                            )}
-                        >
-                            🛡
-                        </button>
-                    )}
                     {creatableChannelTypes.length > 0 && (
                         <button
                             onClick={onSelectCreateChannel}

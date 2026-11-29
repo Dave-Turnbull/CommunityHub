@@ -16,6 +16,10 @@ vi.mock('@/services/api', () => ({
     leaveRoom: vi.fn(),
     fetchRoomBans: vi.fn(),
     unbanRoomMember: vi.fn(),
+    fetchRoomRoles: vi.fn(),
+    createRole: vi.fn(),
+    deleteRole: vi.fn(),
+    reorderRoles: vi.fn(),
 }))
 
 const room: Room = {
@@ -26,8 +30,8 @@ const room: Room = {
     invite_code: 'abc12345',
 }
 
-const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canBanMembers: false }
-const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canBanMembers: false }
+const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false, canBanMembers: false }
+const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false, canBanMembers: false }
 
 const axiosError = (status: number, data: object) =>
     Object.assign(new Error('request failed'), { isAxiosError: true, response: { status, data } })
@@ -206,12 +210,26 @@ describe('RoomSettingsPanel', () => {
             banned_at: '2026-01-01T00:00:00.000Z',
         })
 
-        it('opens on Overview and offers no Bans tab without canBanMembers', () => {
+        it('opens on Overview and offers neither a Roles nor a Bans tab without the permissions', () => {
             render(<RoomSettingsPanel room={room} {...owner} />)
 
             expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('data-state', 'active')
+            expect(screen.queryByRole('tab', { name: 'Roles' })).not.toBeInTheDocument()
             expect(screen.queryByRole('tab', { name: 'Bans' })).not.toBeInTheDocument()
             expect(api.fetchRoomBans).not.toHaveBeenCalled()
+        })
+
+        it('offers a Roles tab with canManageRoles, fetching roles only once it is opened', async () => {
+            vi.mocked(api.fetchRoomRoles).mockResolvedValue({ roles: [], members: [] })
+            render(<RoomSettingsPanel room={room} {...owner} canManageRoles />)
+
+            expect(api.fetchRoomRoles).not.toHaveBeenCalled()
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Roles' }))
+
+            expect(await screen.findByPlaceholderText('New role name')).toBeInTheDocument()
+            expect(api.fetchRoomRoles).toHaveBeenCalledWith('room-1')
+            expect(screen.queryByLabelText('Room name')).not.toBeInTheDocument()
         })
 
         it('offers a Bans tab with canBanMembers, fetching only once it is opened', async () => {
