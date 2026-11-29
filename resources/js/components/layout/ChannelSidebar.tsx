@@ -4,7 +4,7 @@ import { Plus, Settings, UserPlus } from 'lucide-react'
 import { Link } from '@inertiajs/react'
 import { UserPanel } from './UserPanel'
 import { channelTypeDescriptor, orderedTypesIn } from '@/services/channelTypes'
-import { useChannels } from '@/stores'
+import { useChannels, useUnread } from '@/stores'
 import type { Channel, MainView, RecentCustomStatus, Room, User } from '@/types'
 
 interface Props {
@@ -47,10 +47,17 @@ export function ChannelSidebar({
 }: Props) {
     const list = useChannels((s) => s.channels[room.id] ?? channels)
     const { setChannels } = useChannels()
+    const channelUnread = useUnread((s) => s.channelUnread)
 
-    // Read from the page's own `channels` prop, not the store: the store only
-    // catches up after mount and would flash the previous page's counts.
-    const unreadById = useMemo(() => new Map(channels.map((c) => [c.id, c.unread_count ?? 0])), [channels])
+    // app.tsx seeds useUnread from this same `channels` prop on every
+    // navigation/reload (see its `syncUnread`), and keeps it live from
+    // there via `.ChannelActivity`/the 'read' `.UserStateChanged` path —
+    // see docs/unread-counts.md. Falling back to the prop covers the one
+    // render before that seeding has run.
+    const unreadById = useMemo(
+        () => new Map(channels.map((c) => [c.id, channelUnread[c.id] ?? c.unread_count ?? 0])),
+        [channels, channelUnread]
+    )
 
     // Re-seed from the page's fresh `channels` prop on every navigation to
     // this room — app.tsx's app-level subscribeRooms() subscription (keyed

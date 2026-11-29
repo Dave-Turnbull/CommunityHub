@@ -6,7 +6,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { NewConversationModal } from '@/components/messages/NewConversationModal'
 import { UserPanel } from './UserPanel'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
-import { useUI } from '@/stores'
+import { useUI, useUnread } from '@/stores'
 import type { Conversation, RecentCustomStatus, User } from '@/types'
 
 interface Props {
@@ -28,6 +28,7 @@ export function DMSidebar({ conversations, currentUser, recentCustomStatuses, ac
     const [composing, setComposing] = useState(false)
     const { leftSidebarInline } = useLayoutBreakpoints()
     const { setLeftSidebarOpen } = useUI()
+    const conversationUnread = useUnread((s) => s.conversationUnread)
 
     // The modal renders above the drawer's z-index — leaving the drawer open
     // behind it is still wrong, since it's the main-pane surface this
@@ -51,6 +52,7 @@ export function DMSidebar({ conversations, currentUser, recentCustomStatuses, ac
 
                 {list.map((c) => {
                     const other = c.participants?.find((p) => p.user_id !== currentUser.id)
+                    const unread = conversationUnread[c.id] ?? c.unread_count
 
                     return (
                         <Link
@@ -85,12 +87,12 @@ export function DMSidebar({ conversations, currentUser, recentCustomStatuses, ac
                                 )}
                             </div>
 
-                            {c.unread_count > 0 && c.id !== activeConversationId && (
+                            {unread > 0 && c.id !== activeConversationId && (
                                 <span
-                                    aria-label={`${c.unread_count} unread`}
+                                    aria-label={`${unread} unread`}
                                     className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-xxs font-bold bg-danger text-inverse leading-none"
                                 >
-                                    {c.unread_count > 99 ? '99+' : c.unread_count}
+                                    {unread > 99 ? '99+' : unread}
                                 </span>
                             )}
                         </Link>

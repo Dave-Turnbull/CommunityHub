@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useMarkRead } from '@/hooks/useMarkRead'
-import { useMessages } from '@/stores'
+import { useMessages, useUnread } from '@/stores'
 import * as api from '@/services/api'
 import type { Message } from '@/types'
 
@@ -28,6 +28,7 @@ describe('useMarkRead', () => {
         vi.setSystemTime(new Date('2025-01-10T12:00:00Z'))
         setVisibility('visible')
         useMessages.setState({ messages: {}, windows: {}, typing: {} })
+        useUnread.setState({ channelUnread: {}, conversationUnread: {} })
         vi.mocked(api.markChannelRead).mockResolvedValue(undefined)
         vi.mocked(api.markConversationRead).mockResolvedValue(undefined)
     })
@@ -51,6 +52,15 @@ describe('useMarkRead', () => {
 
         expect(api.markChannelRead).toHaveBeenCalledWith('chan-1')
         expect(api.markConversationRead).not.toHaveBeenCalled()
+    })
+
+    it('optimistically clears the scope in useUnread before the request resolves', () => {
+        useUnread.getState().bump('channel', 'chan-1')
+
+        renderHook(() => useMarkRead('channel', 'chan-1'))
+        land('chan-1', 'm1')
+
+        expect(useUnread.getState().channelUnread['chan-1']).toBe(0)
     })
 
     it('uses the conversation endpoint for a conversation scope', () => {

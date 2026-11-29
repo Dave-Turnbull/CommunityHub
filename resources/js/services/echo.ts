@@ -1,8 +1,8 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
-import { useChannels, useMessages, useNotifications, usePresence, useTyping } from '@/stores'
+import { useChannels, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
 import * as cache from '@/services/messageCache'
-import { handleRoomDeleted, scheduleRoomSync, scheduleUserStateSync, type UserStateChangedEvent } from '@/services/roomSync'
+import { handleRoomDeleted, isOpenScope, scheduleRoomSync, scheduleUserStateSync, type UserStateChangedEvent } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
 
 declare global {
@@ -253,6 +253,15 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
                 ev.user_id === currentUserId ? handleRoomDeleted(roomId) : scheduleRoomSync(roomId))
             .listen('.RoomUpdated', () => scheduleRoomSync(roomId))
             .listen('.RoomDeleted', () => handleRoomDeleted(roomId))
+            // Bumps the sidebar badge for a channel the viewer isn't
+            // currently reading — see docs/unread-counts.md's "Live
+            // activity pings". The open channel is skipped: useMarkRead
+            // marks it read, which clears the store itself via the
+            // `.UserStateChanged` 'read' path instead.
+            .listen('.ChannelActivity', (ev: { room_id: string; channel_id: string }) => {
+                if (isOpenScope('channel', ev.channel_id)) return
+                useUnread.getState().bump('channel', ev.channel_id, ev.room_id)
+            })
     }
 
     return () => { for (const name of names) e.leave(name) }
@@ -273,6 +282,12 @@ export function subscribeNotifications(userId: string): () => void {
     e.private(name)
         .listen('.NotificationCreated', (ev: { notification: AppNotification }) => store.add(ev.notification))
         .listen('.UserStateChanged', (ev: UserStateChangedEvent) => scheduleUserStateSync(ev))
+        // Same shape as subscribeRooms()'s `.ChannelActivity` — bumps the DM
+        // sidebar badge unless this conversation is the one currently open.
+        .listen('.ConversationActivity', (ev: { conversation_id: string }) => {
+            if (isOpenScope('conversation', ev.conversation_id)) return
+            useUnread.getState().bump('conversation', ev.conversation_id)
+        })
 
     return () => e.leave(name)
 }

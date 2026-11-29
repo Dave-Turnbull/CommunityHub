@@ -3,6 +3,7 @@ import { MessageSquare } from 'lucide-react'
 import { Link, usePage } from '@inertiajs/react'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { useNotifications } from '@/hooks/useNotifications'
+import { useUnread } from '@/stores'
 import type { Room } from '@/types'
 
 interface Props {
@@ -11,10 +12,23 @@ interface Props {
     activeRoomId?: string
 }
 
+/**
+ * A room's dot is live-store-driven: `useUnread`'s `roomHasUnread[room.id]`
+ * when present (kept current by `.ChannelActivity` bumps and the `.read`
+ * reconciliation in roomSync.ts — see stores/index.ts), falling back to the
+ * shared `rooms` prop's own `has_unread` field (server-fresh as of the last
+ * navigation) only before that store entry exists for this room at all —
+ * see docs/unread-counts.md.
+ */
+function roomHasUnread(room: Room, roomUnread: Record<string, boolean>): boolean {
+    return roomUnread[room.id] ?? room.has_unread ?? false
+}
+
 export function RoomRail({ rooms, currentUserId, activeRoomId }: Props) {
     const { url } = usePage()
     const onHome = url === '/' || url.startsWith('/conversations')
     const { unreadCount } = useNotifications(currentUserId)
+    const roomUnread = useUnread((s) => s.roomHasUnread)
 
     return (
         <nav className="h-room-rail w-full bg-third border-b-panel border-panel-border flex items-center gap-2 px-3
@@ -60,7 +74,7 @@ export function RoomRail({ rooms, currentUserId, activeRoomId }: Props) {
                                 ? <img src={r.icon_url} alt="" className="w-full h-full object-cover" />
                                 : r.name[0]?.toUpperCase()}
 
-                            {r.has_unread && (
+                            {roomHasUnread(r, roomUnread) && (
                                 <span
                                     role="img"
                                     aria-label="Unread messages"

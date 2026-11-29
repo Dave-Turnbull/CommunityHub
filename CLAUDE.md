@@ -120,7 +120,10 @@ app/
                                capabilities-and-channel-types.md); UserStateChanged
                                (role/visibility/conversation/read resync pings on
                                App.Models.User.{id} — see docs/roles-and-permissions.md's
-                               "User-channel resync events")
+                               "User-channel resync events"); ChannelActivity/
+                               ConversationActivity (live unread-badge pings on a
+                               top-level send only, never a comment — see docs/
+                               unread-counts.md's "Live activity pings")
   Console/Commands/
     BootstrapGlobalAdmin.php  `app:bootstrap-admin {email}` — the one bootstrap path for
                                the first instance-wide Administrator role, see docs/
@@ -382,8 +385,12 @@ resources/
                                one global subscribeRooms() subscription (every room in
                                the shared `rooms` prop, resubscribed only when that id
                                set changes) — both keyed off router's 'navigate' event,
-                               not any page; also tracks the currently-open room id for
-                               services/roomSync.ts; mounts VoiceAudioHost beside <App>
+                               not any page; also tracks the currently-open room id, and the
+                               currently-open channel/conversation scope (from the page's
+                               `channel`/`conversation` prop), for services/roomSync.ts; seeds
+                               `useUnread` from the shared `conversations` prop and (when
+                               present) `room.channels` on every navigation — see docs/
+                               unread-counts.md's "Live counts"; mounts VoiceAudioHost beside <App>
                                so call playback is page-independent (see docs/voice.md)
     pages/                    one file per Inertia page (Auth — Login, Register,
                                ForgotPassword, ResetPassword, ..., Channels, DM, Rooms,
@@ -456,7 +463,10 @@ resources/
                                responsive-layout.md), SidebarToggleButton (the hamburger
                                affordance that opens the left sidebar drawer below
                                `md` — see docs/responsive-layout.md), RoomRail
-                               (unread dot from a room's `has_unread`), ChannelSidebar
+                               (unread dot — live `useUnread.roomHasUnread[room.id]`,
+                               falling back to the room's `has_unread` prop only before
+                               that store entry exists, see docs/unread-counts.md's
+                               "Live counts"), ChannelSidebar
                                (per-row unread badge from `unread_count` — see docs/
                                unread-counts.md; the "+ Add channel"/invite-people/
                                room-settings affordances don't open modals —
@@ -467,7 +477,8 @@ resources/
                                docs/capabilities-and-channel-types.md; channel rows carry
                                no per-row menu — rename/move/delete live in
                                ChannelPermissionsPanel, see that doc's "Renaming,
-                               reordering, and deleting"), DMSidebar (unread_count badge),
+                               reordering, and deleting"), DMSidebar (unread_count badge,
+                               live via `useUnread` — see docs/unread-counts.md's "Live counts"),
                                MemberList (renders a per-member ⋯ action menu for every
                                member but the viewer whenever a roomId is passed, e.g.
                                from Channels/Show; its items are gated individually —
@@ -595,8 +606,9 @@ resources/
                                loadNewer/jumpToPresent/commitSent — see docs/
                                messages-and-pagination.md), useAutoScroll, useNotifications,
                                useChannelFocus (see docs/notifications.md), useMarkRead
-                               (best-effort mark-read while a page is open — see docs/
-                               unread-counts.md),
+                               (best-effort mark-read while a page is open, also
+                               optimistically clears the scope's `useUnread` count — see
+                               docs/unread-counts.md),
                                useVoiceChannel (see docs/voice.md)
     services/                 api.ts (axios — the only place a component may call axios
                                directly), channelTypes.tsx (frontend channel-type
@@ -609,15 +621,20 @@ resources/
                                Channel*/ChannelsReordered (kept live in useChannels)
                                plus RoomMemberJoined/Left/RoomUpdated/RoomDeleted,
                                which have no client store and instead delegate to
-                               roomSync.ts; `subscribeNotifications()`'s private
+                               roomSync.ts, plus `.ChannelActivity` (bumps `useUnread`'s
+                               channel count unless the channel is the one currently open —
+                               see `isOpenScope()` below and docs/unread-counts.md's "Live
+                               counts"); `subscribeNotifications()`'s private
                                `App.Models.User.{id}` channel also carries
                                `.UserStateChanged` — role/visibility/conversation/
                                read-state changes with no client store, delegated to
-                               roomSync.ts's `scheduleUserStateSync()`), roomSync.ts
+                               roomSync.ts's `scheduleUserStateSync()` — and
+                               `.ConversationActivity` (the `.ChannelActivity` equivalent
+                               for DMs/group conversations)), roomSync.ts
                                (debounces/coalesces room/member broadcasts AND
-                               `.UserStateChanged` events — sharing one pending-keys
-                               set/timer, so a mixed burst still coalesces into one
-                               reload — into a partial `router.reload({ only: [...] })`,
+                               non-'read' `.UserStateChanged` events — sharing one
+                               pending-keys set/timer, so a mixed burst still coalesces into
+                               one reload — into a partial `router.reload({ only: [...] })`,
                                or a full `router.visit('/')` when the room deleted is
                                the one currently open; a global `router.on('invalid')`
                                handler — active only while one of its own reloads is
@@ -625,8 +642,13 @@ resources/
                                error modal, since a rejected sync reload is always
                                auth-shaped (lost visibility, demotion), and Inertia
                                never calls reload's `onError` for a non-Inertia 403;
-                               tracks the open room id for
-                               app.tsx to set), voicePresence.ts,
+                               a 'read' `.UserStateChanged` is handled separately —
+                               `scheduleUserStateSync()` clears the named scope directly
+                               in `useUnread` instead of scheduling any reload, see docs/
+                               unread-counts.md's "Live counts"; tracks the open room id
+                               (`setOpenRoomId`) and the open channel/conversation scope
+                               (`setOpenScope`/`isOpenScope`) for
+                               app.tsx to set/echo.ts to read), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
                                connectionQuality.ts (getStats()-based per-peer quality
                                polling, no signaling involved — see docs/voice.md),
@@ -651,7 +673,10 @@ resources/
                                useVoice, useVoiceRoster, useSpeaking, useVoiceVolume,
                                useRemoteStreamVersion, useConnectionQuality, useMicSensitivity
                                (send-threshold hysteresis + live AGC override — see docs/voice.md),
-                               useTheme (current preset + per-variable overrides — see docs/theming.md)
+                               useTheme (current preset + per-variable overrides — see docs/theming.md),
+                               useUnread (live channel/conversation unread counts, seeded from
+                               Inertia props by app.tsx and kept live by `.ChannelActivity`/
+                               `.ConversationActivity` — see docs/unread-counts.md's "Live counts")
     types/                    all shared interfaces + Inertia page-prop types;
                                `ChannelType` is `string`, not a closed union
     test/setup.ts             Vitest setup — @testing-library/jest-dom matchers +

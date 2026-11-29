@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Events\ChannelActivity;
+use App\Events\ConversationActivity;
 use App\Events\MessageDeleted;
 use App\Events\MessageSent;
 use App\Events\MessageUpdated;
@@ -245,9 +247,12 @@ class TextMessageService
         broadcast(new MessageSent($message, $scopeType, $this->entity->id))->toOthers();
 
         if ($this->entity instanceof Channel) {
+            broadcast(new ChannelActivity($this->entity->room_id, $this->entity->id))->toOthers();
+
             $mentionedIds = $this->notifyMentions($this->entity, $message, $user);
             $this->notifyOtherRoomMembers($this->entity, $message, $user, $mentionedIds);
         } else {
+            $this->notifyOtherConversationActivity($this->entity, $user);
             $this->notifyOtherParticipants($this->entity, $message, $user);
         }
 
@@ -453,6 +458,24 @@ class TextMessageService
             'replier_name'      => $replier->display_name,
             'preview'           => Str::limit((string) $comment->content, 80),
         ]);
+    }
+
+    /**
+     * One ConversationActivity per participant besides the sender, each on
+     * that recipient's own App.Models.User.{id} channel — toOthers() alone
+     * can't exclude a subset of listeners on a per-user private channel the
+     * way it does on a single shared channel, so each broadcast is already
+     * scoped to one recipient and never needs to reach the sender at all.
+     */
+    private function notifyOtherConversationActivity(Conversation $conversation, User $sender): void
+    {
+        $recipientIds = $conversation->participants()
+            ->where('user_id', '!=', $sender->id)
+            ->pluck('user_id');
+
+        foreach ($recipientIds as $recipientId) {
+            broadcast(new ConversationActivity($recipientId, $conversation->id))->toOthers();
+        }
     }
 
     private function notifyOtherParticipants(Conversation $conversation, Message $message, User $sender): void

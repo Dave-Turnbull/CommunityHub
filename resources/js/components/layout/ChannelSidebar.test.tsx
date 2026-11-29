@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { forwardRef } from 'react'
 import type { ReactNode } from 'react'
 import { ChannelSidebar } from '@/components/layout/ChannelSidebar'
-import { useChannels, useVoiceRoster } from '@/stores'
+import { useChannels, useUnread, useVoiceRoster } from '@/stores'
 import type { Channel, MainView, Room, User } from '@/types'
 
 vi.mock('@/services/echo', () => ({
@@ -53,6 +53,7 @@ describe('ChannelSidebar', () => {
     beforeEach(() => {
         useVoiceRoster.setState({ rosters: {} })
         useChannels.setState({ channels: {} })
+        useUnread.setState({ channelUnread: {}, conversationUnread: {} })
     })
 
     afterEach(() => {
@@ -292,6 +293,14 @@ describe('ChannelSidebar', () => {
             render(<ChannelSidebar room={room} channels={channels({ general: 5 })} activeChannelId="c-general" {...defaultProps} />)
 
             expect(screen.queryByLabelText(/unread/)).not.toBeInTheDocument()
+        })
+
+        it('prefers a live useUnread count over the page prop once seeded/bumped', () => {
+            useUnread.getState().seedChannels([{ id: 'c-general', unread_count: 7 }])
+
+            render(<ChannelSidebar room={room} channels={channels({ general: 0 })} activeChannelId="c-other" {...defaultProps} />)
+
+            expect(screen.getByLabelText('7 unread')).toHaveTextContent('7')
         })
 
         it('shows the badge on a voice channel row too, beside the row itself', () => {

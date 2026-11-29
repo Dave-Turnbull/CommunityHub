@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUnread } from '@/stores'
 
 const router = vi.hoisted(() => ({
     reload: vi.fn(),
@@ -14,6 +15,13 @@ describe('roomSync', () => {
         router.reload.mockClear()
         router.visit.mockClear()
         router.on.mockClear()
+        useUnread.setState({
+            channelUnread: {},
+            conversationUnread: {},
+            channelRoom: {},
+            roomHasUnread: {},
+            seededRoomId: null,
+        })
     })
 
     afterEach(() => {
@@ -209,7 +217,20 @@ describe('roomSync', () => {
             expect(router.reload).toHaveBeenCalledWith({ only: ['conversations'], onFinish: expect.any(Function) })
         })
 
-        it('read reloads both rooms and conversations', async () => {
+        it('read clears the matching useUnread scope directly, without scheduling any reload', async () => {
+            const { scheduleUserStateSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
+            resetRoomSync()
+            setOpenRoomId(null)
+            useUnread.getState().bump('channel', 'chan-1')
+
+            scheduleUserStateSync({ reason: 'read', scope_type: 'channel', scope_id: 'chan-1' })
+            vi.runAllTimers()
+
+            expect(useUnread.getState().channelUnread['chan-1']).toBe(0)
+            expect(router.reload).not.toHaveBeenCalled()
+        })
+
+        it('read with no scope_type/scope_id is a no-op (no reload, no store write)', async () => {
             const { scheduleUserStateSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
             resetRoomSync()
             setOpenRoomId(null)
@@ -217,7 +238,44 @@ describe('roomSync', () => {
             scheduleUserStateSync({ reason: 'read' })
             vi.runAllTimers()
 
-            expect(router.reload.mock.calls[0][0].only.sort()).toEqual(['conversations', 'rooms'])
+            expect(router.reload).not.toHaveBeenCalled()
+        })
+
+        it('read for a channel whose room is not fully known schedules a rooms-only reload to reseed roomHasUnread', async () => {
+            const { scheduleUserStateSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
+            resetRoomSync()
+            setOpenRoomId(null)
+            useUnread.getState().bump('channel', 'chan-1', 'room-other')
+
+            scheduleUserStateSync({ reason: 'read', scope_type: 'channel', scope_id: 'chan-1', room_id: 'room-other' })
+            vi.runAllTimers()
+
+            expect(useUnread.getState().channelUnread['chan-1']).toBe(0)
+            expect(router.reload).toHaveBeenCalledWith({ only: ['rooms'], onFinish: expect.any(Function) })
+        })
+
+        it('read for a channel in the currently-seeded room clears locally without scheduling a reload', async () => {
+            const { scheduleUserStateSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
+            resetRoomSync()
+            setOpenRoomId(null)
+            useUnread.getState().seedChannels([{ id: 'chan-1', unread_count: 1 }], 'room-open')
+
+            scheduleUserStateSync({ reason: 'read', scope_type: 'channel', scope_id: 'chan-1', room_id: 'room-open' })
+            vi.runAllTimers()
+
+            expect(useUnread.getState().channelUnread['chan-1']).toBe(0)
+            expect(router.reload).not.toHaveBeenCalled()
+        })
+
+        it('read for a conversation never schedules a reload', async () => {
+            const { scheduleUserStateSync, resetRoomSync, setOpenRoomId } = await import('@/services/roomSync')
+            resetRoomSync()
+            setOpenRoomId(null)
+
+            scheduleUserStateSync({ reason: 'read', scope_type: 'conversation', scope_id: 'conv-1' })
+            vi.runAllTimers()
+
+            expect(router.reload).not.toHaveBeenCalled()
         })
 
         it('coalesces a mixed burst of room and user-state events into one reload with the union of keys', async () => {
@@ -242,7 +300,7 @@ describe('roomSync', () => {
             resetRoomSync()
             setOpenRoomId(null)
 
-            scheduleUserStateSync({ reason: 'read' })
+            scheduleUserStateSync({ reason: 'conversation_added' })
             vi.runAllTimers()
 
             const invalidHandler = router.on.mock.calls.find(([event]) => event === 'invalid')?.[1]
@@ -251,6 +309,28 @@ describe('roomSync', () => {
 
             expect(event.preventDefault).toHaveBeenCalled()
             expect(router.visit).toHaveBeenCalledWith('/')
+        })
+    })
+
+    describe('setOpenScope / isOpenScope', () => {
+        it('reports the scope set by setOpenScope and nothing else', async () => {
+            const { setOpenScope, isOpenScope } = await import('@/services/roomSync')
+
+            setOpenScope('channel', 'chan-1')
+
+            expect(isOpenScope('channel', 'chan-1')).toBe(true)
+            expect(isOpenScope('channel', 'chan-2')).toBe(false)
+            expect(isOpenScope('conversation', 'chan-1')).toBe(false)
+        })
+
+        it('clearing the open scope makes isOpenScope false for the previously open scope', async () => {
+            const { setOpenScope, isOpenScope } = await import('@/services/roomSync')
+
+            setOpenScope('conversation', 'conv-1')
+            expect(isOpenScope('conversation', 'conv-1')).toBe(true)
+
+            setOpenScope(null, null)
+            expect(isOpenScope('conversation', 'conv-1')).toBe(false)
         })
     })
 })

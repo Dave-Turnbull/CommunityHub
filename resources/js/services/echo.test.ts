@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useChannels, useMessages, useNotifications, usePresence, useTyping } from '@/stores'
+import { useChannels, useMessages, useNotifications, usePresence, useTyping, useUnread } from '@/stores'
 
 const roomSync = vi.hoisted(() => ({
     scheduleRoomSync: vi.fn(),
     handleRoomDeleted: vi.fn(),
     scheduleUserStateSync: vi.fn(),
+    isOpenScope: vi.fn(() => false),
 }))
 
 vi.mock('@/services/roomSync', () => roomSync)
@@ -68,11 +69,20 @@ describe('echo service', () => {
         roomSync.scheduleRoomSync.mockClear()
         roomSync.handleRoomDeleted.mockClear()
         roomSync.scheduleUserStateSync.mockClear()
+        roomSync.isOpenScope.mockClear()
+        roomSync.isOpenScope.mockReturnValue(false)
         useMessages.setState({ messages: {}, windows: {}, typing: {} })
         usePresence.setState({ statuses: {}, rosterLoaded: false })
         useNotifications.setState({ notifications: [] })
         useChannels.setState({ channels: {} })
         useTyping.setState({ expiries: {} })
+        useUnread.setState({
+            channelUnread: {},
+            conversationUnread: {},
+            channelRoom: {},
+            roomHasUnread: {},
+            seededRoomId: null,
+        })
         for (const key of Object.keys(listeners)) delete listeners[key]
         for (const key of Object.keys(whisperListeners)) delete whisperListeners[key]
         hereCallbacks.length = 0
@@ -258,6 +268,20 @@ describe('echo service', () => {
         expect(useNotifications.getState().notifications).toEqual([notification])
     })
 
+    it('bumps conversationUnread on ConversationActivity unless it is the open scope', async () => {
+        const { subscribeNotifications } = await import('@/services/echo')
+        subscribeNotifications('user-1')
+
+        listeners['.ConversationActivity']({ conversation_id: 'conv-1' })
+
+        expect(useUnread.getState().conversationUnread['conv-1']).toBe(1)
+
+        roomSync.isOpenScope.mockReturnValue(true)
+        listeners['.ConversationActivity']({ conversation_id: 'conv-2' })
+
+        expect(useUnread.getState().conversationUnread['conv-2']).toBeUndefined()
+    })
+
     it('subscribeNotifications returns a cleanup function that leaves the channel', async () => {
         const { subscribeNotifications } = await import('@/services/echo')
 
@@ -364,6 +388,36 @@ describe('echo service', () => {
         listeners['.RoomDeleted']({ room_id: 'room-1' })
 
         expect(roomSync.handleRoomDeleted).toHaveBeenCalledWith('room-1')
+    })
+
+    it('bumps channelUnread on ChannelActivity for a channel that is not the open scope', async () => {
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+
+        expect(useUnread.getState().channelUnread['chan-1']).toBe(2)
+    })
+
+    it('threads ChannelActivity\'s room_id into channelRoom and flags the room unread', async () => {
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+
+        expect(useUnread.getState().channelRoom['chan-1']).toBe('room-1')
+        expect(useUnread.getState().roomHasUnread['room-1']).toBe(true)
+    })
+
+    it('does not bump channelUnread on ChannelActivity for the currently open channel', async () => {
+        roomSync.isOpenScope.mockReturnValue(true)
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+
+        expect(useUnread.getState().channelUnread['chan-1']).toBeUndefined()
     })
 
     it('subscribeRooms returns a cleanup function that leaves every room channel', async () => {

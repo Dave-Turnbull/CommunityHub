@@ -707,3 +707,108 @@ export const useTheme = create<ThemeStore>((set) => ({
     setPreset: (preset) => set({ preset, overrides: {} }),
     setOverride: (key, value) => set((s) => ({ overrides: { ...s.overrides, [key]: value } })),
 }))
+
+// ── Unread counts ────────────────────────────────────────────────────────
+// Live counterpart to the per-navigation `unread_count`/`has_unread` Inertia
+// props (see docs/unread-counts.md) — seeded from those props wherever
+// app.tsx observes them (so a partial reload of ['rooms','conversations']
+// or ['room'] reseeds too), then kept live by `.ChannelActivity`/
+// `.ConversationActivity` broadcasts (services/echo.ts) incrementing a
+// scope's count, and `.UserStateChanged` reason 'read' (services/
+// roomSync.ts) zeroing it. Seeding REPLACES the whole map with server
+// truth (a scope missing from the seed entries drops out entirely);
+// `bump`/`clear` only ever touch the one scope named.
+//
+// `channelRoom` is what makes RoomRail's dot room-aware for rooms other than
+// the open one: a channel's room id, populated by `seedChannels` (passed the
+// open room's id — the only page whose `room` prop nests `channels[]`) and by
+// `bump('channel', id, roomId)` (the `.ChannelActivity` payload carries
+// `room_id` — see services/echo.ts). `seededRoomId` records which room's
+// *complete* channel list is currently known (always the open room, if any) —
+// that's the one case `clear()` can derive "every channel in this room is
+// now read" from a client-side count; for any other room it can only have a
+// partial view (whichever channels have bumped since the room was last open),
+// so it never asserts the room is read, and roomSync.ts falls back to
+// reseeding `roomHasUnread` from the server's `has_unread` instead — see
+// `scheduleUserStateSync`'s 'read' branch.
+interface UnreadEntry {
+    id: string
+    unread_count?: number
+}
+
+interface RoomHasUnreadEntry {
+    id: string
+    has_unread?: boolean
+}
+
+interface UnreadStore {
+    channelUnread: Record<string, number>
+    conversationUnread: Record<string, number>
+    channelRoom: Record<string, string>
+    roomHasUnread: Record<string, boolean>
+    seededRoomId: string | null
+
+    seedChannels: (entries: UnreadEntry[], roomId?: string) => void
+    seedConversations: (entries: UnreadEntry[]) => void
+    seedRoomHasUnread: (entries: RoomHasUnreadEntry[]) => void
+    bump: (scope: 'channel' | 'conversation', id: string, roomId?: string) => void
+    clear: (scope: 'channel' | 'conversation', id: string) => void
+}
+
+const toUnreadMap = (entries: UnreadEntry[]): Record<string, number> =>
+    Object.fromEntries(entries.map((e) => [e.id, e.unread_count ?? 0]))
+
+export const useUnread = create<UnreadStore>((set) => ({
+    channelUnread: {},
+    conversationUnread: {},
+    channelRoom: {},
+    roomHasUnread: {},
+    seededRoomId: null,
+
+    seedChannels: (entries, roomId) =>
+        set((s) => {
+            const channelRoom = { ...s.channelRoom }
+            if (roomId) entries.forEach((e) => { channelRoom[e.id] = roomId })
+            return {
+                channelUnread: toUnreadMap(entries),
+                channelRoom,
+                seededRoomId: roomId ?? null,
+            }
+        }),
+
+    seedConversations: (entries) => set({ conversationUnread: toUnreadMap(entries) }),
+
+    seedRoomHasUnread: (entries) =>
+        set({
+            roomHasUnread: Object.fromEntries(entries.map((e) => [e.id, e.has_unread ?? false])),
+        }),
+
+    bump: (scope, id, roomId) =>
+        set((s) => {
+            if (scope === 'conversation') {
+                return { conversationUnread: { ...s.conversationUnread, [id]: (s.conversationUnread[id] ?? 0) + 1 } }
+            }
+            return {
+                channelUnread: { ...s.channelUnread, [id]: (s.channelUnread[id] ?? 0) + 1 },
+                channelRoom: roomId ? { ...s.channelRoom, [id]: roomId } : s.channelRoom,
+                roomHasUnread: roomId ? { ...s.roomHasUnread, [roomId]: true } : s.roomHasUnread,
+            }
+        }),
+
+    clear: (scope, id) =>
+        set((s) => {
+            if (scope === 'conversation') {
+                return { conversationUnread: { ...s.conversationUnread, [id]: 0 } }
+            }
+
+            const channelUnread = { ...s.channelUnread, [id]: 0 }
+            const roomId = s.channelRoom[id]
+            if (!roomId || roomId !== s.seededRoomId) return { channelUnread }
+
+            const stillUnread = Object.entries(s.channelRoom).some(
+                ([cid, rid]) => rid === roomId && (channelUnread[cid] ?? 0) > 0,
+            )
+            if (stillUnread) return { channelUnread }
+            return { channelUnread, roomHasUnread: { ...s.roomHasUnread, [roomId]: false } }
+        }),
+}))

@@ -4,6 +4,7 @@ import { forwardRef } from 'react'
 import type { ReactNode } from 'react'
 import { RoomRail } from '@/components/layout/RoomRail'
 import * as api from '@/services/api'
+import { useUnread } from '@/stores'
 import type { Room } from '@/types'
 
 vi.mock('@inertiajs/react', () => ({
@@ -32,6 +33,13 @@ const rooms: Room[] = [
 describe('RoomRail', () => {
     afterEach(() => {
         vi.clearAllMocks()
+        useUnread.setState({
+            channelUnread: {},
+            conversationUnread: {},
+            channelRoom: {},
+            roomHasUnread: {},
+            seededRoomId: null,
+        })
     })
 
     it('renders no unread badge when there are no unread notifications', async () => {
@@ -79,6 +87,34 @@ describe('RoomRail', () => {
         vi.mocked(api.fetchNotifications).mockResolvedValue([])
 
         render(<RoomRail rooms={rooms} currentUserId="user-1" />)
+
+        await screen.findByText('C')
+        expect(screen.queryByLabelText('Unread messages')).not.toBeInTheDocument()
+    })
+
+    it('reflects a live roomHasUnread store entry for a room other than the open one', async () => {
+        vi.mocked(api.fetchNotifications).mockResolvedValue([])
+        const withQuiet: Room[] = [
+            { ...rooms[0], has_unread: false },
+            { id: 'room-2', name: 'Quiet', icon_url: null, owner_id: 'user-1', invite_code: 'def456', has_unread: false },
+        ]
+        useUnread.getState().seedRoomHasUnread([{ id: 'room-2', has_unread: true }])
+
+        render(<RoomRail rooms={withQuiet} currentUserId="user-1" />)
+
+        await screen.findByText('C')
+        const dots = screen.getAllByLabelText('Unread messages')
+        expect(dots).toHaveLength(1)
+        expect(screen.getByText('Q').closest('a')).toContainElement(dots[0])
+        expect(screen.getByText('C').closest('a')).not.toContainElement(dots[0])
+    })
+
+    it('a live roomHasUnread:false entry overrides a stale has_unread:true prop', async () => {
+        vi.mocked(api.fetchNotifications).mockResolvedValue([])
+        const stale: Room[] = [{ ...rooms[0], has_unread: true }]
+        useUnread.getState().seedRoomHasUnread([{ id: 'room-1', has_unread: false }])
+
+        render(<RoomRail rooms={stale} currentUserId="user-1" />)
 
         await screen.findByText('C')
         expect(screen.queryByLabelText('Unread messages')).not.toBeInTheDocument()

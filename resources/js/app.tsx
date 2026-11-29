@@ -6,10 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { VoiceAudioHost } from '@/components/voice/VoiceAudioHost'
 import { subscribePresence, subscribeRooms } from '@/services/echo'
 import { fetchThemePreference } from '@/services/api'
-import { setOpenRoomId } from '@/services/roomSync'
+import { setOpenRoomId, setOpenScope } from '@/services/roomSync'
 import { applyThemeValues, DEFAULT_PRESET, resolveThemeValues } from '@/services/theme'
-import { useTheme } from '@/stores'
-import type { Room, SharedProps } from '@/types'
+import { useTheme, useUnread } from '@/stores'
+import type { Channel, Conversation, Room, SharedProps } from '@/types'
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -88,6 +88,35 @@ function syncRooms(rooms: Room[], userId: string | null) {
 function syncOpenRoom(props: Record<string, unknown>) {
     const room = props.room as Room | undefined
     setOpenRoomId(room?.id ?? null)
+
+    // Channels/Show carries `channel`, DM/Show carries `conversation` — see
+    // ChannelPageProps/DMPageProps in types/index.ts. Neither page carries
+    // the other's prop, so at most one of these is ever truthy.
+    const channel = props.channel as Channel | undefined
+    const conversation = props.conversation as Conversation | undefined
+    if (channel) setOpenScope('channel', channel.id)
+    else if (conversation) setOpenScope('conversation', conversation.id)
+    else setOpenScope(null, null)
+}
+
+// Seeds useUnread with server truth on every navigation/partial reload that
+// carries it — the shared `conversations` prop (always present) and, when
+// this page happens to be `Channels/Show` (the only page whose `room` prop
+// nests `channels[].unread_count` — see docs/unread-counts.md), that room's
+// channel list. A reload of only ['rooms'] or ['conversations'] still hits
+// this on the next full prop set since Inertia always sends the complete
+// page props, not a diff.
+function syncUnread(props: Record<string, unknown>) {
+    const conversations = (props.conversations as Conversation[] | undefined) ?? []
+    useUnread.getState().seedConversations(conversations.map((c) => ({ id: c.id, unread_count: c.unread_count })))
+
+    const rooms = (props.rooms as Room[] | undefined) ?? []
+    useUnread.getState().seedRoomHasUnread(rooms.map((r) => ({ id: r.id, has_unread: r.has_unread })))
+
+    const room = props.room as (Room & { channels?: Channel[] }) | undefined
+    if (room?.channels) {
+        useUnread.getState().seedChannels(room.channels.map((c) => ({ id: c.id, unread_count: c.unread_count })), room.id)
+    }
 }
 
 router.on('navigate', (event) => {
@@ -97,6 +126,7 @@ router.on('navigate', (event) => {
     syncTheme(userId)
     syncRooms(props.rooms, userId)
     syncOpenRoom(event.detail.page.props as unknown as Record<string, unknown>)
+    syncUnread(event.detail.page.props as unknown as Record<string, unknown>)
 })
 
 createInertiaApp({
@@ -118,6 +148,7 @@ createInertiaApp({
         syncTheme(userId)
         syncRooms(initialProps.rooms, userId)
         syncOpenRoom(props.initialPage.props as unknown as Record<string, unknown>)
+        syncUnread(props.initialPage.props as unknown as Record<string, unknown>)
 
         createRoot(el).render(
             <QueryClientProvider client={queryClient}>

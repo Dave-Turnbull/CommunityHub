@@ -89,19 +89,87 @@ the restricted, see-all-role, and global-administrator cases.
 
 - **`ChannelSidebar`** — an unread channel's name renders `font-semibold text-text-primary`
   and a count badge (capped at `99+`) sits in the shared row wrapper next to the hover `⋯`
-  menu, so every channel type gets it. The active channel never shows one. The count is read
-  from the page's `channels` prop (fresh per navigation), not the `useChannels` store.
-- **`DMSidebar`** — renders the conversation's `unread_count` with the same `99+` cap.
-- **`RoomRail`** — a small dot on a room's icon when its `has_unread` is true.
+  menu, so every channel type gets it. The active channel never shows one. The count reads
+  the live `useUnread` store, falling back to the page's `channels` prop for the one render
+  before `app.tsx` has seeded it (see "Live counts" below) — not the `useChannels` store,
+  which only tracks channel metadata, not unread state.
+- **`DMSidebar`** — renders the conversation's live `useUnread` count (falling back to its
+  `unread_count` prop the same way) with the same `99+` cap.
+- **`RoomRail`** — a dot on a room's icon. Reads `useUnread`'s `roomHasUnread[room.id]`,
+  falling back to the shared `rooms` prop's own `has_unread` field only before that live
+  store entry exists for the room at all (see "Live counts" below for how it's kept
+  current).
 - **`hooks/useMarkRead(scopeType, scopeId)`** — called from `Channels/Show` and `DM/Show`.
   While the page is open it POSTs the read endpoint whenever the scope's newest message in
   `useMessages` changes and the tab is visible (at most once every 2 seconds, trailing edge
-  kept), and once when the tab becomes visible again. Failures are swallowed.
+  kept), and once when the tab becomes visible again. It also optimistically clears the
+  scope in `useUnread` right before sending, so the reading tab's own badge drops
+  immediately rather than waiting for the `.UserStateChanged` 'read' echo below. Failures
+  are swallowed.
+
+## Live counts
+
+`stores/index.ts`'s `useUnread` (`channelUnread`/`conversationUnread`, both
+`Record<id, number>`, plus `channelRoom: Record<channelId, roomId>` and
+`roomHasUnread: Record<roomId, boolean>`) is the live counterpart to the props above —
+it is what the sidebars and the rail dot in "Where it surfaces" actually render. Four
+things keep it current:
+
+- **Seeding** (`seedChannels`/`seedConversations`/`seedRoomHasUnread`) — `app.tsx`'s
+  router `'navigate'` handler (and its `createInertiaApp` `setup()`, for the first load)
+  calls `seedConversations`/`seedRoomHasUnread` on every navigation with the shared
+  `conversations`/`rooms` props (always present), and `seedChannels` when the page's
+  `room` prop nests a `channels` list — true today only for `Channels/Show`, see
+  `Web\ChannelController::show` — passing that room's id too, so `channelRoom` knows
+  which room each seeded channel belongs to and `seededRoomId` records that this room's
+  *complete* channel list is now known. Seeding `channelUnread`/`conversationUnread`/
+  `roomHasUnread` **replaces** the whole map with server truth; a scope missing from the
+  seeded entries drops out entirely. This is also what a partial reload of
+  `['rooms','conversations']` or `['room']` (roomSync.ts) re-triggers, since Inertia
+  always resends the complete prop set, not a diff.
+- **Bumping** (`bump`) — `services/echo.ts`'s `.ChannelActivity` listener (on
+  `subscribeRooms()`'s `room.{id}` channel) and `.ConversationActivity` listener (on
+  `subscribeNotifications()`'s `App.Models.User.{id}` channel) each increment the named
+  scope by one, *unless* that scope is the one currently open — `roomSync.ts`'s
+  `setOpenScope()`/`isOpenScope()` (kept live by `app.tsx` from the page's `channel`/
+  `conversation` prop) is what makes that call. A scope being actively read is left alone
+  because `useMarkRead` is about to mark it read anyway (next bullet). A channel bump also
+  carries the `.ChannelActivity` payload's `room_id`, recording it in `channelRoom` and
+  setting `roomHasUnread[room_id] = true` — this is what lights up the rail dot for a room
+  other than the one currently open.
+- **Clearing** (`clear`) — a `.UserStateChanged` reason `'read'` broadcast (another tab, or
+  the page-load mark-read on a fresh navigation) makes `roomSync.ts`'s
+  `scheduleUserStateSync()` clear the named `scope_type`/`scope_id` in `useUnread`
+  directly — no `router.reload()` involved for the count itself, unlike every other
+  `UserStateChanged` reason. `useMarkRead`'s own `send()` also clears optimistically
+  before its request even resolves, for the reading tab itself. For a channel clear,
+  `useUnread.clear` also zeroes `roomHasUnread[roomId]` itself whenever that room is the
+  one whose full channel list is currently known (`seededRoomId` — always the open room,
+  if any) and every one of its known channels now reads zero; otherwise (a cross-tab read
+  for a room this tab isn't viewing, where only a partial channel list is known)
+  `scheduleUserStateSync` instead schedules the same debounced `['rooms']` reload
+  `scheduleRoomSync` uses, so the server's authoritative `has_unread` reseeds
+  `roomHasUnread` for that room.
+
+Two `ShouldBroadcast` events carry the raw pings: `App\Events\ChannelActivity`
+(`PrivateChannel("room.{roomId}")`, payload `room_id`/`channel_id`) and
+`App\Events\ConversationActivity` (one `PrivateChannel("App.Models.User.{userId}")` per
+participant, payload `conversation_id`). `TextMessageService::send()` broadcasts them only
+on the top-level, Channel-/Conversation-scoped send path — never for a comment
+(`parent_message_id` set) — the same top-level-only rule `channelUnreadCounts`/
+`conversationUnreadCounts` use, so a ping always corresponds to a message that actually
+moves the count. Both are `->toOthers()`; `ConversationActivity` is sent once per
+participant excluding the sender, so the sender's own tab never receives its own ping. The
+payload is a bare id pair — `useUnread.bump` always increments by one rather than trusting
+a carried count.
 
 ## Limitations
 
-Counts are accurate **as of the last navigation**. The client only subscribes to the channel
-it has open, so there is no live increment for a channel (or room, or DM) the user is not
-viewing, and nothing pushes a count to another tab. Reading a channel and navigating clears
-it through the next page's fresh props. Live increments would need a per-user broadcast and
-are deliberately not built.
+The underlying Inertia props are still only accurate **as of the last navigation/reload** —
+`useUnread`'s live bump/clear layer (above) is what covers everything in between for a
+channel's/conversation's sidebar row and a room's rail dot, as long as the tab has an
+active Echo subscription to the relevant `room.{id}`/`App.Models.User.{id}` channel (i.e.
+`app.tsx`'s app-level `subscribeRooms()`/`subscribeNotifications()` are running — see
+`echo.ts`). What it does **not** cover: nothing here pushes a count to another browser
+*process* (a different device, not just a different tab) faster than that device's own
+Echo connection would already deliver the same ping.

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { markChannelRead, markConversationRead } from '@/services/api'
-import { useMessages } from '@/stores'
+import { useMessages, useUnread } from '@/stores'
 
 // At most one mark-read request per window — a busy channel appends many
 // messages a second, and the server only needs the latest "now".
@@ -30,6 +30,10 @@ export function useMarkRead(scopeType: 'channel' | 'conversation', scopeId: stri
         const send = () => {
             timer.current = null
             lastSentAt.current = Date.now()
+            // Optimistic — this tab is the one doing the reading, so there's
+            // no need to wait for the `.UserStateChanged` 'read' echo (see
+            // services/roomSync.ts) to clear its own badge.
+            useUnread.getState().clear(scopeType, scopeId)
             try {
                 const request = scopeType === 'channel' ? markChannelRead(scopeId) : markConversationRead(scopeId)
                 void Promise.resolve(request).catch(() => {})
