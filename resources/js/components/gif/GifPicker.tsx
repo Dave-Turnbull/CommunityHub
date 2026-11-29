@@ -45,12 +45,14 @@ class GifPickerBoundary extends Component<BoundaryProps, BoundaryState> {
 
 interface Props {
     onPicked: (attachment: Attachment) => void
+    /** A custom-list tile has no stored copy — clicking it inserts the raw URL into the composer text instead of attaching. */
+    onInsertText?: (url: string) => void
     /** Called (in addition to the built-in fallback above) if the picker chunk fails to load, or a request inside it fails. */
     onError?: (message: string) => void
     children: ReactNode
 }
 
-export function GifPicker({ onPicked, onError, children }: Props) {
+export function GifPicker({ onPicked, onInsertText, onError, children }: Props) {
     return (
         <Popover
             trigger={children}
@@ -65,7 +67,7 @@ export function GifPicker({ onPicked, onError, children }: Props) {
                         Loading…
                     </div>
                 }>
-                    <Panel onPicked={onPicked} onError={onError} />
+                    <Panel onPicked={onPicked} onInsertText={onInsertText} onError={onError} />
                 </Suspense>
             </GifPickerBoundary>
         </Popover>

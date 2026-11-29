@@ -8,7 +8,7 @@ import { EmojiPicker } from '@/components/emoji/EmojiPicker'
 import { GifPicker } from '@/components/gif/GifPicker'
 import { ReplyPreviewContent } from '@/components/chat/ReplyPreviewContent'
 import { describeApiError } from '@/services/errorMessages'
-import { uploadFile, sendChannelMessage, sendComment, sendConversationMessage } from '@/services/api'
+import { fetchGifCustomUrls, fetchGifFavorites, uploadFile, sendChannelMessage, sendComment, sendConversationMessage } from '@/services/api'
 import { useMessages } from '@/stores'
 import type { Attachment, Message, SharedProps } from '@/types'
 import type { SendPayload } from '@/services/api'
@@ -88,6 +88,11 @@ export function MessageInput({
     // (GifController::send), so they're sent as-is alongside `files`
     // (which still need uploadFile()) rather than re-uploaded.
     const [gifAttachments, setGifAttachments] = useState<Attachment[]>([])
+    // Whether the GIF button should render even when canSendImages is false
+    // — the Favorites/Custom tabs are still useful then (a custom-list
+    // click inserts text, not an attachment), but only once the user
+    // actually has something saved in either.
+    const [hasGifLibrary, setHasGifLibrary] = useState(false)
     const [busy, setBusy] = useState(false)
     const [errors, setErrors] = useState<ComposerError[]>([])
     const areaRef = useRef<HTMLTextAreaElement>(null)
@@ -105,6 +110,13 @@ export function MessageInput({
     }, [mention, mentionables])
 
     const mentionOpen = mentionMatches.length > 0
+
+    useEffect(() => {
+        if (canSendImages) return
+        Promise.all([fetchGifFavorites(), fetchGifCustomUrls()])
+            .then(([favorites, customUrls]) => setHasGifLibrary(favorites.length > 0 || customUrls.length > 0))
+            .catch(() => {})
+    }, [canSendImages])
 
     useEffect(() => {
         if (pendingCaret.current != null && areaRef.current) {
@@ -416,9 +428,10 @@ export function MessageInput({
                                    placeholder:text-text-muted focus:outline-none resize-none leading-relaxed"
                     />
 
-                    {canSendImages && (
+                    {(canSendImages || hasGifLibrary) && (
                         <GifPicker
                             onPicked={(a) => setGifAttachments((prev) => [...prev, a])}
+                            onInsertText={(url) => { setText((t) => (t ? `${t} ${url}` : url)); areaRef.current?.focus() }}
                             onError={(message) => pushError(message)}
                         >
                             <button aria-label="Add a GIF" className="p-3 text-text-muted hover:text-text-primary leading-none">

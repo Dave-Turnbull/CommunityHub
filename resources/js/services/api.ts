@@ -5,6 +5,8 @@ import type {
     Attachment,
     Channel,
     Conversation,
+    GifCustomUrl,
+    GifFavorite,
     GifProviderInfo,
     GifResultPage,
     IceServer,
@@ -215,6 +217,48 @@ export async function sendGif(provider: string, url: string, title?: string): Pr
     return data
 }
 
+// ── GIF favorites — permanent, server-stored copies. See docs/gif-picker.md.
+
+export async function fetchGifFavorites(): Promise<GifFavorite[]> {
+    const { data } = await axios.get('/api/gif-favorites')
+    return data
+}
+
+export async function addGifFavorite(sourceUrl: string, provider?: string | null, title?: string | null): Promise<GifFavorite> {
+    const { data } = await axios.post('/api/gif-favorites', {
+        source_url: sourceUrl,
+        provider: provider ?? undefined,
+        title: title ?? undefined,
+    })
+    return data
+}
+
+export async function removeGifFavorite(id: string): Promise<void> {
+    await axios.delete(`/api/gif-favorites/${id}`)
+}
+
+/** Copies a stored favorite's bytes into a fresh Attachment — works even if its original source is gone. */
+export async function sendGifFavorite(id: string): Promise<Attachment> {
+    const { data } = await axios.post(`/api/gif-favorites/${id}/send`)
+    return data
+}
+
+// ── GIF custom lists — URLs only, nothing fetched/stored server-side.
+
+export async function fetchGifCustomUrls(): Promise<GifCustomUrl[]> {
+    const { data } = await axios.get('/api/gif-custom-urls')
+    return data
+}
+
+export async function addGifCustomUrl(url: string): Promise<GifCustomUrl> {
+    const { data } = await axios.post('/api/gif-custom-urls', { url })
+    return data
+}
+
+export async function removeGifCustomUrl(id: string): Promise<void> {
+    await axios.delete(`/api/gif-custom-urls/${id}`)
+}
+
 // ── Channels ─────────────────────────────────────────────────────────────
 
 export async function createChannel(
@@ -333,6 +377,7 @@ export interface InstanceSettings {
     signup_email_invite_enabled: boolean
     signup_oauth_enabled: boolean
     default_room_id: string | null
+    max_gif_favorites: number
 }
 
 export interface DefaultRoomOption {

@@ -361,6 +361,26 @@ export interface GifResultPage {
     next_cursor: string | null
 }
 
+// A server-stored, permanent favorite — see docs/gif-picker.md's "Favorites".
+export interface GifFavorite {
+    id: string
+    url: string
+    mime_type: string
+    width: number | null
+    height: number | null
+    source_url: string
+    source_provider: string | null
+    title: string | null
+}
+
+// One URL in a user's custom GIF list — nothing is fetched/stored
+// server-side for these, the browser renders `url` directly.
+export interface GifCustomUrl {
+    id: string
+    url: string
+    position: number
+}
+
 export interface ReactionSummary {
     emoji: string
     count: number
