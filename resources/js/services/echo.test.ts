@@ -420,6 +420,41 @@ describe('echo service', () => {
         expect(useUnread.getState().channelUnread['chan-1']).toBeUndefined()
     })
 
+    it('suppresses the bump when the open channel\'s window is attached to the live tail', async () => {
+        roomSync.isOpenScope.mockReturnValue(true)
+        useMessages.getState().setWindow('chan-1', {
+            data: [], has_older: false, older_cursor: null, has_newer: false, newer_cursor: null,
+        })
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+
+        expect(useUnread.getState().channelUnread['chan-1']).toBeUndefined()
+    })
+
+    it('bumps channelUnread for the open channel when its window is detached from the live tail', async () => {
+        roomSync.isOpenScope.mockReturnValue(true)
+        useMessages.getState().setWindow('chan-1', {
+            data: [], has_older: false, older_cursor: null, has_newer: true, newer_cursor: 'msg-9',
+        })
+        const { subscribeRooms } = await import('@/services/echo')
+        subscribeRooms(['room-1'], 'user-1')
+
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+
+        expect(useUnread.getState().channelUnread['chan-1']).toBe(1)
+    })
+
+    it('bumps channelUnread via subscribeNotifications\' own ChannelActivity listener (restricted-channel path)', async () => {
+        const { subscribeNotifications } = await import('@/services/echo')
+        subscribeNotifications('user-1')
+
+        listeners['.ChannelActivity']({ room_id: 'room-1', channel_id: 'chan-1' })
+
+        expect(useUnread.getState().channelUnread['chan-1']).toBe(1)
+    })
+
     it('subscribeRooms returns a cleanup function that leaves every room channel', async () => {
         const { subscribeRooms } = await import('@/services/echo')
 

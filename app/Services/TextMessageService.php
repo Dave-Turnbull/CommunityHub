@@ -247,7 +247,7 @@ class TextMessageService
         broadcast(new MessageSent($message, $scopeType, $this->entity->id))->toOthers();
 
         if ($this->entity instanceof Channel) {
-            broadcast(new ChannelActivity($this->entity->room_id, $this->entity->id))->toOthers();
+            $this->broadcastChannelActivity($this->entity, $user);
 
             $mentionedIds = $this->notifyMentions($this->entity, $message, $user);
             $this->notifyOtherRoomMembers($this->entity, $message, $user, $mentionedIds);
@@ -458,6 +458,36 @@ class TextMessageService
             'replier_name'      => $replier->display_name,
             'preview'           => Str::limit((string) $comment->content, 80),
         ]);
+    }
+
+    /**
+     * Unrestricted channel (no ChannelRoleVisibility rows — see
+     * Channel::isVisibleTo): one ChannelActivity on room.{id}, same as every
+     * member seeing the ping today. Restricted: one per room member who can
+     * actually see the channel, each targeted at that member's own
+     * App.Models.User.{id} channel — a member without visibility must never
+     * receive this on room.{id}, since the sidebar has no way to know it
+     * should discard it.
+     */
+    private function broadcastChannelActivity(Channel $channel, User $sender): void
+    {
+        if ($channel->visibilityRoles()->doesntExist()) {
+            broadcast(new ChannelActivity($channel->room_id, $channel->id))->toOthers();
+
+            return;
+        }
+
+        $recipientIds = $channel->room->members()
+            ->where('user_id', '!=', $sender->id)
+            ->pluck('user_id');
+
+        foreach ($recipientIds as $recipientId) {
+            $recipient = User::find($recipientId);
+
+            if ($recipient && $channel->isVisibleTo($recipient)) {
+                broadcast(new ChannelActivity($channel->room_id, $channel->id, $recipientId));
+            }
+        }
     }
 
     /**

@@ -622,15 +622,20 @@ resources/
                                plus RoomMemberJoined/Left/RoomUpdated/RoomDeleted,
                                which have no client store and instead delegate to
                                roomSync.ts, plus `.ChannelActivity` (bumps `useUnread`'s
-                               channel count unless the channel is the one currently open —
-                               see `isOpenScope()` below and docs/unread-counts.md's "Live
-                               counts"); `subscribeNotifications()`'s private
-                               `App.Models.User.{id}` channel also carries
-                               `.UserStateChanged` — role/visibility/conversation/
-                               read-state changes with no client store, delegated to
-                               roomSync.ts's `scheduleUserStateSync()` — and
-                               `.ConversationActivity` (the `.ChannelActivity` equivalent
-                               for DMs/group conversations)), roomSync.ts
+                               channel count via the shared `bumpChannelActivity()` — see
+                               `isOpenScope()` below and docs/unread-counts.md's "Live
+                               counts" for the open-but-detached-window exception);
+                               `subscribeNotifications()`'s private `App.Models.User.{id}`
+                               channel also carries `.UserStateChanged` —
+                               role/visibility/conversation/read-state changes with no
+                               client store, delegated to roomSync.ts's
+                               `scheduleUserStateSync()` — `.ConversationActivity` (the
+                               `.ChannelActivity` equivalent for DMs/group conversations),
+                               and its own `.ChannelActivity` listener (a
+                               visibility-restricted channel's ping is targeted at this
+                               channel instead of room.{id} — see docs/
+                               unread-counts.md's "Channel visibility inside the query"
+                               and `ChannelActivity::broadcastOn`)), roomSync.ts
                                (debounces/coalesces room/member broadcasts AND
                                non-'read' `.UserStateChanged` events — sharing one
                                pending-keys set/timer, so a mixed burst still coalesces into

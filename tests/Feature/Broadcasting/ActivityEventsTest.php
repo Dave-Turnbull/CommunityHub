@@ -5,12 +5,16 @@ namespace Tests\Feature\Broadcasting;
 use App\Events\ChannelActivity;
 use App\Events\ConversationActivity;
 use App\Models\Channel;
+use App\Models\ChannelRoleVisibility;
 use App\Models\Conversation;
 use App\Models\ConversationParticipant;
 use App\Models\Message;
 use App\Models\Role;
+use App\Models\RoleAssignment;
 use App\Models\Room;
+use App\Models\RoomMember;
 use App\Models\User;
+use App\Support\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -126,5 +130,76 @@ class ActivityEventsTest extends TestCase
             ->assertOk();
 
         Event::assertNotDispatched(ChannelActivity::class);
+    }
+
+    private function memberWithRole(Room $room, ?Permission $permission = null): array
+    {
+        $user = User::factory()->create();
+        RoomMember::factory()->for($room)->for($user)->create();
+
+        $role = Role::factory()->for($room)->create();
+        if ($permission) {
+            $role->grant($permission);
+        }
+        RoleAssignment::factory()->for($role)->for($user)->create();
+
+        return [$user, $role];
+    }
+
+    public function test_sending_in_an_unrestricted_channel_fires_one_room_wide_channel_activity(): void
+    {
+        Event::fake([ChannelActivity::class]);
+
+        $room = Room::factory()->create();
+        $channel = Channel::factory()->for($room)->create();
+        [$sender] = $this->memberWithRole($room, Permission::SendMessages);
+        $this->memberWithRole($room);
+
+        $this->actingAs($sender)
+            ->postJson("/api/channels/{$channel->id}/messages", ['content' => 'Hello!'])
+            ->assertCreated();
+
+        Event::assertDispatched(ChannelActivity::class, fn ($e) => $e->roomId === $room->id
+            && $e->channelId === $channel->id
+            && $e->targetUserId === null);
+        Event::assertDispatchedTimes(ChannelActivity::class, 1);
+    }
+
+    public function test_sending_in_a_restricted_channel_fires_channel_activity_only_to_visible_members(): void
+    {
+        Event::fake([ChannelActivity::class]);
+
+        $room = Room::factory()->create();
+        $channel = Channel::factory()->for($room)->create();
+        [$sender, $senderRole] = $this->memberWithRole($room, Permission::SendMessages);
+        [$visibleUser] = $this->memberWithRole($room);
+        [$hiddenUser] = $this->memberWithRole($room);
+
+        $this->restrictTo($channel, $senderRole);
+        ChannelRoleVisibility::create(['channel_id' => $channel->id, 'role_id' => $this->roleFor($visibleUser, $room)->id]);
+
+        $this->actingAs($sender)
+            ->postJson("/api/channels/{$channel->id}/messages", ['content' => 'Hello!'])
+            ->assertCreated();
+
+        Event::assertDispatched(ChannelActivity::class, fn ($e) => $e->targetUserId === $visibleUser->id
+            && $e->roomId === $room->id
+            && $e->channelId === $channel->id);
+        Event::assertNotDispatched(ChannelActivity::class, fn ($e) => $e->targetUserId === $hiddenUser->id);
+        Event::assertNotDispatched(ChannelActivity::class, fn ($e) => $e->targetUserId === null);
+        Event::assertNotDispatched(ChannelActivity::class, fn ($e) => $e->targetUserId === $sender->id);
+    }
+
+    private function restrictTo(Channel $channel, Role $role): void
+    {
+        ChannelRoleVisibility::create(['channel_id' => $channel->id, 'role_id' => $role->id]);
+    }
+
+    private function roleFor(User $user, Room $room): Role
+    {
+        return RoleAssignment::where('user_id', $user->id)
+            ->whereHas('role', fn ($q) => $q->where('room_id', $room->id))
+            ->first()
+            ->role;
     }
 }

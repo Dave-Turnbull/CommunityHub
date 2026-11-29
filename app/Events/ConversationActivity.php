@@ -4,7 +4,7 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -15,8 +15,14 @@ use Illuminate\Queue\SerializesModels;
  * never fire this — see TextMessageService::send(), which only broadcasts
  * it for the Conversation-scoped send path, matching
  * ReadMarkerService::conversationUnreadCounts' top-level-only counting.
+ *
+ * ShouldBroadcastNow, not the queued ShouldBroadcast most events here use —
+ * see docs/unread-counts.md's "Live counts" for why: a queued broadcast can
+ * land after a reseed computed from a since-committed DB read, double-
+ * counting an already-correct bump. See UserStatusChanged for the same
+ * precedent.
  */
-class ConversationActivity implements ShouldBroadcast
+class ConversationActivity implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 

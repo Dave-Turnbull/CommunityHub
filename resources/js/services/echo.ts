@@ -221,6 +221,28 @@ export function subscribeVoiceCallGuard(
 }
 
 /**
+ * Shared by subscribeRooms()'s room.{id} listener (the unrestricted-channel
+ * path) and subscribeNotifications()'s per-user listener (the
+ * visibility-restricted path, see ChannelActivity's broadcastOn()) — the
+ * same event, the same bump logic, reached by two different channels.
+ *
+ * The open channel is only skipped when its message window is still
+ * attached to the live tail (`!hasNewer` — see stores/index.ts's
+ * MessageWindow): useMarkRead is about to mark it read, and `add()` already
+ * applied the live message to the window, so a bump would double-count. A
+ * detached window (the reader has paged away from the tail) never receives
+ * the live message via `add()` — it's suppressed there too, see
+ * useMessages.add — so the unread signal has to come from here instead, or
+ * it is lost entirely.
+ */
+function bumpChannelActivity(ev: { room_id: string; channel_id: string }): void {
+    if (isOpenScope('channel', ev.channel_id) && !useMessages.getState().windows[ev.channel_id]?.hasNewer) {
+        return
+    }
+    useUnread.getState().bump('channel', ev.channel_id, ev.room_id)
+}
+
+/**
  * Subscribe to every room the user is in — ChannelCreated/ChannelUpdated/
  * ChannelDeleted/ChannelsReordered keep useChannels live for every room's
  * sidebar without a page reload; RoomMemberJoined/Left/RoomUpdated/
@@ -255,13 +277,9 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
             .listen('.RoomDeleted', () => handleRoomDeleted(roomId))
             // Bumps the sidebar badge for a channel the viewer isn't
             // currently reading — see docs/unread-counts.md's "Live
-            // activity pings". The open channel is skipped: useMarkRead
-            // marks it read, which clears the store itself via the
-            // `.UserStateChanged` 'read' path instead.
-            .listen('.ChannelActivity', (ev: { room_id: string; channel_id: string }) => {
-                if (isOpenScope('channel', ev.channel_id)) return
-                useUnread.getState().bump('channel', ev.channel_id, ev.room_id)
-            })
+            // activity pings".
+            .listen('.ChannelActivity', (ev: { room_id: string; channel_id: string }) =>
+                bumpChannelActivity(ev))
     }
 
     return () => { for (const name of names) e.leave(name) }
@@ -288,6 +306,12 @@ export function subscribeNotifications(userId: string): () => void {
             if (isOpenScope('conversation', ev.conversation_id)) return
             useUnread.getState().bump('conversation', ev.conversation_id)
         })
+        // A visibility-restricted channel's ChannelActivity is broadcast
+        // per-member on this private channel instead of room.{id} (see
+        // ChannelActivity::broadcastOn) — same bump logic as
+        // subscribeRooms()'s listener, reused via bumpChannelActivity.
+        .listen('.ChannelActivity', (ev: { room_id: string; channel_id: string }) =>
+            bumpChannelActivity(ev))
 
     return () => e.leave(name)
 }

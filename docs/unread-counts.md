@@ -127,16 +127,23 @@ things keep it current:
   seeded entries drops out entirely. This is also what a partial reload of
   `['rooms','conversations']` or `['room']` (roomSync.ts) re-triggers, since Inertia
   always resends the complete prop set, not a diff.
-- **Bumping** (`bump`) — `services/echo.ts`'s `.ChannelActivity` listener (on
-  `subscribeRooms()`'s `room.{id}` channel) and `.ConversationActivity` listener (on
-  `subscribeNotifications()`'s `App.Models.User.{id}` channel) each increment the named
-  scope by one, *unless* that scope is the one currently open — `roomSync.ts`'s
-  `setOpenScope()`/`isOpenScope()` (kept live by `app.tsx` from the page's `channel`/
-  `conversation` prop) is what makes that call. A scope being actively read is left alone
-  because `useMarkRead` is about to mark it read anyway (next bullet). A channel bump also
-  carries the `.ChannelActivity` payload's `room_id`, recording it in `channelRoom` and
-  setting `roomHasUnread[room_id] = true` — this is what lights up the rail dot for a room
-  other than the one currently open.
+- **Bumping** (`bump`) — `services/echo.ts`'s `.ChannelActivity` listener (on both
+  `subscribeRooms()`'s `room.{id}` channel and `subscribeNotifications()`'s
+  `App.Models.User.{id}` channel — see "Channel visibility" above for why it's on both)
+  and `.ConversationActivity` listener (on `subscribeNotifications()`'s
+  `App.Models.User.{id}` channel) each increment the named scope by one, *unless* that
+  scope is the one currently open AND its `useMessages` window is still attached to the
+  live tail (`!hasNewer` — `roomSync.ts`'s `setOpenScope()`/`isOpenScope()`, kept live by
+  `app.tsx` from the page's `channel`/`conversation` prop, combined with `echo.ts`'s
+  `bumpChannelActivity` reading `useMessages`' window state directly). An open-and-attached
+  scope is left alone because `useMarkRead` is about to mark it read anyway (next bullet)
+  and `useMessages.add` already applied the live message to the window — bumping too would
+  double-count. An open-but-detached scope (the reader has paged away from the tail) never
+  gets the live message via `add()` either (see stores/index.ts's `add`), so skipping the
+  bump there would lose the unread signal entirely; it bumps normally instead. A channel
+  bump also carries the `.ChannelActivity` payload's `room_id`, recording it in
+  `channelRoom` and setting `roomHasUnread[room_id] = true` — this is what lights up the
+  rail dot for a room other than the one currently open.
 - **Clearing** (`clear`) — a `.UserStateChanged` reason `'read'` broadcast (another tab, or
   the page-load mark-read on a fresh navigation) makes `roomSync.ts`'s
   `scheduleUserStateSync()` clear the named `scope_type`/`scope_id` in `useUnread`
@@ -151,17 +158,30 @@ things keep it current:
   `scheduleRoomSync` uses, so the server's authoritative `has_unread` reseeds
   `roomHasUnread` for that room.
 
-Two `ShouldBroadcast` events carry the raw pings: `App\Events\ChannelActivity`
-(`PrivateChannel("room.{roomId}")`, payload `room_id`/`channel_id`) and
-`App\Events\ConversationActivity` (one `PrivateChannel("App.Models.User.{userId}")` per
-participant, payload `conversation_id`). `TextMessageService::send()` broadcasts them only
-on the top-level, Channel-/Conversation-scoped send path — never for a comment
-(`parent_message_id` set) — the same top-level-only rule `channelUnreadCounts`/
-`conversationUnreadCounts` use, so a ping always corresponds to a message that actually
-moves the count. Both are `->toOthers()`; `ConversationActivity` is sent once per
-participant excluding the sender, so the sender's own tab never receives its own ping. The
-payload is a bare id pair — `useUnread.bump` always increments by one rather than trusting
-a carried count.
+Two events carry the raw pings: `App\Events\ChannelActivity` and
+`App\Events\ConversationActivity`. `TextMessageService::send()` broadcasts them only on the
+top-level, Channel-/Conversation-scoped send path — never for a comment (`parent_message_id`
+set) — the same top-level-only rule `channelUnreadCounts`/`conversationUnreadCounts` use, so
+a ping always corresponds to a message that actually moves the count. The payload is a bare
+id pair — `useUnread.bump` always increments by one rather than trusting a carried count.
+
+`ChannelActivity` broadcasts on the channel's `room.{roomId}` (every member, `->toOthers()`)
+when the channel is unrestricted; when it carries `ChannelRoleVisibility` rows, it instead
+broadcasts once per room member who can actually see the channel (`Channel::isVisibleTo`),
+each on that recipient's own `App.Models.User.{userId}` channel — a member without
+visibility must never see the ping on `room.{id}`, since the client has no way to filter it
+back out. `echo.ts` listens for `.ChannelActivity` on both `subscribeRooms()`'s `room.{id}`
+and `subscribeNotifications()`'s `App.Models.User.{id}`, sharing one bump handler
+(`bumpChannelActivity`). `ConversationActivity` is sent once per participant excluding the
+sender, each on their own `App.Models.User.{userId}` channel, so the sender's own tab never
+receives its own ping.
+
+Both events implement `ShouldBroadcastNow` rather than the queued `ShouldBroadcast` most
+events here use: a queued broadcast can land after a client-triggered reseed seeded from a
+since-committed DB read, double-counting an already-correct bump — `ShouldBroadcastNow`
+shrinks that window to near zero. (The window isn't fully eliminated and doesn't need to be:
+every count is also a plain set-based query over the DB, so it self-corrects at the next
+seed regardless.) See `UserStatusChanged` for the same precedent.
 
 ## Limitations
 
