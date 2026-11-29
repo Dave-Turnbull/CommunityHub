@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react'
 import { X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
+import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import type { TabItem } from '@/components/ui/Tabs'
 import { NotificationPreferences } from '@/components/settings/NotificationPreferences'
@@ -95,6 +96,12 @@ export default function SettingsIndex({ user, can_manage_global_roles, can_manag
                                                     onChange={(e) => setData('avatar_url', e.target.value)}
                                                     placeholder="https://…"
                                                     className="w-full bg-third border border-sixth rounded px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-colors duration-100"
+                                                />
+                                                <AvatarUploadControl
+                                                    purpose="user"
+                                                    targetId={user.id}
+                                                    onUploaded={(url) => setData('avatar_url', url)}
+                                                    className="mt-2"
                                                 />
                                             </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { Avatar } from '@/components/ui/Avatar'
+import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
 import { deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
@@ -172,6 +173,15 @@ export function RoomSettingsPanel({
                             setSaved(false)
                         }}
                         className={inputClass}
+                    />
+                    <AvatarUploadControl
+                        purpose="room"
+                        targetId={room.id}
+                        onUploaded={(url) => {
+                            setIconUrl(url)
+                            setSaved(false)
+                        }}
+                        className="mt-2"
                     />
 
                     <div className="flex items-center gap-3 mt-4">

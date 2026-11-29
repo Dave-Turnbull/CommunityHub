@@ -19,6 +19,56 @@ const MIN_SIZE_TO_COMPRESS = 300 * 1024
 const LOSSLESS_TYPE = 'image/png'
 const NATIVE_LOSSY_TYPES = new Set(['image/jpeg', 'image/webp'])
 
+// Avatar crop/export — reuses the same canvas-based decode/draw/encode
+// pipeline as compressImageFile above, but always runs (no size-skip, no
+// mime-skip for gif) since the point here isn't "shrink if worth it", it's
+// "produce exactly one square image of a known size" from a user-chosen
+// crop rectangle. A GIF's animation doesn't survive this any more than it
+// would compressImageFile's — the canvas draw only ever captures one frame,
+// which is the intended "flatten to a static frame" behavior for avatars.
+export const AVATAR_MAX_DIMENSION = 512
+const AVATAR_QUALITY = 0.85
+const AVATAR_MIME = 'image/webp'
+
+export type CropArea = { x: number; y: number; width: number; height: number }
+
+/**
+ * Crops `file` to the pixel rectangle `crop` (in the image's natural
+ * coordinates, as produced by react-easy-crop's onCropComplete), scales it
+ * down to at most AVATAR_MAX_DIMENSION square, and re-encodes as webp.
+ * Throws if the browser can't decode the file or canvas is unavailable —
+ * callers surface that as an upload error rather than silently falling
+ * back, unlike compressImageFile's fail-open behavior, since there's no
+ * "upload the original" fallback that still satisfies "square, bounded
+ * size" for an avatar.
+ */
+export async function cropAndExportAvatar(file: File, crop: CropArea): Promise<File> {
+    const bitmap = await createImageBitmap(file)
+
+    const size = Math.min(AVATAR_MAX_DIMENSION, Math.round(crop.width))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas is unavailable.')
+
+    ctx.drawImage(
+        bitmap,
+        crop.x, crop.y, crop.width, crop.height,
+        0, 0, size, size
+    )
+    bitmap.close()
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, AVATAR_MIME, AVATAR_QUALITY)
+    )
+    if (!blob) throw new Error('Could not encode the cropped image.')
+
+    const name = file.name.replace(/\.[^.]+$/, '') + '.webp'
+    return new File([blob], name, { type: AVATAR_MIME, lastModified: Date.now() })
+}
+
 export async function compressImageFile(file: File): Promise<File> {
     if (!file.type.startsWith('image/') || SKIP_MIME_TYPES.has(file.type)) return file
     if (file.size <= MIN_SIZE_TO_COMPRESS) return file

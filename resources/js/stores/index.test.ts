@@ -594,6 +594,54 @@ describe('useChannels', () => {
 
         expect(useChannels.getState().channels['room-1']).toEqual([makeChannel({ id: 'chan-2' })])
     })
+
+    it('setChannels sorts by position regardless of input order', () => {
+        useChannels.getState().setChannels('room-1', [
+            makeChannel({ id: 'chan-2', position: 1 }),
+            makeChannel({ id: 'chan-1', position: 0 }),
+        ])
+
+        expect(useChannels.getState().channels['room-1'].map((c) => c.id)).toEqual(['chan-1', 'chan-2'])
+    })
+
+    it('addChannel inserts in position order, not appended', () => {
+        useChannels.getState().setChannels('room-1', [makeChannel({ id: 'chan-1', position: 0 })])
+        useChannels.getState().addChannel('room-1', makeChannel({ id: 'chan-0', position: -1 }))
+
+        expect(useChannels.getState().channels['room-1'].map((c) => c.id)).toEqual(['chan-0', 'chan-1'])
+    })
+
+    it('updateChannel re-sorts if the update moves the channel\'s position', () => {
+        useChannels.getState().setChannels('room-1', [
+            makeChannel({ id: 'chan-1', position: 0 }),
+            makeChannel({ id: 'chan-2', position: 1 }),
+        ])
+        useChannels.getState().updateChannel('room-1', makeChannel({ id: 'chan-1', position: 2 }))
+
+        expect(useChannels.getState().channels['room-1'].map((c) => c.id)).toEqual(['chan-2', 'chan-1'])
+    })
+
+    it('reorderChannels applies ChannelsReordered\'s new positions and keeps the list sorted', () => {
+        useChannels.getState().setChannels('room-1', [
+            makeChannel({ id: 'chan-1', position: 0 }),
+            makeChannel({ id: 'chan-2', position: 1 }),
+        ])
+        useChannels.getState().reorderChannels('room-1', [
+            { id: 'chan-1', position: 1 },
+            { id: 'chan-2', position: 0 },
+        ])
+
+        const list = useChannels.getState().channels['room-1']
+        expect(list.map((c) => c.id)).toEqual(['chan-2', 'chan-1'])
+        expect(list.map((c) => c.position)).toEqual([0, 1])
+    })
+
+    it('reorderChannels leaves other rooms untouched', () => {
+        useChannels.getState().setChannels('room-9', [makeChannel({ id: 'other', position: 0 })])
+        useChannels.getState().reorderChannels('room-1', [{ id: 'chan-1', position: 0 }])
+
+        expect(useChannels.getState().channels['room-9']).toEqual([makeChannel({ id: 'other', position: 0 })])
+    })
 })
 
 describe('useTyping', () => {
