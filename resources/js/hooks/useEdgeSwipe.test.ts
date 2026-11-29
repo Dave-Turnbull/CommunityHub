@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { fireEvent } from '@testing-library/dom'
-import { COMMIT, useEdgeSwipe } from '@/hooks/useEdgeSwipe'
+import { AXIS_LOCK, useEdgeSwipe } from '@/hooks/useEdgeSwipe'
+import type { DrawerDragController } from '@/hooks/useDrawerDrag'
 
 function touch(clientX: number, clientY: number, target: EventTarget = document.body) {
     return [{ clientX, clientY, identifier: 0, target }] as unknown as TouchList
@@ -14,44 +15,69 @@ function swipe(points: Array<[number, number]>) {
     }
 }
 
+function mockDrag(): DrawerDragController {
+    return {
+        panelRef: () => {},
+        backdropRef: () => {},
+        mounted: true,
+        beginDrag: vi.fn(),
+        dragBy: vi.fn(),
+        endDrag: vi.fn(),
+    }
+}
+
 function baseCallbacks() {
     return {
         leftOpen: false,
         rightOpen: false,
-        onOpenLeft: vi.fn(),
-        onOpenRight: vi.fn(),
-        onCloseLeft: vi.fn(),
-        onCloseRight: vi.fn(),
+        leftDrag: mockDrag(),
+        rightDrag: mockDrag(),
     }
 }
 
 describe('useEdgeSwipe', () => {
-    it('opens the left drawer on a right-to-left swipe anywhere on screen', () => {
+    it('drags the left drawer open on a right-to-left swipe anywhere on screen', () => {
         const cb = baseCallbacks()
         renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
 
         swipe([
             [400, 100],
-            [385, 100],
-            [400 - COMMIT, 100],
+            [400 - AXIS_LOCK - 1, 100],
+            [370, 100],
         ])
 
-        expect(cb.onOpenLeft).toHaveBeenCalledTimes(1)
-        expect(cb.onOpenRight).not.toHaveBeenCalled()
+        expect(cb.leftDrag.beginDrag).toHaveBeenCalledTimes(1)
+        expect(cb.leftDrag.dragBy).toHaveBeenCalled()
+        expect(cb.rightDrag.beginDrag).not.toHaveBeenCalled()
     })
 
-    it('opens the right drawer on a left-to-right swipe anywhere on screen', () => {
+    it('drags the right drawer open on a left-to-right swipe anywhere on screen', () => {
         const cb = baseCallbacks()
         renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
 
         swipe([
             [400, 100],
-            [415, 100],
-            [400 + COMMIT, 100],
+            [400 + AXIS_LOCK + 1, 100],
+            [430, 100],
         ])
 
-        expect(cb.onOpenRight).toHaveBeenCalledTimes(1)
-        expect(cb.onOpenLeft).not.toHaveBeenCalled()
+        expect(cb.rightDrag.beginDrag).toHaveBeenCalledTimes(1)
+        expect(cb.leftDrag.beginDrag).not.toHaveBeenCalled()
+    })
+
+    it('passes a positive opening delta to the left drawer as it drags further left', () => {
+        const cb = baseCallbacks()
+        renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
+
+        swipe([
+            [400, 100],
+            [400 - AXIS_LOCK - 1, 100],
+            [340, 100],
+        ])
+
+        const calls = (cb.leftDrag.dragBy as ReturnType<typeof vi.fn>).mock.calls
+        const lastCall = calls[calls.length - 1]
+        expect(lastCall?.[0]).toBeGreaterThan(0)
     })
 
     it('abandons the gesture when vertical movement dominates the first 10px', () => {
@@ -61,11 +87,11 @@ describe('useEdgeSwipe', () => {
         swipe([
             [400, 100],
             [402, 130],
-            [400 - COMMIT, 160],
+            [370, 160],
         ])
 
-        expect(cb.onOpenLeft).not.toHaveBeenCalled()
-        expect(cb.onOpenRight).not.toHaveBeenCalled()
+        expect(cb.leftDrag.beginDrag).not.toHaveBeenCalled()
+        expect(cb.rightDrag.beginDrag).not.toHaveBeenCalled()
     })
 
     it('ignores a swipe starting inside a horizontally scrollable element', () => {
@@ -79,53 +105,54 @@ describe('useEdgeSwipe', () => {
         renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
 
         fireEvent.touchStart(strip, { touches: touch(400, 100, strip) })
-        fireEvent.touchMove(strip, { touches: touch(400 - COMMIT, 100, strip) })
+        fireEvent.touchMove(strip, { touches: touch(340, 100, strip) })
 
-        expect(cb.onOpenLeft).not.toHaveBeenCalled()
+        expect(cb.leftDrag.beginDrag).not.toHaveBeenCalled()
         document.body.removeChild(strip)
     })
 
-    it('closes the left drawer on a left-to-right swipe when open', () => {
+    it('drags the left drawer closed on a left-to-right swipe when open', () => {
         const cb = baseCallbacks()
         cb.leftOpen = true
         renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
 
         swipe([
             [400, 100],
-            [415, 100],
-            [400 + COMMIT, 100],
+            [400 + AXIS_LOCK + 1, 100],
+            [430, 100],
         ])
 
-        expect(cb.onCloseLeft).toHaveBeenCalledTimes(1)
-        expect(cb.onOpenRight).not.toHaveBeenCalled()
+        expect(cb.leftDrag.beginDrag).toHaveBeenCalledTimes(1)
+        expect(cb.rightDrag.beginDrag).not.toHaveBeenCalled()
     })
 
-    it('closes the right drawer on a right-to-left swipe when open', () => {
+    it('drags the right drawer closed on a right-to-left swipe when open', () => {
         const cb = baseCallbacks()
         cb.rightOpen = true
         renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
 
         swipe([
             [400, 100],
-            [385, 100],
-            [400 - COMMIT, 100],
+            [400 - AXIS_LOCK - 1, 100],
+            [370, 100],
         ])
 
-        expect(cb.onCloseRight).toHaveBeenCalledTimes(1)
-        expect(cb.onOpenLeft).not.toHaveBeenCalled()
+        expect(cb.rightDrag.beginDrag).toHaveBeenCalledTimes(1)
+        expect(cb.leftDrag.beginDrag).not.toHaveBeenCalled()
     })
 
-    it('does nothing when horizontal travel never reaches the commit threshold', () => {
+    it('calls endDrag on touchend', () => {
         const cb = baseCallbacks()
         renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
 
         swipe([
             [400, 100],
-            [415, 100],
-            [400 + COMMIT - 5, 100],
+            [400 - AXIS_LOCK - 1, 100],
+            [370, 100],
         ])
+        fireEvent.touchEnd(document)
 
-        expect(cb.onOpenRight).not.toHaveBeenCalled()
+        expect(cb.leftDrag.endDrag).toHaveBeenCalledTimes(1)
     })
 
     it('attaches no listeners when disabled', () => {
@@ -147,23 +174,9 @@ describe('useEdgeSwipe', () => {
                 { clientX: 450, clientY: 100, identifier: 1, target: document.body },
             ] as unknown as TouchList,
         })
-        fireEvent.touchMove(document, { touches: touch(400 - COMMIT, 100) })
+        fireEvent.touchMove(document, { touches: touch(370, 100) })
 
-        expect(cb.onOpenLeft).not.toHaveBeenCalled()
-    })
-
-    it('fires only once per gesture even if movement continues', () => {
-        const cb = baseCallbacks()
-        renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
-
-        swipe([
-            [400, 100],
-            [385, 100],
-            [400 - COMMIT, 100],
-            [400 - COMMIT - 40, 100],
-        ])
-
-        expect(cb.onOpenLeft).toHaveBeenCalledTimes(1)
+        expect(cb.leftDrag.beginDrag).not.toHaveBeenCalled()
     })
 
     it('prioritizes closing over opening when a drawer is open', () => {
@@ -174,11 +187,26 @@ describe('useEdgeSwipe', () => {
 
         swipe([
             [400, 100],
-            [415, 100],
-            [400 + COMMIT, 100],
+            [400 + AXIS_LOCK + 1, 100],
+            [430, 100],
         ])
 
-        expect(cb.onCloseLeft).toHaveBeenCalledTimes(1)
-        expect(cb.onOpenRight).not.toHaveBeenCalled()
+        expect(cb.leftDrag.beginDrag).toHaveBeenCalledTimes(1)
+        expect(cb.rightDrag.beginDrag).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when neither drawer open and direction does not match either open candidate', () => {
+        const cb = baseCallbacks()
+        cb.leftOpen = true
+        renderHook(() => useEdgeSwipe({ enabled: true, ...cb }))
+
+        swipe([
+            [400, 100],
+            [400 - AXIS_LOCK - 1, 100],
+            [370, 100],
+        ])
+
+        expect(cb.leftDrag.beginDrag).not.toHaveBeenCalled()
+        expect(cb.rightDrag.beginDrag).not.toHaveBeenCalled()
     })
 })

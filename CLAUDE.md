@@ -439,7 +439,7 @@ resources/
                                inline-vs-drawer responsive behavior — see docs/
                                responsive-layout.md), SidebarToggleButton (the ☰
                                affordance that opens the left sidebar drawer below
-                               `lg` — see docs/responsive-layout.md), RoomRail
+                               `md` — see docs/responsive-layout.md), RoomRail
                                (unread dot from a room's `has_unread`), ChannelSidebar
                                (per-row unread badge from `unread_count` — see docs/
                                unread-counts.md; the "🛡 Roles"/"+ Add

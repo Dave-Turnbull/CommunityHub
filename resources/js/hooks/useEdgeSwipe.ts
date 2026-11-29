@@ -1,24 +1,24 @@
 import { useEffect, useRef } from 'react'
+import type { DrawerDragController } from '@/hooks/useDrawerDrag'
 
-export const COMMIT = 60
 export const AXIS_LOCK = 10
 
 interface UseEdgeSwipeOptions {
     enabled: boolean
     leftOpen: boolean
     rightOpen: boolean
-    onOpenLeft: () => void
-    onOpenRight: () => void
-    onCloseLeft: () => void
-    onCloseRight: () => void
+    leftDrag: DrawerDragController
+    rightDrag: DrawerDragController
 }
+
+type ActiveSide = 'left' | 'right' | null
 
 type GestureState = {
     startX: number
     startY: number
     axisLocked: boolean
     abandoned: boolean
-    consumed: boolean
+    active: ActiveSide
 }
 
 // Edge-anchored opening was tried first and doesn't work on real devices:
@@ -48,18 +48,23 @@ function resolveOpenTarget(dx: number): 'left' | 'right' {
     return dx < 0 ? 'left' : 'right'
 }
 
-export function useEdgeSwipe({
-    enabled,
-    leftOpen,
-    rightOpen,
-    onOpenLeft,
-    onOpenRight,
-    onCloseLeft,
-    onCloseRight,
-}: UseEdgeSwipeOptions) {
+function resolveActiveSide(dx: number, leftOpen: boolean, rightOpen: boolean): ActiveSide {
+    if (leftOpen || rightOpen) {
+        if (dx > 0 && leftOpen) return 'left'
+        if (dx < 0 && rightOpen) return 'right'
+        return null
+    }
+    return resolveOpenTarget(dx)
+}
+
+function openingDelta(side: 'left' | 'right', dx: number): number {
+    return side === 'left' ? -dx : dx
+}
+
+export function useEdgeSwipe({ enabled, leftOpen, rightOpen, leftDrag, rightDrag }: UseEdgeSwipeOptions) {
     const gesture = useRef<GestureState | null>(null)
-    const latest = useRef({ leftOpen, rightOpen, onOpenLeft, onOpenRight, onCloseLeft, onCloseRight })
-    latest.current = { leftOpen, rightOpen, onOpenLeft, onOpenRight, onCloseLeft, onCloseRight }
+    const latest = useRef({ leftOpen, rightOpen, leftDrag, rightDrag })
+    latest.current = { leftOpen, rightOpen, leftDrag, rightDrag }
 
     useEffect(() => {
         if (!enabled) return
@@ -75,14 +80,18 @@ export function useEdgeSwipe({
                 startY: touch.clientY,
                 axisLocked: false,
                 abandoned: false,
-                consumed: false,
+                active: null,
             }
         }
 
+        const controllerFor = (side: 'left' | 'right') =>
+            side === 'left' ? latest.current.leftDrag : latest.current.rightDrag
+
         const handleTouchMove = (e: TouchEvent) => {
             const state = gesture.current
-            if (!state || state.abandoned || state.consumed) return
+            if (!state || state.abandoned) return
             if (e.touches.length !== 1) {
+                if (state.active) controllerFor(state.active).endDrag(e.timeStamp)
                 state.abandoned = true
                 return
             }
@@ -98,32 +107,19 @@ export function useEdgeSwipe({
                     state.abandoned = true
                     return
                 }
+
+                const { leftOpen: isLeftOpen, rightOpen: isRightOpen } = latest.current
+                state.active = resolveActiveSide(dx, isLeftOpen, isRightOpen)
+                if (state.active) controllerFor(state.active).beginDrag()
             }
 
-            if (Math.abs(dx) < COMMIT) return
-
-            const { leftOpen: isLeftOpen, rightOpen: isRightOpen, onOpenLeft: openLeft, onOpenRight: openRight, onCloseLeft: closeLeft, onCloseRight: closeRight } = latest.current
-
-            if (isLeftOpen || isRightOpen) {
-                if (dx > 0 && isLeftOpen) {
-                    closeLeft()
-                    state.consumed = true
-                } else if (dx < 0 && isRightOpen) {
-                    closeRight()
-                    state.consumed = true
-                }
-                return
-            }
-
-            if (resolveOpenTarget(dx) === 'left') {
-                openLeft()
-            } else {
-                openRight()
-            }
-            state.consumed = true
+            if (!state.active) return
+            controllerFor(state.active).dragBy(openingDelta(state.active, dx), e.timeStamp)
         }
 
-        const handleTouchEnd = () => {
+        const handleTouchEnd = (e: TouchEvent) => {
+            const state = gesture.current
+            if (state?.active) controllerFor(state.active).endDrag(e.timeStamp)
             gesture.current = null
         }
 
