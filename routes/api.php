@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChannelFocusController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\GifController;
+use App\Http\Controllers\Api\GifCustomUrlController;
+use App\Http\Controllers\Api\GifFavoriteController;
 use App\Http\Controllers\Api\InstanceSettingsController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NotificationController;
@@ -122,6 +124,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/gifs/{provider}/search', [GifController::class, 'search'])->middleware('throttle:gifs');
     Route::get('/gifs/{provider}/trending', [GifController::class, 'trending'])->middleware('throttle:gifs');
     Route::post('/gifs/{provider}/send', [GifController::class, 'send'])->middleware('throttle:uploads');
+
+    // GIF favorites — server-stored, permanent copies. See docs/gif-picker.md.
+    Route::get('/gif-favorites',    [GifFavoriteController::class, 'index']);
+    Route::post('/gif-favorites',   [GifFavoriteController::class, 'store'])->middleware('throttle:uploads');
+    Route::delete('/gif-favorites/{favorite}', [GifFavoriteController::class, 'destroy']);
+    Route::post('/gif-favorites/{favorite}/send', [GifFavoriteController::class, 'send'])->middleware('throttle:uploads');
+
+    // GIF custom lists — URLs only, nothing fetched/stored server-side.
+    Route::get('/gif-custom-urls',    [GifCustomUrlController::class, 'index']);
+    Route::post('/gif-custom-urls',   [GifCustomUrlController::class, 'store'])->middleware('throttle:gifs');
+    Route::delete('/gif-custom-urls/{gifCustomUrl}', [GifCustomUrlController::class, 'destroy']);
 
     // Room invites
     Route::get('/rooms/{room}/invites',  [RoomInviteController::class, 'index']);

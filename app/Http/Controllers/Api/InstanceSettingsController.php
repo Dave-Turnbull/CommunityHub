@@ -34,6 +34,7 @@ class InstanceSettingsController extends Controller
             'signup_manual_enabled'       => ['required', 'boolean'],
             'signup_email_invite_enabled' => ['required', 'boolean'],
             'signup_oauth_enabled'        => ['required', 'boolean'],
+            'max_gif_favorites'           => ['sometimes', 'integer', 'min:0', 'max:1000'],
         ]);
 
         $settings = InstanceSetting::current();

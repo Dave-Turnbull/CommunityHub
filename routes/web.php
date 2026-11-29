@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\AuthentikController;
 use App\Http\Controllers\Web\ChannelController;
 use App\Http\Controllers\Web\ConversationController;
 use App\Http\Controllers\Web\EmailVerificationController;
+use App\Http\Controllers\Web\GifFavoriteController;
 use App\Http\Controllers\Web\InviteController;
 use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\PasswordResetController;
@@ -71,6 +72,7 @@ Route::middleware(['auth', EnsureEmailIsVerifiedIfRequired::class])->group(funct
     Route::get('/conversations/{conversation}', [ConversationController::class, 'show']);
     Route::get('/messages/{listedMessage}',     [MessageController::class, 'show']);
     Route::get('/attachments/{attachment}',     [AttachmentController::class, 'show'])->name('attachments.show');
+    Route::get('/gif-favorites/{favorite}',     [GifFavoriteController::class, 'show'])->name('gif-favorites.show');
 
     Route::get('/settings',   [SettingsController::class, 'show']);
     Route::patch('/settings', [SettingsController::class, 'update']);

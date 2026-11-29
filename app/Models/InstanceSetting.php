@@ -24,6 +24,7 @@ class InstanceSetting extends Model
         'signup_email_invite_enabled',
         'signup_oauth_enabled',
         'default_room_id',
+        'max_gif_favorites',
     ];
 
     protected function casts(): array
@@ -32,6 +33,7 @@ class InstanceSetting extends Model
             'signup_manual_enabled'       => 'boolean',
             'signup_email_invite_enabled' => 'boolean',
             'signup_oauth_enabled'        => 'boolean',
+            'max_gif_favorites'           => 'integer',
         ];
     }
 
@@ -49,6 +51,14 @@ class InstanceSetting extends Model
             'signup_manual_enabled'       => config('registration.manual_enabled'),
             'signup_email_invite_enabled' => config('registration.email_invite_enabled'),
             'signup_oauth_enabled'        => config('registration.oauth_enabled'),
+            // Also set at the DB layer (see the create_gif_favorites_table
+            // migration) so an already-existing row picks it up too, but
+            // passed explicitly here as well — a freshly create()d model
+            // doesn't see a column's DB-level default until refreshed (see
+            // CLAUDE.md's "Roles & permissions" trap note on exactly this
+            // shape), so relying on the DB default alone would make this
+            // instance read max_gif_favorites as null until the next fetch.
+            'max_gif_favorites'           => 50,
         ]);
     }
 }
