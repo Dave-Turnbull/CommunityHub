@@ -59,6 +59,15 @@ describe('velocityFromSamples', () => {
         const velocity = velocityFromSamples(samples, 200)
         expect(velocity).toBeCloseTo((60 - 40) / (200 - 150), 5)
     })
+
+    it('is zero when every sample is older than the window (finger held still)', () => {
+        const samples = [
+            { t: 0, x: 0 },
+            { t: 30, x: 120 },
+            { t: 60, x: 240 },
+        ]
+        expect(velocityFromSamples(samples, 500)).toBe(0)
+    })
 })
 
 describe('useDrawerDrag', () => {

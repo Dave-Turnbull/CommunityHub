@@ -27,8 +27,9 @@ export function velocityFromSamples(samples: Sample[], now: number): number {
     if (samples.length < 2) return 0
     const windowStart = now - VELOCITY_WINDOW_MS
     const recent = samples.filter((s) => s.t >= windowStart)
-    const first = recent[0] ?? samples[samples.length - 2]
-    const last = samples[samples.length - 1]
+    if (recent.length < 2) return 0
+    const first = recent[0]
+    const last = recent[recent.length - 1]
     const dt = last.t - first.t
     if (dt <= 0) return 0
     return (last.x - first.x) / dt
