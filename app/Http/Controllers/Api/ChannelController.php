@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Events\ChannelCreated;
 use App\Events\ChannelDeleted;
+use App\Events\ChannelsReordered;
 use App\Events\ChannelUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
@@ -227,9 +228,14 @@ class ChannelController extends Controller
             'channel_ids.*' => ['uuid', Rule::exists('channels', 'id')->where('room_id', $room->id)],
         ]);
 
+        $order = [];
+
         foreach (array_values($validated['channel_ids']) as $position => $channelId) {
             Channel::where('id', $channelId)->update(['position' => $position]);
+            $order[] = ['id' => $channelId, 'position' => $position];
         }
+
+        broadcast(new ChannelsReordered($room->id, $order))->toOthers();
 
         return response()->json(['reordered' => true]);
     }

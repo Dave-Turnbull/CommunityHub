@@ -37,7 +37,7 @@ class ChannelController extends Controller
         ));
 
         $members = $room->members()
-            ->with('user:id,username,display_name,avatar_url,status,custom_status')
+            ->with(['user:' . implode(',', RoomMember::USER_COLUMNS)])
             ->get();
 
         // Per-member `can_dm` — whether the member list may offer a "send

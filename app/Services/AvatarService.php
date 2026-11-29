@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\RoomUpdated;
 use App\Models\Avatar;
 use App\Models\Conversation;
 use App\Models\Room;
@@ -42,6 +43,10 @@ class AvatarService
         $previousId = Avatar::idFromUrl($target->{$column});
 
         $target->update([$column => $avatar->url]);
+
+        if ($purpose === 'room') {
+            broadcast(new RoomUpdated($target))->toOthers();
+        }
 
         if ($previousId) {
             $this->deleteIfOwnedBy($previousId, $purpose, $targetId);
