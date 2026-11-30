@@ -30,24 +30,26 @@ class ChannelNotificationPreferenceService
                 'category' => $category,
                 'email'    => $rows[$category]->email ?? null,
                 'in_app'   => $rows[$category]->in_app ?? null,
+                'push'     => $rows[$category]->push ?? null,
             ])
             ->values()
             ->all();
     }
 
     /**
-     * $email/$inApp null means "Default" for that delivery — a true
+     * $email/$inApp/$push null means "Default" for that delivery — a true
      * per-delivery tri-state at this layer (unlike room defaults/the global
-     * row), so one can be null while the other is an explicit override.
-     * Both null deletes the row entirely, keeping the table sparse.
+     * row), so any of the three can be null while the others are an
+     * explicit override. All three null deletes the row entirely, keeping
+     * the table sparse.
      */
-    public function update(User $user, Channel $channel, string $category, ?bool $email, ?bool $inApp): ?ChannelNotificationPreference
+    public function update(User $user, Channel $channel, string $category, ?bool $email, ?bool $inApp, ?bool $push): ?ChannelNotificationPreference
     {
         $this->assertVisible($user, $channel);
 
         abort_unless(in_array($category, ChannelNotificationPreference::CATEGORIES, true), 422, 'Unknown category.');
 
-        if ($email === null && $inApp === null) {
+        if ($email === null && $inApp === null && $push === null) {
             ChannelNotificationPreference::where('user_id', $user->id)
                 ->where('channel_id', $channel->id)
                 ->where('category', $category)
@@ -58,7 +60,7 @@ class ChannelNotificationPreferenceService
 
         return ChannelNotificationPreference::updateOrCreate(
             ['user_id' => $user->id, 'channel_id' => $channel->id, 'category' => $category],
-            ['email' => $email, 'in_app' => $inApp],
+            ['email' => $email, 'in_app' => $inApp, 'push' => $push],
         );
     }
 

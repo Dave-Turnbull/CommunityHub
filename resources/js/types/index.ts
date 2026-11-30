@@ -646,6 +646,7 @@ export interface RoomNotificationDefault {
     category: ChannelScopedNotificationCategory
     email: boolean | null
     in_app: boolean | null
+    push: boolean | null
 }
 
 // A user's own per-channel override for one category — null per delivery
@@ -656,6 +657,7 @@ export interface ChannelNotificationPreference {
     category: ChannelScopedNotificationCategory
     email: boolean | null
     in_app: boolean | null
+    push: boolean | null
 }
 
 // ── Inertia shared props ─────────────────────────────────────────────────

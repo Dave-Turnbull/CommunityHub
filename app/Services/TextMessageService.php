@@ -540,7 +540,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ], $preferences[$recipientId]['in_app']);
+            ], $preferences[$recipientId]['in_app'], $preferences[$recipientId]['push']);
         }
     }
 
@@ -610,7 +610,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ], $preferences[$candidate->id]['in_app']);
+            ], $preferences[$candidate->id]['in_app'], $preferences[$candidate->id]['push']);
         }
 
         return $targetIds;

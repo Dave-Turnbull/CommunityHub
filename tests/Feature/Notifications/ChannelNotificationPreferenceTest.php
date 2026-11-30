@@ -32,8 +32,30 @@ class ChannelNotificationPreferenceTest extends TestCase
         $response = $this->actingAs($user)->getJson("/api/channels/{$channel->id}/notification-preferences");
 
         $response->assertOk();
-        $response->assertJsonFragment(['category' => 'room_message', 'email' => null, 'in_app' => null]);
-        $response->assertJsonFragment(['category' => 'mention', 'email' => null, 'in_app' => null]);
+        $response->assertJsonFragment(['category' => 'room_message', 'email' => null, 'in_app' => null, 'push' => null]);
+        $response->assertJsonFragment(['category' => 'mention', 'email' => null, 'in_app' => null, 'push' => null]);
+    }
+
+    public function test_any_member_can_set_their_own_channel_push_preference(): void
+    {
+        [$channel, $user] = $this->channelWithMember();
+
+        $response = $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
+            'category' => 'room_message',
+            'email'    => null,
+            'in_app'   => null,
+            'push'     => true,
+        ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('channel_notification_preferences', [
+            'user_id'    => $user->id,
+            'channel_id' => $channel->id,
+            'category'   => 'room_message',
+            'email'      => null,
+            'in_app'     => null,
+            'push'       => true,
+        ]);
     }
 
     public function test_a_non_member_cannot_list_channel_preferences(): void
@@ -83,7 +105,7 @@ class ChannelNotificationPreferenceTest extends TestCase
         ]);
     }
 
-    public function test_setting_both_deliveries_to_default_clears_the_row(): void
+    public function test_setting_all_three_deliveries_to_default_clears_the_row(): void
     {
         [$channel, $user] = $this->channelWithMember();
         ChannelNotificationPreference::factory()->create([
@@ -94,10 +116,28 @@ class ChannelNotificationPreferenceTest extends TestCase
             'category' => 'room_message',
             'email'    => null,
             'in_app'   => null,
+            'push'     => null,
         ])->assertOk();
 
         $this->assertDatabaseMissing('channel_notification_preferences', [
             'user_id' => $user->id, 'channel_id' => $channel->id, 'category' => 'room_message',
+        ]);
+    }
+
+    public function test_setting_only_push_keeps_the_row_with_other_deliveries_null(): void
+    {
+        [$channel, $user] = $this->channelWithMember();
+
+        $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
+            'category' => 'room_message',
+            'email'    => null,
+            'in_app'   => null,
+            'push'     => false,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('channel_notification_preferences', [
+            'user_id' => $user->id, 'channel_id' => $channel->id, 'category' => 'room_message',
+            'email' => null, 'in_app' => null, 'push' => false,
         ]);
     }
 

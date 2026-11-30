@@ -121,34 +121,35 @@ lookup every other category uses. Highest precedence first:
 
 1. **The user's own per-channel override** (`ChannelNotificationPreference`,
    `user_id` + `channel_id` + `category`). The one layer with a true
-   per-delivery tri-state: `email`/`in_app` are independently nullable — a
-   stored `null` on either column means "inherit from the layer below",
-   distinct from an explicit `true`/`false`. A row here is never a full
-   category default; it only ever overrides the specific deliveries it has
-   non-null values for.
+   per-delivery tri-state: `email`/`in_app`/`push` are independently
+   nullable — a stored `null` on any of the three columns means "inherit
+   from the layer below", distinct from an explicit `true`/`false`. A row
+   here is never a full category default; it only ever overrides the
+   specific deliveries it has non-null values for.
 2. **The user's own global `NotificationPreference` row** — the same row
    `for()` already reads for every other category.
 3. **The room's default for this category** (`RoomNotificationDefault`,
    `room_id` + `category`). All-or-nothing per category, same shape as
-   `NotificationPreference` — a row sets both `email` and `in_app` together.
+   `NotificationPreference` — a row sets `email`, `in_app`, and `push`
+   together.
 4. **`NotificationPreference::DEFAULTS`** — the hardcoded floor, same as
    always.
 
 `NotificationPreference::forChannel(userId, category, Channel $channel)`
-implements the chain: it starts from `DEFAULTS`, replaces the whole pair with
-the room default if one exists, replaces the whole pair again with the user's
-global row if one exists, then fills in only the non-null fields from the
-channel override. `IN_APP_LOCKED` is reapplied at the end, though in practice
-no channel-scoped category is in that list today.
+implements the chain: it starts from `DEFAULTS`, replaces the whole triple
+with the room default if one exists, replaces the whole triple again with the
+user's global row if one exists, then fills in only the non-null fields from
+the channel override. `IN_APP_LOCKED` is reapplied at the end, though in
+practice no channel-scoped category is in that list today.
 
 Both producers that notify for these categories —
 `TextMessageService::notifyOtherRoomMembers` (`room_message`) and
 `notifyMentions` (`mention`) — call `forChannel()` themselves and pass the
-resolved `in_app` value straight into `Notification::notify()`'s `$inApp`
-parameter, bypassing that method's own internal `for()` lookup (which only
-ever sees the global row, not the channel/room layers). This is the *only*
-reason `notify()` takes that parameter — every other call site passes
-nothing and keeps the original behavior. Focus suppression
+resolved `in_app` and `push` values straight into `Notification::notify()`'s
+`$inApp`/`$push` parameters, bypassing that method's own internal `for()`
+lookup (which only ever sees the global row, not the channel/room layers).
+This is the *only* reason `notify()` takes those parameters — every other
+call site passes nothing and keeps the original behavior. Focus suppression
 (`ChannelFocus::isFocused()`) and the mention-vs-room_message exclusivity
 (see "Producers" above) are both checked first, unchanged — the chain only
 decides preference, not suppression.
@@ -164,8 +165,8 @@ effect.
 **Room defaults and channel overrides are both sparse**, same convention as
 `NotificationPreference` — no row for a `(room, category)` or
 `(user, channel, category)` means "nothing set here, fall through". Setting
-both deliveries of a room default back to "Default" deletes the row; the
-same is true for a channel override. `RoomNotificationDefaultsService`
+all three deliveries of a room default back to "Default" deletes the row;
+the same is true for a channel override. `RoomNotificationDefaultsService`
 and `ChannelNotificationPreferenceService` (`app/Services/`) own all
 reads/writes — `RoomPolicy::manageNotificationDefaults` (same `ManageRoom`
 check as `RoomPolicy::update`) gates the room-default write;
@@ -235,6 +236,16 @@ push-only. This sits inside the same call, after focus suppression has
 already decided whether `notify()` runs at all: a channel-scoped
 notification `ChannelFocus` suppresses never reaches push either, which is
 correct — push is not a separate escalation path around focus suppression.
+
+For most categories, "the resolved preference's `push`" means
+`NotificationPreference::for()`'s plain global-row-or-default lookup, the
+same as `email`/`in_app`. `room_message`/`mention` are the exception: like
+`in_app`, `push` for these two is resolved through the four-layer
+`forChannel()`/`forChannelMany()` chain (see "Preference layers" above —
+`room_notification_defaults.push` is all-or-nothing per category,
+`channel_notification_preferences.push` is independently nullable), and the
+producer passes that resolved value into `notify()`'s `$push` parameter
+rather than letting it fall back to the plain global row.
 
 The job loads every subscription the target user has, sends via
 `Minishlink\WebPush\WebPush` (bound as a singleton in

@@ -254,7 +254,7 @@ app/
                                notifications.md and docs/voice.md; RoomNotificationDefault
                                (a room's default per category, sparse) and
                                ChannelNotificationPreference (a user's own per-channel
-                               override, sparse, independently-nullable email/in_app) —
+                               override, sparse, independently-nullable email/in_app/push) —
                                the two extra layers in NotificationPreference::forChannel's
                                resolution chain, see docs/notifications.md's "Preference
                                layers"; ReadMarker (per-user
@@ -1192,9 +1192,10 @@ short version, by group — read the full entry before touching adjacent code:
      channel-scoped, and `NotificationPreference::for()['email']` if it needs email too.
      A channel-scoped category should resolve through
      `NotificationPreference::forChannel($userId, $category, $channel)` instead of
-     `for()`, and pass the result into `notify()`'s `$inApp` parameter rather than
-     letting `notify()` re-check `for()` itself — see docs/notifications.md's
-     "Preference layers" for why (`room_message`/`mention` are the existing example).
+     `for()`, and pass the result's `in_app`/`push` into `notify()`'s `$inApp`/`$push`
+     parameters rather than letting `notify()` re-check `for()` itself — see
+     docs/notifications.md's "Preference layers" for why (`room_message`/`mention`
+     are the existing example).
 
   On the frontend, add a `{Category}NotificationData` interface in `types/index.ts`
   and a matching arm to the `AppNotification` discriminated union, then a `case` to the

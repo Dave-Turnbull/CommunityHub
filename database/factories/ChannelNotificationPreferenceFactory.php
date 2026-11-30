@@ -17,6 +17,7 @@ class ChannelNotificationPreferenceFactory extends Factory
             'category'   => 'room_message',
             'email'      => null,
             'in_app'     => null,
+            'push'       => null,
         ];
     }
 

@@ -24,6 +24,7 @@ class RoomNotificationDefaultController extends Controller
             'category' => ['required', 'in:'.implode(',', RoomNotificationDefault::CATEGORIES)],
             'email'    => ['nullable', 'boolean'],
             'in_app'   => ['nullable', 'boolean'],
+            'push'     => ['nullable', 'boolean'],
         ]);
 
         $default = $this->defaults->update(
@@ -32,8 +33,9 @@ class RoomNotificationDefaultController extends Controller
             $validated['category'],
             $validated['email'] ?? null,
             $validated['in_app'] ?? null,
+            $validated['push'] ?? null,
         );
 
-        return response()->json($default ?? ['category' => $validated['category'], 'email' => null, 'in_app' => null]);
+        return response()->json($default ?? ['category' => $validated['category'], 'email' => null, 'in_app' => null, 'push' => null]);
     }
 }
