@@ -203,4 +203,94 @@ class NotificationPreferenceTest extends TestCase
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
+
+    // ── forChannelMany() — the batched resolver ─────────────────────────
+
+    public function test_for_channel_many_resolves_each_user_independently_through_every_layer(): void
+    {
+        $channel = $this->channel();
+
+        $channelOverrideUser = User::factory()->create();
+        $globalOverrideUser = User::factory()->create();
+        $roomDefaultUser = User::factory()->create();
+        $hardcodedDefaultUser = User::factory()->create();
+        $inAppLockedUser = User::factory()->create();
+
+        RoomNotificationDefault::factory()->create([
+            'room_id' => $channel->room_id, 'category' => 'room_message', 'email' => true, 'in_app' => true,
+        ]);
+
+        // Falls back to the room default above.
+        // ($roomDefaultUser has no rows of its own.)
+
+        NotificationPreference::factory()->for($globalOverrideUser)->create([
+            'category' => 'room_message', 'email' => false, 'in_app' => false,
+        ]);
+
+        ChannelNotificationPreference::factory()->create([
+            'user_id' => $channelOverrideUser->id, 'channel_id' => $channel->id, 'category' => 'room_message',
+            'email' => null, 'in_app' => true,
+        ]);
+        // The channel override should still beat a global row for the same user.
+        NotificationPreference::factory()->for($channelOverrideUser)->create([
+            'category' => 'room_message', 'email' => false, 'in_app' => false,
+        ]);
+
+        NotificationPreference::factory()->for($inAppLockedUser)->create([
+            'category' => 'direct_message', 'email' => false, 'in_app' => false,
+        ]);
+
+        $results = NotificationPreference::forChannelMany(
+            [
+                $channelOverrideUser->id, $globalOverrideUser->id, $roomDefaultUser->id,
+                $hardcodedDefaultUser->id, $inAppLockedUser->id,
+            ],
+            'room_message',
+            $channel,
+        );
+
+        $this->assertSame(['email' => false, 'in_app' => true], $results[$channelOverrideUser->id]);
+        $this->assertSame(['email' => false, 'in_app' => false], $results[$globalOverrideUser->id]);
+        $this->assertSame(['email' => true, 'in_app' => true], $results[$roomDefaultUser->id]);
+        // Delete the room default and re-resolve the no-rows-at-all user to hit DEFAULTS.
+        RoomNotificationDefault::query()->delete();
+        $hardcodedOnly = NotificationPreference::forChannelMany([$hardcodedDefaultUser->id], 'room_message', $channel);
+        $this->assertSame(NotificationPreference::DEFAULTS['room_message'], $hardcodedOnly[$hardcodedDefaultUser->id]);
+    }
+
+    public function test_for_channel_many_applies_in_app_locked_per_user(): void
+    {
+        $channel = $this->channel();
+        $user = User::factory()->create();
+
+        NotificationPreference::factory()->for($user)->create([
+            'category' => 'direct_message', 'email' => false, 'in_app' => false,
+        ]);
+
+        $results = NotificationPreference::forChannelMany([$user->id], 'direct_message', $channel);
+
+        $this->assertTrue($results[$user->id]['in_app']);
+    }
+
+    public function test_for_channel_many_matches_for_channel_for_a_single_user(): void
+    {
+        $channel = $this->channel();
+        $user = User::factory()->create();
+
+        RoomNotificationDefault::factory()->create([
+            'room_id' => $channel->room_id, 'category' => 'mention', 'email' => true, 'in_app' => true,
+        ]);
+
+        $this->assertSame(
+            NotificationPreference::forChannel($user->id, 'mention', $channel),
+            NotificationPreference::forChannelMany([$user->id], 'mention', $channel)[$user->id]
+        );
+    }
+
+    public function test_for_channel_many_returns_empty_array_for_no_users(): void
+    {
+        $channel = $this->channel();
+
+        $this->assertSame([], NotificationPreference::forChannelMany([], 'room_message', $channel));
+    }
 }

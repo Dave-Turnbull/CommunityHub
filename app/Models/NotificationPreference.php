@@ -78,40 +78,77 @@ class NotificationPreference extends Model
      */
     public static function forChannel(string $userId, string $category, \App\Models\Channel $channel): array
     {
-        $resolved = static::DEFAULTS[$category];
+        return static::forChannelMany([$userId], $category, $channel)[$userId];
+    }
+
+    /**
+     * forChannel(), batched — resolves every $userIds entry's channel-aware
+     * preference in exactly 3 queries total (one RoomNotificationDefault
+     * lookup, loop-invariant since it's the same room for every recipient;
+     * one whereIn on NotificationPreference; one whereIn on
+     * ChannelNotificationPreference) instead of 3 per user. A room with
+     * hundreds of members sending one message would otherwise run 3x that
+     * many queries synchronously in the send path — see
+     * TextMessageService::notifyOtherRoomMembers/notifyMentions, the two
+     * callers that resolve their whole recipient list up front this way.
+     *
+     * @param  array<int, string>  $userIds
+     * @return array<string, array{email: bool, in_app: bool}> keyed by user id
+     */
+    public static function forChannelMany(array $userIds, string $category, \App\Models\Channel $channel): array
+    {
+        if (empty($userIds)) {
+            return [];
+        }
 
         $roomDefault = RoomNotificationDefault::where('room_id', $channel->room_id)
             ->where('category', $category)
             ->first();
 
-        if ($roomDefault) {
-            $resolved = ['email' => $roomDefault->email, 'in_app' => $roomDefault->in_app];
-        }
+        $base = $roomDefault
+            ? ['email' => $roomDefault->email, 'in_app' => $roomDefault->in_app]
+            : static::DEFAULTS[$category];
 
-        $userOverride = static::where('user_id', $userId)->where('category', $category)->first();
+        $userOverrides = static::whereIn('user_id', $userIds)
+            ->where('category', $category)
+            ->get()
+            ->keyBy('user_id');
 
-        if ($userOverride) {
-            $resolved = ['email' => $userOverride->email, 'in_app' => $userOverride->in_app];
-        }
-
-        $channelOverride = ChannelNotificationPreference::where('user_id', $userId)
+        $channelOverrides = ChannelNotificationPreference::whereIn('user_id', $userIds)
             ->where('channel_id', $channel->id)
             ->where('category', $category)
-            ->first();
+            ->get()
+            ->keyBy('user_id');
 
-        if ($channelOverride) {
-            if (! is_null($channelOverride->email)) {
-                $resolved['email'] = $channelOverride->email;
+        $inAppLocked = in_array($category, static::IN_APP_LOCKED, true);
+
+        $results = [];
+
+        foreach ($userIds as $userId) {
+            $resolved = $base;
+
+            $userOverride = $userOverrides->get($userId);
+            if ($userOverride) {
+                $resolved = ['email' => $userOverride->email, 'in_app' => $userOverride->in_app];
             }
-            if (! is_null($channelOverride->in_app)) {
-                $resolved['in_app'] = $channelOverride->in_app;
+
+            $channelOverride = $channelOverrides->get($userId);
+            if ($channelOverride) {
+                if (! is_null($channelOverride->email)) {
+                    $resolved['email'] = $channelOverride->email;
+                }
+                if (! is_null($channelOverride->in_app)) {
+                    $resolved['in_app'] = $channelOverride->in_app;
+                }
             }
+
+            if ($inAppLocked) {
+                $resolved['in_app'] = true;
+            }
+
+            $results[$userId] = $resolved;
         }
 
-        if (in_array($category, static::IN_APP_LOCKED, true)) {
-            $resolved['in_app'] = true;
-        }
-
-        return $resolved;
+        return $results;
     }
 }
