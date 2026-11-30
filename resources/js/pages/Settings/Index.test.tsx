@@ -59,6 +59,8 @@ const props = (
     recentCustomStatuses: [],
     registrationPaths: { manual: true, emailInvite: true, oauth: true },
     authentikEnabled: false,
+    pushEnabled: false,
+    vapidPublicKey: null,
     flash: {},
     user,
     can_manage_global_roles: false,

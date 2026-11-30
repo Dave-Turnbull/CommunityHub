@@ -568,6 +568,17 @@ export async function updateNotificationPreference(
     return data
 }
 
+// ── Push subscriptions ───────────────────────────────────────────────────
+// See services/push.ts for the browser-side subscribe/unsubscribe flow this backs.
+
+export async function createPushSubscription(subscription: PushSubscriptionJSON): Promise<void> {
+    await axios.post('/api/push-subscriptions', subscription)
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<void> {
+    await axios.delete('/api/push-subscriptions', { data: { endpoint } })
+}
+
 // ── Room notification defaults ──────────────────────────────────────────
 
 export async function fetchRoomNotificationDefaults(roomId: string): Promise<RoomNotificationDefault[]> {

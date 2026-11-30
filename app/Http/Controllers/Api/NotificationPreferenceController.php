@@ -23,6 +23,7 @@ class NotificationPreferenceController extends Controller
             'category' => ['required', 'in:'.implode(',', array_keys(NotificationPreference::DEFAULTS))],
             'email'    => ['required', 'boolean'],
             'in_app'   => ['required', 'boolean'],
+            'push'     => ['required', 'boolean'],
         ]);
 
         $preference = $this->settings->updateNotificationPreference(
@@ -30,6 +31,7 @@ class NotificationPreferenceController extends Controller
             $validated['category'],
             $validated['email'],
             $validated['in_app'],
+            $validated['push'],
         );
 
         return response()->json($preference);

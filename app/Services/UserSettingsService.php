@@ -29,7 +29,7 @@ class UserSettingsService
     }
 
     /** @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 if the category's in_app is locked on */
-    public function updateNotificationPreference(User $user, string $category, bool $email, bool $inApp): NotificationPreference
+    public function updateNotificationPreference(User $user, string $category, bool $email, bool $inApp, bool $push): NotificationPreference
     {
         abort_if(
             ! $inApp && in_array($category, NotificationPreference::IN_APP_LOCKED, true),
@@ -39,7 +39,7 @@ class UserSettingsService
 
         return NotificationPreference::updateOrCreate(
             ['user_id' => $user->id, 'category' => $category],
-            ['email' => $email, 'in_app' => $inApp],
+            ['email' => $email, 'in_app' => $inApp, 'push' => $push],
         );
     }
 

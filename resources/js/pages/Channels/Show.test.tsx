@@ -81,6 +81,8 @@ function baseProps(): ChannelPageProps {
         recentCustomStatuses: [],
         registrationPaths: { manual: true, emailInvite: false, oauth: false },
         authentikEnabled: false,
+    pushEnabled: false,
+    vapidPublicKey: null,
         flash: {},
         room,
         channel,

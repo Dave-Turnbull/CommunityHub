@@ -628,6 +628,7 @@ export interface NotificationPreference {
     category: NotificationCategory
     email: boolean
     in_app: boolean
+    push: boolean
 }
 
 // The room-relevant/channel-overridable category set — a strict subset of
@@ -678,6 +679,12 @@ export interface SharedProps {
     // Whether to show a "Log in with Authentik" button — see
     // AuthentikController, docs/auth-and-sso.md.
     authentikEnabled: boolean
+    // Whether web push is configured server-side (VAPID keys set) — gates
+    // NotificationPreferences' device section. vapidPublicKey is null
+    // whenever pushEnabled is false. See docs/notifications.md's "Push
+    // delivery".
+    pushEnabled: boolean
+    vapidPublicKey: string | null
     flash: { success?: string; error?: string }
 }
 

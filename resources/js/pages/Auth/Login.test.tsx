@@ -37,6 +37,8 @@ const props = (
     flash,
     registrationPaths: { manual: true, emailInvite: true, oauth: true, ...overrides },
     authentikEnabled,
+    pushEnabled: false,
+    vapidPublicKey: null,
 })
 
 describe('Auth/Login', () => {

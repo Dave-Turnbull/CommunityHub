@@ -73,9 +73,10 @@ before calling `Notification::notify()`.
 table, not a fully-seeded one — a user with zero rows gets `NotificationPreference::DEFAULTS`
 for every category; a row only exists once they have changed something.
 `NotificationPreference::for($userId, $category)` resolves the effective `{email,
-in_app}` pair (override-or-default) and is what both `Notification::notify()` (gates
-the `in_app` row+broadcast) and `RoomInviteController::store` (gates the `Mail::send`)
-consult. There is no separate "send the email" pathway for other categories yet.
+in_app, push}` triple (override-or-default) and is what `Notification::notify()`
+(gates the `in_app` row+broadcast and the push dispatch — see "Push delivery" below)
+and `RoomInviteController::store` (gates the `Mail::send`) consult. There is no
+separate "send the email" pathway for other categories yet.
 
 API: `GET/PUT /api/notification-preferences` (`NotificationPreferenceController`,
 delegating to `UserSettingsService` — see `docs/service-layer.md`). Frontend panel:
@@ -181,6 +182,73 @@ self-fetching "Notifications" tab (room defaults, shown only with
 `can_manage_notification_defaults`) and Channels/Show's bell button next to
 the lock button (`ChannelNotificationPreferencesPanel`, self-fetching, text
 channels only) for the per-channel override.
+## Push delivery
+
+A third delivery endpoint alongside `email`/`in_app` on `NotificationPreference` —
+`push`, a boolean per category, default `false` everywhere (including
+`direct_message`; unlike `in_app`, push is freely toggleable on every category,
+`NotificationPreference::IN_APP_LOCKED` doesn't apply to it).
+
+### Setup
+
+Push is "configured" exactly when `config('push.enabled')` is true, which
+`config/push.php` derives from the presence of both `VAPID_PUBLIC_KEY` and
+`VAPID_PRIVATE_KEY` env vars (`VAPID_SUBJECT` defaults to
+`mailto:admin@example.com`). Generate a keypair with `php artisan
+push:vapid-keys` and set the two values it prints. Everything fails soft off
+this one flag: `POST /api/push-subscriptions` returns a 503 with a
+user-readable message when push isn't configured (`PushSubscriptionService`
+throws `PushNotConfiguredException`, caught by `PushSubscriptionController`),
+and the frontend's device section (`NotificationPreferences.tsx`) never
+renders at all — gated on the `pushEnabled` Inertia shared prop
+(`HandleInertiaRequests::share()`), which also threads through
+`vapidPublicKey` (null whenever push is disabled) for `pushManager.subscribe()`.
+
+### Subscriptions
+
+`push_subscriptions` (`App\Models\PushSubscription`) stores one row per
+browser subscription: `user_id`, `endpoint` (globally unique, not
+user-scoped), `p256dh`/`auth` (the subscription's encryption keys), and an
+optional `content_encoding`. `PushSubscriptionService::subscribe()` upserts
+on `endpoint` — a browser can reassign the same endpoint to a different user
+(a shared/kiosk device logging in as someone else), so re-subscribing an
+existing endpoint re-owns the row to the new caller rather than erroring.
+`unsubscribe()` only ever deletes the caller's own row for that endpoint.
+
+Frontend: `resources/js/services/push.ts` owns every browser API
+touchpoint — `enablePushOnThisDevice()` registers `public/service-worker.js`,
+requests `Notification` permission, calls `pushManager.subscribe()` (the
+VAPID public key needs `base64UrlToUint8Array()` first — browsers hand back
+base64url, `pushManager.subscribe()` wants a raw `Uint8Array`), and POSTs the
+result; `disablePushOnThisDevice()` unsubscribes and DELETEs. Kept out of
+`NotificationPreferences.tsx` itself so the component stays
+presentation-only.
+
+### Delivery and pruning
+
+`Notification::notify()` dispatches the queued `SendPushNotification` job
+(`ShouldQueue`, runs on the `worker` container — see trap #18 for why a
+worker restart is needed after changing `VAPID_*` env vars) whenever the
+resolved preference's `push` is true and `config('push.enabled')` — a check
+independent of the `in_app` gate right above it, so a category can be
+push-only. This sits inside the same call, after focus suppression has
+already decided whether `notify()` runs at all: a channel-scoped
+notification `ChannelFocus` suppresses never reaches push either, which is
+correct — push is not a separate escalation path around focus suppression.
+
+The job loads every subscription the target user has, sends via
+`Minishlink\WebPush\WebPush` (bound as a singleton in
+`AppServiceProvider::register()`, configured from `config/push.php`'s VAPID
+values — mockable in tests via `app()->instance(WebPush::class, ...)`), and
+deletes any subscription the push service reports expired or gone (a 404/410
+response — `MessageSentReport::isSubscriptionExpired()`). The payload sent to
+the browser is deliberately compact (`Notification::pushPayload()`): category,
+a title/body derived from the same producer data the in-app feed uses, and a
+URL to open — not the full notification `data` array. `public/service-worker.js`
+is a plain, dependency-free script (no build step; Vite/nginx both serve
+`/public` files unchanged) whose `push` handler calls `showNotification()` and
+whose `notificationclick` handler focuses an existing tab on that URL or opens
+a new one.
 
 ## Adding a new category
 

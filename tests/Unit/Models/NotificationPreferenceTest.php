@@ -35,7 +35,7 @@ class NotificationPreferenceTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['email' => false, 'in_app' => false],
+            ['email' => false, 'in_app' => false, 'push' => false],
             NotificationPreference::for($user->id, 'room_invite')
         );
     }
@@ -88,7 +88,7 @@ class NotificationPreferenceTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => true],
+            ['email' => true, 'in_app' => true, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -111,7 +111,7 @@ class NotificationPreferenceTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['email' => false, 'in_app' => false],
+            ['email' => false, 'in_app' => false, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -135,7 +135,7 @@ class NotificationPreferenceTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => true],
+            ['email' => true, 'in_app' => true, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -162,7 +162,7 @@ class NotificationPreferenceTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => false],
+            ['email' => true, 'in_app' => false, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -249,9 +249,9 @@ class NotificationPreferenceTest extends TestCase
             $channel,
         );
 
-        $this->assertSame(['email' => false, 'in_app' => true], $results[$channelOverrideUser->id]);
-        $this->assertSame(['email' => false, 'in_app' => false], $results[$globalOverrideUser->id]);
-        $this->assertSame(['email' => true, 'in_app' => true], $results[$roomDefaultUser->id]);
+        $this->assertSame(['email' => false, 'in_app' => true, 'push' => false], $results[$channelOverrideUser->id]);
+        $this->assertSame(['email' => false, 'in_app' => false, 'push' => false], $results[$globalOverrideUser->id]);
+        $this->assertSame(['email' => true, 'in_app' => true, 'push' => false], $results[$roomDefaultUser->id]);
         // Delete the room default and re-resolve the no-rows-at-all user to hit DEFAULTS.
         RoomNotificationDefault::query()->delete();
         $hardcodedOnly = NotificationPreference::forChannelMany([$hardcodedDefaultUser->id], 'room_message', $channel);

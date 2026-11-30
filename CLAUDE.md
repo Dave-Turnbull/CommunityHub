@@ -1430,3 +1430,7 @@ docs/voice.md's "Production relay"),
 `COMPOSE_FILE` (`docker-compose.yml` in `.env`/`.env.example` — read by Docker Compose
 itself, not Laravel; makes bare `docker compose` use the dev file instead of the
 production `compose.yaml`, see trap #54).
+`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (no default — empty means push notifications
+stay disabled; generate a pair with `php artisan push:vapid-keys`) + `VAPID_SUBJECT`
+(default `mailto:admin@example.com`) — `config/push.php`, see
+`docs/notifications.md`'s "Push delivery".
