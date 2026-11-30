@@ -237,6 +237,40 @@ describe('MessageRow', () => {
         expect(screen.queryByRole('button', { name: '⋯' })).not.toBeInTheDocument()
     })
 
+    it('shows only Delete, not Edit, on another member\'s message when the viewer can manage messages', async () => {
+        render(
+            <MessageRow
+                message={baseMessage}
+                scopeId="chan-1"
+                grouped={false}
+                currentUser={viewer}
+                onReply={vi.fn()} onJumpToMessage={vi.fn()}
+                canManageMessages
+            />
+        )
+
+        await userEvent.click(screen.getByRole('button', { name: '⋯' }))
+        const menu = await screen.findByRole('menu')
+
+        expect(within(menu).getByText('Delete')).toBeInTheDocument()
+        expect(within(menu).queryByText('Edit')).not.toBeInTheDocument()
+    })
+
+    it('does not show the menu on another member\'s message when the viewer cannot manage messages', () => {
+        render(
+            <MessageRow
+                message={baseMessage}
+                scopeId="chan-1"
+                grouped={false}
+                currentUser={viewer}
+                onReply={vi.fn()} onJumpToMessage={vi.fn()}
+                canManageMessages={false}
+            />
+        )
+
+        expect(screen.queryByRole('button', { name: '⋯' })).not.toBeInTheDocument()
+    })
+
     it('shows the edit/delete menu for the viewer\'s own message', () => {
         render(
             <MessageRow

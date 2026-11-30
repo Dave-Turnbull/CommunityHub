@@ -1257,16 +1257,6 @@ mechanism this app doesn't have yet) and deserves its own explicit go-ahead.
   notifyMentions`, see `docs/notifications.md`) — so this item is only the
   per-channel override layer. These sit below the room-level defaults above in the
   same resolution chain: user's channel override → room default → hardcoded default.
-- **Remaining `Permission` cases getting real enforcement.** `ManageMessages`
-  (delete/pin others' messages) and `ManageEmojis` are declared in `App\Support\
-  Permission` but have no `PermissionChecker::can()` call site anywhere yet — see the
-  trap-#24-shaped warning in `docs/roles-and-permissions.md`. `ManageMembers`/
-  `BanMembers` (kick/ban) and `InviteServer` (server invites) now do — see
-  `docs/roles-and-permissions.md`'s "Kick and ban" section for the
-  `Role::effectiveModerationRank`-based comparison a future `ManageMessages`
-  moderation feature should look at before picking its own hierarchy semantics,
-  since it likely wants the peer-eligible `>=` shape, not `RolePolicy::manage`'s
-  role-management one.
 - **Onboarding flow for first-time server owners.** Every user holds the global `Member`
   role by default, and that role is unrestricted (`has_room_permission_ceiling: false`)
   — so as shipped, *every* room is unrestricted and every permission is available to

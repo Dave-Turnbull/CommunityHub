@@ -63,8 +63,10 @@ all), `InviteServer` (`ServerInvitePolicy`/`ServerInviteService` — creating, l
 revoking account-creation invites, see
 [conversations-and-invites.md](conversations-and-invites.md)'s "Server invites"),
 `ManageRoom` (`RoomPolicy::update` — room rename/re-icon, see "Room settings: edit, leave,
-delete" below). `ManageMessages`/`ManageEmojis` are declared for schema stability but are
-currently inert — nothing checks them.
+delete" below), `ManageMessages` (`TextMessageService::destroyMessage` — a non-author
+may delete a channel-scoped message when they hold it and outrank the author, see
+"Kick and ban" below), `ManageEmojis` (`CustomEmojiPolicy`/`CustomEmojiService` —
+a room's custom emoji CRUD, `Api\CustomEmojiController`).
 
 `InviteMembers` was split out of `ManageMembers` (which now means "kick" only) so a
 [room permission ceiling](#room-permission-ceilings) can grant invite rights without
@@ -788,6 +790,11 @@ global Administrator, tying at `INF`, can. `RoomMemberPolicy` compares both side
 `outranks()`'s strict `>` — same-rank peers, e.g. two Members where one holds
 `BanMembers`, may act on one another) and additionally requires the actor hold the
 relevant permission in that room and not be acting on themselves.
+
+`TextMessageService::destroyMessage` reuses this same `effectiveModerationRank(actor)
+>= effectiveModerationRank(author)` comparison for `ManageMessages`, letting a
+non-author delete a channel-scoped message they outrank or tie the author in — see
+"The hierarchy is broader than role management" above.
 
 This is deliberately **not** the same comparison `RolePolicy::manage` uses for role
 management — that policy's Owner-immutability guard

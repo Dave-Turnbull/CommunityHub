@@ -33,6 +33,8 @@ interface Props {
     showLinkPreviews?: boolean
     /** The viewer's own username — see MessageContent. */
     selfUsername?: string
+    /** Forwarded to MessageRow — see its own doc on `canManageMessages`. */
+    canManageMessages?: boolean
 }
 
 const FLASH_DURATION_MS = 2000
@@ -89,7 +91,7 @@ function firstVisibleRow(container: HTMLElement): HTMLElement | null {
 export function MessageList({
     messages, scopeId, currentUser, hasOlder, hasNewer, onLoadOlder, onLoadNewer, jumpToken = 0,
     onReply, onJumpToMessage, scrollTo, emptyState, commentsEnabled = false, maxCommentDepth = null, broadcastScope,
-    memberNames, selfUsername, showLinkPreviews,
+    memberNames, selfUsername, showLinkPreviews, canManageMessages,
 }: Props) {
     const { ref, onScroll, stickToBottom } = useAutoScroll(messages.length, !hasNewer)
     const topSentinel = useRef<HTMLDivElement>(null)
@@ -218,6 +220,7 @@ export function MessageList({
                             memberNames={memberNames}
                             selfUsername={selfUsername}
                             showLinkPreviews={showLinkPreviews}
+                            canManageMessages={canManageMessages}
                         />
                     </div>
                 )
