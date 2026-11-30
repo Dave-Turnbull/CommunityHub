@@ -4,10 +4,15 @@ import { Avatar } from '@/components/ui/Avatar'
 import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
-import { deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
+import { TriStateToggle } from '@/components/notifications/TriStateToggle'
+import {
+    deleteRoom, fetchRoomBans, fetchRoomNotificationDefaults, leaveRoom, unbanRoomMember,
+    updateRoom, updateRoomNotificationDefault,
+} from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
+import { CHANNEL_SCOPED_NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_LABELS } from '@/types'
 import type { TabItem } from '@/components/ui/Tabs'
-import type { Room, RoomBan } from '@/types'
+import type { ChannelScopedNotificationCategory, Room, RoomBan, RoomNotificationDefault } from '@/types'
 
 interface Props {
     room: Room
@@ -16,6 +21,7 @@ interface Props {
     canDeleteRoom: boolean
     canManageRoles: boolean
     canBanMembers: boolean
+    canManageNotificationDefaults: boolean
 }
 
 type Section = 'save' | 'leave' | 'delete'
@@ -95,6 +101,107 @@ function RoomBansSection({ roomId }: { roomId: string }) {
 }
 
 /**
+ * The room's default {email, in_app} per room-relevant category — a middle
+ * layer between NotificationPreference::DEFAULTS and a member's own global
+ * override (see docs/notifications.md's "Preference layers"). Self-fetching
+ * on mount, same shape as RoomBansSection above. Default/On/Off per
+ * delivery; a member's own channel override or global preference still
+ * wins over whatever is set here.
+ */
+function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
+    const [defaults, setDefaults] = useState<RoomNotificationDefault[] | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [savingKey, setSavingKey] = useState<string | null>(null)
+
+    useEffect(() => {
+        let cancelled = false
+
+        fetchRoomNotificationDefaults(roomId)
+            .then((list) => {
+                if (cancelled) return
+                setDefaults(list)
+                setError(null)
+            })
+            .catch((e) => {
+                if (!cancelled) setError(describeApiError(e, 'Loading the room notification defaults'))
+            })
+
+        return () => { cancelled = true }
+    }, [roomId])
+
+    const defaultFor = (category: ChannelScopedNotificationCategory): RoomNotificationDefault =>
+        defaults?.find((d) => d.category === category) ?? { category, email: null, in_app: null }
+
+    const setDelivery = async (category: ChannelScopedNotificationCategory, field: 'email' | 'in_app', value: boolean | null) => {
+        const next = { ...defaultFor(category), [field]: value }
+        const key = `${category}:${field}`
+
+        setSavingKey(key)
+        setError(null)
+        try {
+            const saved = await updateRoomNotificationDefault(roomId, next)
+            setDefaults((current) => {
+                const others = (current ?? []).filter((d) => d.category !== category)
+                return [...others, { category, email: saved.email, in_app: saved.in_app }]
+            })
+        } catch (e) {
+            setError(describeApiError(e, 'Updating the room notification default'))
+        } finally {
+            setSavingKey(null)
+        }
+    }
+
+    if (defaults === null && !error) {
+        return <p className="text-sm text-text-muted">Loading…</p>
+    }
+
+    return (
+        <section>
+            <p className={labelClass}>Notification defaults</p>
+            <p className="text-sm text-text-muted mb-4">
+                Set this room's default notification delivery per category for members who haven't
+                set their own preference. A member's own setting — at the channel level or globally —
+                always takes priority over this.
+            </p>
+
+            {error && <p className="text-xs text-danger mb-3">{error}</p>}
+
+            <div className="bg-second rounded-lg divide-y divide-fifth">
+                <div className="grid grid-cols-[1fr,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                    <span>Category</span>
+                    <span>Email</span>
+                    <span>In-app</span>
+                </div>
+
+                {CHANNEL_SCOPED_NOTIFICATION_CATEGORIES.map((category) => {
+                    const current = defaultFor(category)
+                    const label = NOTIFICATION_CATEGORY_LABELS[category]
+
+                    return (
+                        <div key={category} className="grid grid-cols-[1fr,auto,auto] gap-4 items-center px-4 py-3">
+                            <p className="text-sm font-medium text-text-primary">{label}</p>
+
+                            <TriStateToggle
+                                label={`${label} — Email default`}
+                                value={current.email}
+                                disabled={savingKey === `${category}:email`}
+                                onChange={(value) => void setDelivery(category, 'email', value)}
+                            />
+                            <TriStateToggle
+                                label={`${label} — In-app default`}
+                                value={current.in_app}
+                                disabled={savingKey === `${category}:in_app`}
+                                onChange={(value) => void setDelivery(category, 'in_app', value)}
+                            />
+                        </div>
+                    )
+                })}
+            </div>
+        </section>
+    )
+}
+
+/**
  * The room's settings, rendered inline in Channels/Show's main pane (see
  * ChannelSidebar's settings button / Channels/Show's `mainView` state).
  * Tabbed: "Overview" (name/icon, leave, delete — each section gated by
@@ -103,7 +210,7 @@ function RoomBansSection({ roomId }: { roomId: string }) {
  * ban, respectively.
  */
 export function RoomSettingsPanel({
-    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers,
+    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers, canManageNotificationDefaults,
 }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
@@ -269,6 +376,14 @@ export function RoomSettingsPanel({
 
     if (canBanMembers) {
         tabs.push({ value: 'bans', label: 'Bans', content: <RoomBansSection roomId={room.id} /> })
+    }
+
+    if (canManageNotificationDefaults) {
+        tabs.push({
+            value: 'notifications',
+            label: 'Notifications',
+            content: <RoomNotificationDefaultsSection roomId={room.id} />,
+        })
     }
 
     return (

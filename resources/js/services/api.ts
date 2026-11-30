@@ -4,6 +4,7 @@ import type {
     AppNotification,
     Attachment,
     Channel,
+    ChannelNotificationPreference,
     Conversation,
     GifCustomUrl,
     GifFavorite,
@@ -15,6 +16,7 @@ import type {
     PaginatedMessages,
     PermissionKey,
     Room,
+    RoomNotificationDefault,
     ReactionSummary,
     RecentCustomStatus,
     Role,
@@ -540,6 +542,36 @@ export async function updateNotificationPreference(
     preference: NotificationPreference
 ): Promise<NotificationPreference> {
     const { data } = await axios.put('/api/notification-preferences', preference)
+    return data
+}
+
+// ── Room notification defaults ──────────────────────────────────────────
+
+export async function fetchRoomNotificationDefaults(roomId: string): Promise<RoomNotificationDefault[]> {
+    const { data } = await axios.get(`/api/rooms/${roomId}/notification-defaults`)
+    return data
+}
+
+export async function updateRoomNotificationDefault(
+    roomId: string,
+    payload: RoomNotificationDefault
+): Promise<RoomNotificationDefault> {
+    const { data } = await axios.put(`/api/rooms/${roomId}/notification-defaults`, payload)
+    return data
+}
+
+// ── Channel notification preferences ────────────────────────────────────
+
+export async function fetchChannelNotificationPreferences(channelId: string): Promise<ChannelNotificationPreference[]> {
+    const { data } = await axios.get(`/api/channels/${channelId}/notification-preferences`)
+    return data
+}
+
+export async function updateChannelNotificationPreference(
+    channelId: string,
+    payload: ChannelNotificationPreference
+): Promise<ChannelNotificationPreference> {
+    const { data } = await axios.put(`/api/channels/${channelId}/notification-preferences`, payload)
     return data
 }
 

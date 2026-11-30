@@ -612,6 +612,33 @@ export interface NotificationPreference {
     in_app: boolean
 }
 
+// The room-relevant/channel-overridable category set — a strict subset of
+// NotificationCategory. See RoomNotificationDefault::CATEGORIES/
+// ChannelNotificationPreference::CATEGORIES on the backend.
+export type ChannelScopedNotificationCategory = 'room_message' | 'mention'
+
+export const CHANNEL_SCOPED_NOTIFICATION_CATEGORIES: ChannelScopedNotificationCategory[] = ['room_message', 'mention']
+
+// A room's default for one category — null per delivery means "Default"
+// (no row; falls through to NotificationPreference::DEFAULTS, or a member's
+// own global override, which outranks this layer). See
+// docs/notifications.md's "Preference layers".
+export interface RoomNotificationDefault {
+    category: ChannelScopedNotificationCategory
+    email: boolean | null
+    in_app: boolean | null
+}
+
+// A user's own per-channel override for one category — null per delivery
+// means "inherit from the layer below" (their own global row, then the
+// room default, then DEFAULTS). Unlike RoomNotificationDefault, email and
+// in_app are independently nullable here — a real per-delivery tri-state.
+export interface ChannelNotificationPreference {
+    category: ChannelScopedNotificationCategory
+    email: boolean | null
+    in_app: boolean | null
+}
+
 // ── Inertia shared props ─────────────────────────────────────────────────
 // Which signup paths are currently open — see App\Models\InstanceSetting,
 // HandleInertiaRequests::share(). Gates whether Login.tsx shows a "Register"
@@ -673,6 +700,11 @@ export interface ChannelPageProps extends SharedProps {
     // Each gates a section of RoomSettingsPanel.
     can_manage_room: boolean
     can_delete_room: boolean
+    // Gate::allows('manageNotificationDefaults', $room) — RoomPolicy, same
+    // ManageRoom gate as can_manage_room today, kept separate for the
+    // reason documented on RoomPolicy::manageNotificationDefaults. Gates
+    // RoomSettingsPanel's "Notifications" tab.
+    can_manage_notification_defaults: boolean
 }
 
 export interface DMPageProps extends SharedProps {
