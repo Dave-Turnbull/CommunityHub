@@ -40,6 +40,7 @@ describe('NotificationPreferences', () => {
     })
 
     it('renders every category with its effective toggle state', async () => {
+        pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
 
         render(<NotificationPreferences />)
@@ -89,6 +90,7 @@ describe('NotificationPreferences', () => {
     })
 
     it('flips the push toggle for a category', async () => {
+        pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
         vi.mocked(api.updateNotificationPreference).mockResolvedValue({
             category: 'room_invite', email: true, in_app: true, push: true,
@@ -106,6 +108,7 @@ describe('NotificationPreferences', () => {
     })
 
     it('push is freely toggleable for direct_message, unlike in_app', async () => {
+        pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
         vi.mocked(api.updateNotificationPreference).mockResolvedValue({
             category: 'direct_message', email: false, in_app: true, push: true,
@@ -153,6 +156,33 @@ describe('NotificationPreferences', () => {
             .not.toBeDisabled()
         expect(screen.getByRole('switch', { name: 'In-app notifications for Room Messages' }))
             .not.toBeDisabled()
+    })
+
+    describe('Push column', () => {
+        it('is hidden entirely when push is not configured server-side', async () => {
+            pageProps = { pushEnabled: false, vapidPublicKey: null }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+
+            render(<NotificationPreferences />)
+            await screen.findByText('Room Invites')
+
+            expect(screen.queryByText('Push')).not.toBeInTheDocument()
+            expect(screen.queryByRole('switch', { name: 'Push notifications for Room Invites' })).not.toBeInTheDocument()
+            expect(screen.getByRole('switch', { name: 'Email notifications for Room Invites' })).toBeInTheDocument()
+            expect(screen.queryByText(/apply to all of your devices/)).not.toBeInTheDocument()
+        })
+
+        it('is shown when push is configured server-side', async () => {
+            pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+
+            render(<NotificationPreferences />)
+            await screen.findByText('Room Invites')
+
+            expect(screen.getByText('Push')).toBeInTheDocument()
+            expect(screen.getByRole('switch', { name: 'Push notifications for Room Invites' })).toBeInTheDocument()
+            expect(screen.getByText(/apply to all of your devices/)).toBeInTheDocument()
+        })
     })
 
     describe('device section', () => {

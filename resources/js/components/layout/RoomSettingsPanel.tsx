@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { clsx } from 'clsx'
 import { router } from '@inertiajs/react'
 import { Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
@@ -26,6 +27,7 @@ interface Props {
     canReapplyCeiling: boolean
     canManageEmojis?: boolean
     customEmojis?: CustomEmoji[]
+    pushEnabled: boolean
 }
 
 type Section = 'save' | 'leave' | 'delete' | 'reapplyCeiling'
@@ -113,7 +115,7 @@ function RoomBansSection({ roomId }: { roomId: string }) {
  * wins over whatever is set here. No email column — neither room_message
  * nor mention is email-supported (see NOTIFICATION_EMAIL_SUPPORTED).
  */
-function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
+function RoomNotificationDefaultsSection({ roomId, pushEnabled }: { roomId: string; pushEnabled: boolean }) {
     const [defaults, setDefaults] = useState<RoomNotificationDefault[] | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [savingKey, setSavingKey] = useState<string | null>(null)
@@ -172,10 +174,10 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
             {error && <p className="text-xs text-danger mb-3">{error}</p>}
 
             <div className="bg-second rounded-lg divide-y divide-fifth">
-                <div className="grid grid-cols-[1fr,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                <div className={clsx('grid gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted', pushEnabled ? 'grid-cols-[1fr,auto,auto]' : 'grid-cols-[1fr,auto]')}>
                     <span>Category</span>
                     <span>In-app</span>
-                    <span>Push</span>
+                    {pushEnabled && <span>Push</span>}
                 </div>
 
                 {CHANNEL_SCOPED_NOTIFICATION_CATEGORIES.map((category) => {
@@ -183,7 +185,7 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
                     const label = NOTIFICATION_CATEGORY_LABELS[category]
 
                     return (
-                        <div key={category} className="grid grid-cols-[1fr,auto,auto] gap-4 items-center px-4 py-3">
+                        <div key={category} className={clsx('grid gap-4 items-center px-4 py-3', pushEnabled ? 'grid-cols-[1fr,auto,auto]' : 'grid-cols-[1fr,auto]')}>
                             <p className="text-sm font-medium text-text-primary">{label}</p>
 
                             <TriStateToggle
@@ -192,16 +194,24 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
                                 disabled={savingKey === `${category}:in_app`}
                                 onChange={(value) => void setDelivery(category, 'in_app', value)}
                             />
-                            <TriStateToggle
-                                label={`${label} — Push default`}
-                                value={current.push}
-                                disabled={savingKey === `${category}:push`}
-                                onChange={(value) => void setDelivery(category, 'push', value)}
-                            />
+                            {pushEnabled && (
+                                <TriStateToggle
+                                    label={`${label} — Push default`}
+                                    value={current.push}
+                                    disabled={savingKey === `${category}:push`}
+                                    onChange={(value) => void setDelivery(category, 'push', value)}
+                                />
+                            )}
                         </div>
                     )
                 })}
             </div>
+
+            {pushEnabled && (
+                <p className="text-xs text-text-muted mt-2">
+                    Push applies to every device where you've enabled push notifications.
+                </p>
+            )}
         </section>
     )
 }
@@ -320,7 +330,7 @@ function RoomEmojisSection({ roomId, initial }: { roomId: string; initial: Custo
  */
 export function RoomSettingsPanel({
     room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers, canManageNotificationDefaults,
-    canReapplyCeiling, canManageEmojis, customEmojis,
+    canReapplyCeiling, canManageEmojis, customEmojis, pushEnabled,
 }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
@@ -546,7 +556,7 @@ export function RoomSettingsPanel({
         tabs.push({
             value: 'notifications',
             label: 'Notifications',
-            content: <RoomNotificationDefaultsSection roomId={room.id} />,
+            content: <RoomNotificationDefaultsSection roomId={room.id} pushEnabled={pushEnabled} />,
         })
     }
 

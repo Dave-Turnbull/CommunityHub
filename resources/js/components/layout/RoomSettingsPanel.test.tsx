@@ -37,11 +37,11 @@ const room: Room = {
 
 const member = {
     currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false,
-    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false,
+    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false, pushEnabled: true,
 }
 const owner = {
     currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false,
-    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false,
+    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false, pushEnabled: true,
 }
 
 const axiosError = (status: number, data: object) =>
@@ -406,6 +406,37 @@ describe('RoomSettingsPanel', () => {
             await waitFor(() => expect(api.updateRoomNotificationDefault).toHaveBeenCalledWith('room-1', {
                 category: 'room_message', in_app: null, push: true,
             }))
+        })
+
+        it('hides the Push column entirely when push is not configured server-side', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
+                { category: 'room_message', in_app: null, push: null },
+                { category: 'mention', in_app: null, push: null },
+            ])
+            render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults pushEnabled={false} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+            await screen.findByText('Room Messages')
+
+            expect(screen.queryByText('Push')).not.toBeInTheDocument()
+            expect(screen.queryByRole('radiogroup', { name: 'Room Messages — Push default' })).not.toBeInTheDocument()
+            expect(screen.getByRole('radiogroup', { name: 'Room Messages — In-app default' })).toBeInTheDocument()
+            expect(screen.queryByText(/every device where you've enabled push/)).not.toBeInTheDocument()
+        })
+
+        it('shows the Push column when push is configured server-side', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
+                { category: 'room_message', in_app: null, push: null },
+                { category: 'mention', in_app: null, push: null },
+            ])
+            render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults pushEnabled />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+            await screen.findByText('Room Messages')
+
+            expect(screen.getByText('Push')).toBeInTheDocument()
+            expect(screen.getByRole('radiogroup', { name: 'Room Messages — Push default' })).toBeInTheDocument()
+            expect(screen.getByText(/every device where you've enabled push/)).toBeInTheDocument()
         })
     })
 

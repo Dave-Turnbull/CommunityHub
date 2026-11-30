@@ -23,7 +23,7 @@ describe('ChannelNotificationPreferencesPanel', () => {
             { category: 'mention', in_app: null, push: null },
         ])
 
-        render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={vi.fn()} />)
 
         expect(await screen.findByText('Room Messages')).toBeInTheDocument()
         expect(screen.getByText('Mentions')).toBeInTheDocument()
@@ -36,7 +36,7 @@ describe('ChannelNotificationPreferencesPanel', () => {
             { category: 'mention', in_app: null, push: null },
         ])
 
-        render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={vi.fn()} />)
         await screen.findByText('Room Messages')
 
         const roomMessageInApp = screen.getByRole('radiogroup', { name: 'Room Messages — In-app' })
@@ -56,7 +56,7 @@ describe('ChannelNotificationPreferencesPanel', () => {
             category: 'room_message', in_app: true, push: null,
         })
 
-        render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={vi.fn()} />)
         await screen.findByText('Room Messages')
 
         const group = screen.getByRole('radiogroup', { name: 'Room Messages — In-app' })
@@ -77,7 +77,7 @@ describe('ChannelNotificationPreferencesPanel', () => {
             category: 'room_message', in_app: null, push: true,
         })
 
-        render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={vi.fn()} />)
         await screen.findByText('Room Messages')
 
         const group = screen.getByRole('radiogroup', { name: 'Room Messages — Push' })
@@ -88,10 +88,37 @@ describe('ChannelNotificationPreferencesPanel', () => {
         }))
     })
 
+    it('hides the Push column entirely when push is not configured server-side', async () => {
+        vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
+            { category: 'room_message', in_app: null, push: null },
+            { category: 'mention', in_app: null, push: null },
+        ])
+
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled={false} onClose={vi.fn()} />)
+        await screen.findByText('Room Messages')
+
+        expect(screen.queryByText('Push')).not.toBeInTheDocument()
+        expect(screen.queryByRole('radiogroup', { name: 'Room Messages — Push' })).not.toBeInTheDocument()
+        expect(screen.getByRole('radiogroup', { name: 'Room Messages — In-app' })).toBeInTheDocument()
+        expect(screen.queryByText(/every device where you've enabled push/)).not.toBeInTheDocument()
+    })
+
+    it('shows the push device hint when push is configured server-side', async () => {
+        vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
+            { category: 'room_message', in_app: null, push: null },
+            { category: 'mention', in_app: null, push: null },
+        ])
+
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={vi.fn()} />)
+        await screen.findByText('Room Messages')
+
+        expect(screen.getByText(/every device where you've enabled push/)).toBeInTheDocument()
+    })
+
     it('shows an inline error when the preferences cannot be loaded', async () => {
         vi.mocked(api.fetchChannelNotificationPreferences).mockRejectedValue(axiosError(403, {}))
 
-        render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={vi.fn()} />)
 
         expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
     })
@@ -104,7 +131,7 @@ describe('ChannelNotificationPreferencesPanel', () => {
             { category: 'mention', in_app: null, push: null },
         ])
 
-        render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={onClose} />)
+        render(<ChannelNotificationPreferencesPanel channelId="chan-1" pushEnabled onClose={onClose} />)
         await screen.findByText('Room Messages')
 
         await user.click(screen.getByRole('button', { name: 'Close' }))

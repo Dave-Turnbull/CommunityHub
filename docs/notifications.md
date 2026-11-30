@@ -210,6 +210,22 @@ and the frontend's device section (`NotificationPreferences.tsx`) never
 renders at all — gated on the `pushEnabled` Inertia shared prop
 (`HandleInertiaRequests::share()`), which also threads through
 `vapidPublicKey` (null whenever push is disabled) for `pushManager.subscribe()`.
+The same `pushEnabled` prop also gates the Push column/toggles on every
+per-category notification surface — the global panel
+(`NotificationPreferences.tsx`), a room's notification defaults
+(`RoomSettingsPanel.tsx`'s `RoomNotificationDefaultsSection`), and a user's
+own per-channel override (`ChannelNotificationPreferencesPanel.tsx`) — not
+just the device section; `RoomSettingsPanel`/`Channels/Show.tsx` thread it
+down as a plain prop from their own typed Inertia props rather than each
+calling `usePage()` again. Unlike email's `EMAIL_SUPPORTED` clamp, this is
+visibility-only: there's no backend rejection of a push write once keys are
+set, since stored intent stays valid and deliverable either way. Keep in
+mind the two are different scopes: `NotificationPreference.push` (and the
+room/channel layers above it) is per-user, applying to every device that
+user has subscribed; enrolling a specific browser to actually receive push
+is the separate, per-device "This device" step below. A category's push
+toggle being on says nothing about whether *this* device will see anything
+— that depends on whether this device has run through "This device" too.
 
 ### Subscriptions
 
