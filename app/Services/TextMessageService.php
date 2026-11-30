@@ -10,6 +10,7 @@ use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Notification;
+use App\Models\NotificationPreference;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\ChannelFocus;
@@ -513,6 +514,14 @@ class TextMessageService
             ->where('user_id', '!=', $sender->id)
             ->pluck('user_id');
 
+        // The channel-aware chain (channel override → user's global row →
+        // room default → DEFAULTS) decides both deliveries; email has no
+        // sender yet for this category (see docs/notifications.md), so only
+        // in_app's resolved value is actually acted on below. Resolved for
+        // the whole recipient list up front — 3 queries total regardless of
+        // room size — rather than per recipient inside the loop.
+        $preferences = NotificationPreference::forChannelMany($recipientIds->all(), 'room_message', $channel);
+
         foreach ($recipientIds as $recipientId) {
             if ($excludeIds?->contains($recipientId)) {
                 continue;
@@ -531,7 +540,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $preferences[$recipientId]['in_app']);
         }
     }
 
@@ -559,6 +568,17 @@ class TextMessageService
             ->whereIn('username', $usernames)
             ->where('id', '!=', $sender->id)
             ->get(['id', 'username']);
+
+        // Resolved for the full candidate list up front — see
+        // notifyOtherRoomMembers' matching comment. It's fine if some of
+        // these resolved entries end up unused below (a candidate skipped
+        // for not being a room member, being focused, etc.) — still only 3
+        // queries total, versus 3 per candidate otherwise.
+        $preferences = NotificationPreference::forChannelMany(
+            $candidates->pluck('id')->all(),
+            'mention',
+            $channel,
+        );
 
         $targetIds = collect();
 
@@ -590,7 +610,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $preferences[$candidate->id]['in_app']);
         }
 
         return $targetIds;

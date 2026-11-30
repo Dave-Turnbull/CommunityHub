@@ -92,6 +92,7 @@ class ChannelController extends Controller
             'can_manage_roles'                 => Gate::allows('create', [Role::class, $room]),
             'can_manage_channels'              => Gate::allows('manage', $channel),
             'can_manage_room'                  => Gate::allows('update', $room),
+            'can_manage_notification_defaults' => Gate::allows('manageNotificationDefaults', $room),
             'can_delete_room'                  => Gate::allows('delete', $room),
             'can_reapply_ceiling'              => Gate::allows('reapplyCeiling', $room),
             'can_manage_channel_visibility'    => Gate::allows('manageVisibility', $channel),

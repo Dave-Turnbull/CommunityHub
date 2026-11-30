@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { router } from '@inertiajs/react'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
@@ -21,6 +21,8 @@ vi.mock('@/services/api', () => ({
     createRole: vi.fn(),
     deleteRole: vi.fn(),
     reorderRoles: vi.fn(),
+    fetchRoomNotificationDefaults: vi.fn(),
+    updateRoomNotificationDefault: vi.fn(),
     createCustomEmoji: vi.fn(),
     deleteCustomEmoji: vi.fn(),
 }))
@@ -34,12 +36,12 @@ const room: Room = {
 }
 
 const member = {
-    currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false, canBanMembers: false,
-    canReapplyCeiling: false,
+    currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false,
+    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false,
 }
 const owner = {
-    currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false, canBanMembers: false,
-    canReapplyCeiling: false,
+    currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false,
+    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false,
 }
 
 const axiosError = (status: number, data: object) =>
@@ -350,6 +352,41 @@ describe('RoomSettingsPanel', () => {
             await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
 
             expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
+        })
+
+        it('offers a Notifications tab with canManageNotificationDefaults, fetching only once it is opened', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
+                { category: 'room_message', email: null, in_app: null },
+                { category: 'mention', email: null, in_app: null },
+            ])
+            render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
+
+            expect(api.fetchRoomNotificationDefaults).not.toHaveBeenCalled()
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+
+            expect(await screen.findByText('Room Messages')).toBeInTheDocument()
+            expect(screen.getByText('Mentions')).toBeInTheDocument()
+            expect(api.fetchRoomNotificationDefaults).toHaveBeenCalledWith('room-1')
+        })
+
+        it('saves a room default through the API', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
+                { category: 'room_message', email: null, in_app: null },
+                { category: 'mention', email: null, in_app: null },
+            ])
+            vi.mocked(api.updateRoomNotificationDefault).mockResolvedValue({ category: 'room_message', email: null, in_app: true })
+            render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+            await screen.findByText('Room Messages')
+
+            const group = screen.getByRole('radiogroup', { name: 'Room Messages — In-app default' })
+            await userEvent.click(within(group).getByRole('radio', { name: 'On' }))
+
+            await waitFor(() => expect(api.updateRoomNotificationDefault).toHaveBeenCalledWith('room-1', {
+                category: 'room_message', email: null, in_app: true,
+            }))
         })
     })
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clsx } from 'clsx'
-import { Lock, Mail, Plus, Settings, Users, X } from 'lucide-react'
+import { Bell, Lock, Mail, Plus, Settings, Users, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Head } from '@inertiajs/react'
 import { AppShell } from '@/components/layout/AppShell'
@@ -8,6 +8,7 @@ import { RoomRail } from '@/components/layout/RoomRail'
 import { ChannelSidebar } from '@/components/layout/ChannelSidebar'
 import { MemberList } from '@/components/layout/MemberList'
 import { ChannelPermissionsPanel } from '@/components/layout/ChannelPermissionsPanel'
+import { ChannelNotificationPreferencesPanel } from '@/components/layout/ChannelNotificationPreferencesPanel'
 import { CreateChannelPanel } from '@/components/layout/CreateChannelPanel'
 import { InvitePanel } from '@/components/layout/InvitePanel'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
@@ -27,6 +28,7 @@ const VIEW_LABELS = { 'create-channel': 'Create channel', invite: 'Invite people
 export default function ChannelShow({
     auth, rooms, room, channel: initialChannel, members, messages: initial, highlight_message_id, creatable_channel_types,
     can_manage_roles, can_manage_channels, can_manage_channel_visibility, can_manage_members, can_ban_members, can_manage_room, can_delete_room,
+    can_manage_notification_defaults,
     can_reapply_ceiling,
     can_manage_emojis, custom_emojis,
     recentCustomStatuses,
@@ -34,6 +36,7 @@ export default function ChannelShow({
     const [channel, setChannel] = useState(initialChannel)
     const [mainView, setMainView] = useState<MainView>({ type: 'channel' })
     const [visibilityOpen, setVisibilityOpen] = useState(false)
+    const [notificationsOpen, setNotificationsOpen] = useState(false)
     const headerRef = useRef<HTMLDivElement>(null)
 
     const memberNames = useMemo(() => {
@@ -82,26 +85,31 @@ export default function ChannelShow({
 
     const showChannel = () => setMainView({ type: 'channel' })
 
-    // Click-outside-to-close for the inline visibility panel below — it's a
-    // normal block in the document flow (not a Radix Popover/Portal), so
-    // there's no built-in dismiss-on-outside-click to lean on.
+    // Click-outside-to-close for the inline visibility/notifications panels
+    // below — both are a normal block in the document flow (not a Radix
+    // Popover/Portal), so there's no built-in dismiss-on-outside-click to
+    // lean on.
     useEffect(() => {
-        if (!visibilityOpen) return
+        if (!visibilityOpen && !notificationsOpen) return
 
         const handleClick = (e: MouseEvent) => {
             if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
                 setVisibilityOpen(false)
+                setNotificationsOpen(false)
             }
         }
 
         document.addEventListener('mousedown', handleClick)
         return () => document.removeEventListener('mousedown', handleClick)
-    }, [visibilityOpen])
+    }, [visibilityOpen, notificationsOpen])
 
-    // The visibility panel only has a header to attach to on the 'channel'
-    // view — collapse it when swapping to one of the other mainView panels.
+    // Both panels only have a header to attach to on the 'channel' view —
+    // collapse them when swapping to one of the other mainView panels.
     useEffect(() => {
-        if (mainView.type !== 'channel') setVisibilityOpen(false)
+        if (mainView.type !== 'channel') {
+            setVisibilityOpen(false)
+            setNotificationsOpen(false)
+        }
     }, [mainView.type])
 
     return (
@@ -152,7 +160,10 @@ export default function ChannelShow({
 
                             {canOpenChannelSettings && (
                                 <button
-                                    onClick={() => setVisibilityOpen((open) => !open)}
+                                    onClick={() => {
+                                        setNotificationsOpen(false)
+                                        setVisibilityOpen((open) => !open)
+                                    }}
                                     className={clsx(
                                         'p-1.5 rounded transition-colors duration-100',
                                         visibilityOpen
@@ -162,6 +173,24 @@ export default function ChannelShow({
                                     title="Channel settings"
                                 >
                                     <Lock className="w-4 h-4" />
+                                </button>
+                            )}
+
+                            {isTextCapable && (
+                                <button
+                                    onClick={() => {
+                                        setVisibilityOpen(false)
+                                        setNotificationsOpen((open) => !open)
+                                    }}
+                                    className={clsx(
+                                        'p-1.5 rounded transition-colors duration-100',
+                                        notificationsOpen
+                                            ? 'bg-sixth text-text-primary'
+                                            : 'text-text-muted hover:text-text-primary hover:bg-fifth',
+                                    )}
+                                    title="Notifications for this channel"
+                                >
+                                    <Bell className="w-4 h-4" />
                                 </button>
                             )}
 
@@ -183,6 +212,15 @@ export default function ChannelShow({
                                     canManageChannel={can_manage_channels}
                                     onUpdated={setChannel}
                                     onClose={() => setVisibilityOpen(false)}
+                                />
+                            </div>
+                        )}
+
+                        {notificationsOpen && (
+                            <div className="absolute top-full left-0 right-0 z-20 shadow-lg">
+                                <ChannelNotificationPreferencesPanel
+                                    channelId={channel.id}
+                                    onClose={() => setNotificationsOpen(false)}
                                 />
                             </div>
                         )}
@@ -243,6 +281,7 @@ export default function ChannelShow({
                         canReapplyCeiling={can_reapply_ceiling}
                         canManageRoles={can_manage_roles}
                         canBanMembers={can_ban_members}
+                        canManageNotificationDefaults={can_manage_notification_defaults}
                         canManageEmojis={can_manage_emojis}
                         customEmojis={custom_emojis}
                     />

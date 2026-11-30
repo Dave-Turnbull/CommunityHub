@@ -251,7 +251,13 @@ app/
                                only enforced when EnsureEmailIsVerifiedIfRequired's runtime
                                config check is on, see config/verification.php.
                                NotificationPreference/VoiceDevicePreference — see docs/
-                               notifications.md and docs/voice.md; ReadMarker (per-user
+                               notifications.md and docs/voice.md; RoomNotificationDefault
+                               (a room's default per category, sparse) and
+                               ChannelNotificationPreference (a user's own per-channel
+                               override, sparse, independently-nullable email/in_app) —
+                               the two extra layers in NotificationPreference::forChannel's
+                               resolution chain, see docs/notifications.md's "Preference
+                               layers"; ReadMarker (per-user
                                last-read time per channel/conversation) — see docs/
                                unread-counts.md; Role/RolePermission/
                                RoleAssignment, ChannelRoleVisibility, RoomBan,
@@ -1184,6 +1190,11 @@ short version, by group — read the full entry before touching adjacent code:
   2. *Make it fire:* call `Notification::notify($userId, 'your_category', [...data])`
      at the triggering action, checking `ChannelFocus::isFocused()` first if it's
      channel-scoped, and `NotificationPreference::for()['email']` if it needs email too.
+     A channel-scoped category should resolve through
+     `NotificationPreference::forChannel($userId, $category, $channel)` instead of
+     `for()`, and pass the result into `notify()`'s `$inApp` parameter rather than
+     letting `notify()` re-check `for()` itself — see docs/notifications.md's
+     "Preference layers" for why (`room_message`/`mention` are the existing example).
 
   On the frontend, add a `{Category}NotificationData` interface in `types/index.ts`
   and a matching arm to the `AppNotification` discriminated union, then a `case` to the
@@ -1241,22 +1252,6 @@ mechanism this app doesn't have yet) and deserves its own explicit go-ahead.
   native path), a `push` boolean column (or a normalized per-endpoint table if a third
   endpoint makes the flat-boolean shape awkward), browser permission UX, and a
   service-worker or push-gateway integration this app has none of today.
-- **Room-level notification preference defaults.** A room's owner/host sets the
-  room's default `{email, in_app}` (and eventually `push`) per category for members
-  who haven't overridden it themselves — i.e. a middle layer between
-  `NotificationPreference::DEFAULTS` (hardcoded, global) and a user's own override
-  row. Needs a `room_notification_defaults`-shaped table keyed by `(room_id,
-  category)`, a settings surface scoped to `RoomPolicy` (probably a new policy method,
-  same pattern as `RoomPolicy::invite`), and a resolution order — user override →
-  room default → hardcoded default — added to `NotificationPreference::for()`.
-- **Channel-level notification preference overrides**, per user per channel, with
-  their own category set: `general_message` and `mention`. The mention mechanics
-  themselves exist now — `@username` parsing/rendering (`services/messageFormat.ts`/
-  `MessageContent`), composer autocomplete (`MessageInput`'s `mentionables`), and the
-  focus-suppressed `mention` notification category (`TextMessageService::
-  notifyMentions`, see `docs/notifications.md`) — so this item is only the
-  per-channel override layer. These sit below the room-level defaults above in the
-  same resolution chain: user's channel override → room default → hardcoded default.
 - **Onboarding flow for first-time server owners.** Every user holds the global `Member`
   role by default, and that role is unrestricted (`has_room_permission_ceiling: false`)
   — so as shipped, *every* room is unrestricted and every permission is available to

@@ -112,6 +112,76 @@ draw a badge on the "Messages" icon — the same hook `NotificationFeed` uses, s
 two independently re-fetch/re-subscribe on every page (matches the existing
 presence-subscription redundancy pattern).
 
+## Preference layers
+
+Two channel-scoped categories — `room_message` and `mention` — resolve through
+a four-layer chain instead of the plain global override-or-default `for()`
+lookup every other category uses. Highest precedence first:
+
+1. **The user's own per-channel override** (`ChannelNotificationPreference`,
+   `user_id` + `channel_id` + `category`). The one layer with a true
+   per-delivery tri-state: `email`/`in_app` are independently nullable — a
+   stored `null` on either column means "inherit from the layer below",
+   distinct from an explicit `true`/`false`. A row here is never a full
+   category default; it only ever overrides the specific deliveries it has
+   non-null values for.
+2. **The user's own global `NotificationPreference` row** — the same row
+   `for()` already reads for every other category.
+3. **The room's default for this category** (`RoomNotificationDefault`,
+   `room_id` + `category`). All-or-nothing per category, same shape as
+   `NotificationPreference` — a row sets both `email` and `in_app` together.
+4. **`NotificationPreference::DEFAULTS`** — the hardcoded floor, same as
+   always.
+
+`NotificationPreference::forChannel(userId, category, Channel $channel)`
+implements the chain: it starts from `DEFAULTS`, replaces the whole pair with
+the room default if one exists, replaces the whole pair again with the user's
+global row if one exists, then fills in only the non-null fields from the
+channel override. `IN_APP_LOCKED` is reapplied at the end, though in practice
+no channel-scoped category is in that list today.
+
+Both producers that notify for these categories —
+`TextMessageService::notifyOtherRoomMembers` (`room_message`) and
+`notifyMentions` (`mention`) — call `forChannel()` themselves and pass the
+resolved `in_app` value straight into `Notification::notify()`'s `$inApp`
+parameter, bypassing that method's own internal `for()` lookup (which only
+ever sees the global row, not the channel/room layers). This is the *only*
+reason `notify()` takes that parameter — every other call site passes
+nothing and keeps the original behavior. Focus suppression
+(`ChannelFocus::isFocused()`) and the mention-vs-room_message exclusivity
+(see "Producers" above) are both checked first, unchanged — the chain only
+decides preference, not suppression.
+
+**Email is resolved but not delivered.** `forChannel()` returns a real
+`email` value worked out through the same four layers, but there is still no
+mailer wired up for `room_message`/`mention` (see "Preferences" above — only
+`room_invite` sends mail today). The resolved `email` value exists so the
+stored *intent* is correct and ready for whenever email delivery is added for
+these categories; today only the resolved `in_app` value has any observable
+effect.
+
+**Room defaults and channel overrides are both sparse**, same convention as
+`NotificationPreference` — no row for a `(room, category)` or
+`(user, channel, category)` means "nothing set here, fall through". Setting
+both deliveries of a room default back to "Default" deletes the row; the
+same is true for a channel override. `RoomNotificationDefaultsService`
+and `ChannelNotificationPreferenceService` (`app/Services/`) own all
+reads/writes — `RoomPolicy::manageNotificationDefaults` (same `ManageRoom`
+check as `RoomPolicy::update`) gates the room-default write;
+`ChannelNotificationPreferenceService` gates its own writes/reads directly
+(room membership + `Channel::isVisibleTo()` + `isTextCapable()` — a user may
+only ever set their own rows).
+
+API: `GET/PUT /api/rooms/{room}/notification-defaults`
+(`RoomNotificationDefaultController`) — GET is any room member, PUT needs
+`ManageRoom`. `GET/PUT /api/channels/{channel}/notification-preferences`
+(`ChannelNotificationPreferenceController`) — both for the acting user's own
+rows, any visible-to-them text channel. Frontend: RoomSettingsPanel's
+self-fetching "Notifications" tab (room defaults, shown only with
+`can_manage_notification_defaults`) and Channels/Show's bell button next to
+the lock button (`ChannelNotificationPreferencesPanel`, self-fetching, text
+channels only) for the per-channel override.
+
 ## Adding a new category
 
 See `CLAUDE.md`'s "Adding things" recipe for the full two-halves checklist
