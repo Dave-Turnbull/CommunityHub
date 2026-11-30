@@ -1236,11 +1236,6 @@ mechanism this app doesn't have yet) and deserves its own explicit go-ahead.
   invalidated across sessions when the server has moved on, and eviction policy for
   scopes a user hasn't opened in weeks. See `docs/messages-and-pagination.md`'s
   "Storage drivers" section.
-- **Push notifications** as a third delivery endpoint alongside `email`/`in_app` on
-  `NotificationPreference`. Needs a device-token/subscription model (web push or a
-  native path), a `push` boolean column (or a normalized per-endpoint table if a third
-  endpoint makes the flat-boolean shape awkward), browser permission UX, and a
-  service-worker or push-gateway integration this app has none of today.
 - **Room-level notification preference defaults.** A room's owner/host sets the
   room's default `{email, in_app}` (and eventually `push`) per category for members
   who haven't overridden it themselves — i.e. a middle layer between
@@ -1454,3 +1449,7 @@ docs/voice.md's "Production relay"),
 `COMPOSE_FILE` (`docker-compose.yml` in `.env`/`.env.example` — read by Docker Compose
 itself, not Laravel; makes bare `docker compose` use the dev file instead of the
 production `compose.yaml`, see trap #54).
+`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (no default — empty means push notifications
+stay disabled; generate a pair with `php artisan push:vapid-keys`) + `VAPID_SUBJECT`
+(default `mailto:admin@example.com`) — `config/push.php`, see
+`docs/notifications.md`'s "Push delivery".
