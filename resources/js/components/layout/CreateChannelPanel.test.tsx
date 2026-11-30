@@ -43,7 +43,7 @@ describe('CreateChannelPanel', () => {
 
         expect(screen.queryByRole('button', { name: /announcement/i })).not.toBeInTheDocument()
         expect(screen.queryByText('Moderation')).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /text/i })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /message & reply/i })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /voice/i })).toBeInTheDocument()
     })
 
@@ -62,7 +62,7 @@ describe('CreateChannelPanel', () => {
 
         render(<CreateChannelPanel room={room} creatableTypes={ALL_TYPES} onClose={onClose} onCreated={onCreated} />)
 
-        await user.click(screen.getByRole('button', { name: /text/i }))
+        await user.click(screen.getByRole('button', { name: /message & reply/i }))
         await user.type(screen.getByPlaceholderText('new-channel'), 'new-channel')
         await user.click(screen.getByRole('button', { name: 'Create' }))
 

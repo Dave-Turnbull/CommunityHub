@@ -78,14 +78,14 @@ export function CreateChannelPanel({ room, creatableTypes, onClose, onCreated }:
                                         onClick={() => setType(descriptor.key)}
                                         title={descriptor.description}
                                         className={
-                                            'flex-1 min-w-[72px] flex flex-col items-center gap-1 py-2 rounded border text-sm transition-colors duration-100 ' +
+                                            'flex-1 min-w-[72px] px-2 text-center break-words flex flex-col items-center gap-1 py-2 rounded border text-sm transition-colors duration-100 ' +
                                             (type === descriptor.key
                                                 ? 'border-accent-primary bg-fifth text-text-primary'
                                                 : 'border-sixth text-text-muted hover:text-text-primary')
                                         }
                                     >
                                         <descriptor.icon className="w-5 h-5" />
-                                        {descriptor.key}
+                                        {descriptor.label}
                                     </button>
                                 ))}
                             </div>
