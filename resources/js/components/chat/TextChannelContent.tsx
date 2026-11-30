@@ -7,7 +7,7 @@ import { MessageInput } from '@/components/chat/MessageInput'
 import { TypingIndicator } from '@/components/chat/TypingIndicator'
 import { useChat } from '@/hooks/useChat'
 import { sendTyping } from '@/services/echo'
-import type { Conversation, Message, PaginatedMessages, RoomMember, User } from '@/types'
+import type { Conversation, CustomEmoji, Message, PaginatedMessages, RoomMember, User } from '@/types'
 
 const TYPING_THROTTLE_MS = 3000
 
@@ -56,6 +56,10 @@ interface Props {
     canSendImages?: boolean
     /** Forwarded to MessageList/MessageRow — see MessageRow's own doc on `canManageMessages`. */
     canManageMessages?: boolean
+    /** name → image_url, forwarded to MessageList for `:name:` rendering — see MessageContent. */
+    customEmojiMap?: Map<string, string>
+    /** The room's raw custom emoji list — forwarded to MessageInput/MessageRow's emoji pickers. */
+    customEmojis?: CustomEmoji[]
 }
 
 /**
@@ -69,7 +73,7 @@ interface Props {
 export function TextChannelContent({
     scopeId, scopeType, currentUser, initialMessages, placeholder, emptyState, initialHighlightMessageId, canPost = true,
     commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername, mentionables, canSendImages,
-    canManageMessages,
+    canManageMessages, customEmojiMap, customEmojis,
 }: Props) {
     const [replyTo, setReplyTo] = useState<Message | null>(null)
     // Bumped per jump so MessageList re-pins to the bottom even when two jumps
@@ -157,6 +161,8 @@ export function TextChannelContent({
                 selfUsername={selfUsername}
                 showLinkPreviews={canSendImages ?? true}
                 canManageMessages={canManageMessages}
+                customEmojiMap={customEmojiMap}
+                customEmojis={customEmojis}
             />
 
             <TypingIndicator scopeId={scopeId} currentUserId={currentUser.id} resolveName={resolveTypingName} />
@@ -173,6 +179,7 @@ export function TextChannelContent({
                     onTyping={announceTyping}
                     mentionables={mentionables}
                     canSendImages={canSendImages}
+                    customEmojis={customEmojis}
                 />
             ) : (
                 // No composer at all when the viewer can't post — but the

@@ -8,7 +8,7 @@ import { CommentThread } from '@/components/chat/CommentThread'
 import { VoteControl } from '@/components/messages/VoteControl'
 import { fetchChannelMessages, fetchComments, fetchTopPosts } from '@/services/api'
 import type { TopSortPeriod } from '@/services/api'
-import type { Channel, Message, PaginatedMessages, User, VoteSummary } from '@/types'
+import type { Channel, CustomEmoji, Message, PaginatedMessages, User, VoteSummary } from '@/types'
 import { MessageContent } from '@/components/chat/MessageContent'
 import { DeletedPlaceholder } from '@/components/chat/DeletedPlaceholder'
 
@@ -18,6 +18,8 @@ interface Props {
     memberNames?: Record<string, string>
     selfUsername?: string
     mentionables?: { username: string; displayName: string }[]
+    customEmojiMap?: Map<string, string>
+    customEmojis?: CustomEmoji[]
 }
 
 const PERIODS: { value: TopSortPeriod; label: string }[] = [
@@ -39,7 +41,7 @@ const fullTime = (iso: string) =>
  * text channel uses); 'top' switches to the score-ranked, timeframe-filtered
  * offset contract (see services/api.ts's fetchTopPosts).
  */
-export function ForumChannelContent({ channel, currentUser, memberNames, selfUsername, mentionables }: Props) {
+export function ForumChannelContent({ channel, currentUser, memberNames, selfUsername, mentionables, customEmojiMap, customEmojis }: Props) {
     const [sort, setSort] = useState<'new' | 'top'>('new')
     const [period, setPeriod] = useState<TopSortPeriod>('day')
     const [posts, setPosts] = useState<Message[]>([])
@@ -74,6 +76,8 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                 memberNames={memberNames}
                 selfUsername={selfUsername}
                 mentionables={mentionables}
+                customEmojiMap={customEmojiMap}
+                customEmojis={customEmojis}
             />
         )
     }
@@ -135,6 +139,7 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                             setComposing(false)
                         }}
                         mentionables={mentionables}
+                        customEmojis={customEmojis}
                     />
                 </div>
             )}
@@ -200,6 +205,8 @@ function PostDetail({
     memberNames,
     selfUsername,
     mentionables,
+    customEmojiMap,
+    customEmojis,
 }: {
     channel: Channel
     post: Message
@@ -209,6 +216,8 @@ function PostDetail({
     memberNames?: Record<string, string>
     selfUsername?: string
     mentionables?: { username: string; displayName: string }[]
+    customEmojiMap?: Map<string, string>
+    customEmojis?: CustomEmoji[]
 }) {
     const [commentsInitial, setCommentsInitial] = useState<PaginatedMessages | null>(null)
 
@@ -241,7 +250,7 @@ function PostDetail({
                         <>
                             {post.title && <h2 className="text-lg font-semibold text-text-primary mb-1">{post.title}</h2>}
                             <div className="text-text-primary leading-relaxed whitespace-pre-wrap break-words">
-                                <MessageContent content={post.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} />
+                                <MessageContent content={post.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} customEmojis={customEmojiMap} />
                             </div>
                             {!!post.attachments?.length && <MessageAttachments attachments={post.attachments} />}
                         </>
@@ -262,6 +271,8 @@ function PostDetail({
                         memberNames={memberNames}
                         selfUsername={selfUsername}
                         mentionables={mentionables}
+                        customEmojiMap={customEmojiMap}
+                        customEmojis={customEmojis}
                     />
                 )}
             </div>

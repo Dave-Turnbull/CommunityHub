@@ -1,6 +1,7 @@
-import { Component, lazy, Suspense } from 'react'
+import { Component, lazy, Suspense, useMemo } from 'react'
 import { Popover } from '@/components/ui/Popover'
 import type { ReactNode } from 'react'
+import type { CustomEmoji } from '@/types'
 
 // Lazy — the emoji data is ~1 MB, no reason to ship it in the main bundle
 const Picker = lazy(() => import('emoji-picker-react'))
@@ -48,9 +49,21 @@ interface Props {
     /** Called (in addition to the built-in fallback above) if the picker chunk fails to load. */
     onError?: () => void
     children: ReactNode
+    /**
+     * The room's custom emojis (see docs/message-formatting.md's `:name:`
+     * token) — mapped into the underlying library's own custom-emoji shape
+     * and rendered in a "Custom" category. Undefined outside a room scope
+     * (DMs), where the picker shows only the library's built-in emoji.
+     */
+    customEmojis?: CustomEmoji[]
 }
 
-export function EmojiPicker({ onSelect, onError, children }: Props) {
+export function EmojiPicker({ onSelect, onError, children, customEmojis }: Props) {
+    const libraryCustomEmojis = useMemo(
+        () => customEmojis?.map((e) => ({ id: e.name, names: [e.name], imgUrl: e.image_url })),
+        [customEmojis],
+    )
+
     return (
         <Popover
             trigger={children}
@@ -69,7 +82,8 @@ export function EmojiPicker({ onSelect, onError, children }: Props) {
                         theme={'dark' as any}
                         width={350}
                         height={400}
-                        onEmojiClick={(d: any) => onSelect(d.emoji)}
+                        customEmojis={libraryCustomEmojis}
+                        onEmojiClick={(d: any) => onSelect(d.isCustom ? `:${d.emoji}:` : d.emoji)}
                     />
                 </Suspense>
             </EmojiPickerBoundary>

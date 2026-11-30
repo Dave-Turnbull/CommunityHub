@@ -125,6 +125,38 @@ describe('MessageContent mentions', () => {
     })
 })
 
+describe('MessageContent custom emojis', () => {
+    it('renders a resolved custom emoji as an img', () => {
+        const { container } = render(
+            <div data-testid="root">
+                <MessageContent
+                    content="nice :party_parrot:"
+                    customEmojis={new Map([['party_parrot', 'https://example.com/pp.gif']])}
+                />
+            </div>,
+        )
+        const img = container.querySelector('img')!
+        expect(img).toHaveAttribute('src', 'https://example.com/pp.gif')
+        expect(img).toHaveAttribute('alt', ':party_parrot:')
+        expect(img).toHaveAttribute('title', ':party_parrot:')
+    })
+
+    it('renders an unknown name as plain text even with a map present', () => {
+        const { container } = render(
+            <div data-testid="root">
+                <MessageContent content="nice :ghost:" customEmojis={new Map([['party_parrot', 'https://example.com/pp.gif']])} />
+            </div>,
+        )
+        expect(screen.getByTestId('root').textContent).toBe('nice :ghost:')
+        expect(container.querySelector('img')).toBeNull()
+    })
+
+    it('renders as plain text when no customEmojis map is given', () => {
+        renderContent('nice :party_parrot:')
+        expect(screen.getByTestId('root').textContent).toBe('nice :party_parrot:')
+    })
+})
+
 describe('MessageContent link auto-preview', () => {
     it('renders an inline image preview below a .gif link', () => {
         const { container } = renderContent('https://media.giphy.com/x.gif')

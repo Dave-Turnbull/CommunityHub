@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MessageRow } from './MessageRow'
 import { useAutoScroll } from '@/hooks/useAutoScroll'
-import type { Message, User } from '@/types'
+import type { CustomEmoji, Message, User } from '@/types'
 
 interface Props {
     messages: Message[]
@@ -35,6 +35,10 @@ interface Props {
     selfUsername?: string
     /** Forwarded to MessageRow — see its own doc on `canManageMessages`. */
     canManageMessages?: boolean
+    /** name → image_url, forwarded to MessageRow/MessageContent for `:name:` rendering. */
+    customEmojiMap?: Map<string, string>
+    /** The room's raw custom emoji list, forwarded to MessageRow's reaction EmojiPicker. */
+    customEmojis?: CustomEmoji[]
 }
 
 const FLASH_DURATION_MS = 2000
@@ -91,7 +95,7 @@ function firstVisibleRow(container: HTMLElement): HTMLElement | null {
 export function MessageList({
     messages, scopeId, currentUser, hasOlder, hasNewer, onLoadOlder, onLoadNewer, jumpToken = 0,
     onReply, onJumpToMessage, scrollTo, emptyState, commentsEnabled = false, maxCommentDepth = null, broadcastScope,
-    memberNames, selfUsername, showLinkPreviews, canManageMessages,
+    memberNames, selfUsername, showLinkPreviews, canManageMessages, customEmojiMap, customEmojis,
 }: Props) {
     const { ref, onScroll, stickToBottom } = useAutoScroll(messages.length, !hasNewer)
     const topSentinel = useRef<HTMLDivElement>(null)
@@ -221,6 +225,8 @@ export function MessageList({
                             selfUsername={selfUsername}
                             showLinkPreviews={showLinkPreviews}
                             canManageMessages={canManageMessages}
+                            customEmojiMap={customEmojiMap}
+                            customEmojis={customEmojis}
                         />
                     </div>
                 )

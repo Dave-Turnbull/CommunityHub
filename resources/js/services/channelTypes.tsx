@@ -7,7 +7,7 @@ import { HybridConversationContent } from '@/components/chat/HybridConversationC
 import { TextChannelContent } from '@/components/chat/TextChannelContent'
 import { ForumChannelContent } from '@/components/chat/ForumChannelContent'
 import { CHANNEL_OVERRIDABLE_PERMISSIONS } from '@/types'
-import type { Channel, ChannelType, PaginatedMessages, PermissionKey, User } from '@/types'
+import type { Channel, ChannelType, CustomEmoji, PaginatedMessages, PermissionKey, User } from '@/types'
 
 /**
  * Mirrors App\Support\ChannelTypes\ChannelType on the backend — the single
@@ -94,6 +94,7 @@ const EMPTY_PAGE: PaginatedMessages = {
 
 function TextChannelTypeContent({
     channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername, mentionables,
+    customEmojiMap, customEmojis,
 }: {
     channel: Channel
     currentUser: User
@@ -102,6 +103,8 @@ function TextChannelTypeContent({
     memberNames?: Record<string, string>
     selfUsername?: string
     mentionables?: { username: string; displayName: string }[]
+    customEmojiMap?: Map<string, string>
+    customEmojis?: CustomEmoji[]
 }) {
     return (
         <TextChannelContent
@@ -117,6 +120,8 @@ function TextChannelTypeContent({
             memberNames={memberNames}
             selfUsername={selfUsername}
             mentionables={mentionables}
+            customEmojiMap={customEmojiMap}
+            customEmojis={customEmojis}
             emptyState={
                 <div className="text-center">
                     <Hand className="w-8 h-8 mx-auto mb-2 text-text-muted" />
@@ -134,6 +139,7 @@ function TextChannelTypeContent({
 // effect without a frontend change. See docs/comments-and-voting.md.
 function MessageAndCommentChannelTypeContent({
     channel, currentUser, initialMessages, initialHighlightMessageId, memberNames, selfUsername, mentionables,
+    customEmojiMap, customEmojis,
 }: {
     channel: Channel
     currentUser: User
@@ -142,6 +148,8 @@ function MessageAndCommentChannelTypeContent({
     memberNames?: Record<string, string>
     selfUsername?: string
     mentionables?: { username: string; displayName: string }[]
+    customEmojiMap?: Map<string, string>
+    customEmojis?: CustomEmoji[]
 }) {
     const settings = channel.settings ?? {}
 
@@ -161,6 +169,8 @@ function MessageAndCommentChannelTypeContent({
             memberNames={memberNames}
             selfUsername={selfUsername}
             mentionables={mentionables}
+            customEmojiMap={customEmojiMap}
+            customEmojis={customEmojis}
             emptyState={
                 <div className="text-center">
                     <MessageSquare className="w-8 h-8 mx-auto mb-2 text-text-muted" />

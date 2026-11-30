@@ -3,6 +3,7 @@ export type InlineToken =
     | { type: 'link'; href: string }
     | { type: 'code'; value: string }
     | { type: 'mention'; username: string; raw: string }
+    | { type: 'customEmoji'; name: string; raw: string }
     | { type: 'bold' | 'italic' | 'strike'; children: InlineToken[] }
 
 export type BlockToken =
@@ -24,6 +25,8 @@ const WORD_CHAR = /[\p{L}\p{N}]/u
 const URL_HOST_START = /[\p{L}\p{N}]/u
 const MENTION_CHAR = /[a-z0-9_.]/
 const MENTION_MAX_LENGTH = 32
+const EMOJI_NAME_CHAR = /[a-z0-9_]/
+const EMOJI_NAME_MAX_LENGTH = 32
 
 function isSpace(ch: string): boolean {
     return /\s/.test(ch)
@@ -177,6 +180,22 @@ function parseInline(s: string): InlineToken[] {
                     textStart = i
                     continue
                 }
+            }
+            i++
+            continue
+        }
+
+        if (ch === ':') {
+            let end = i + 1
+            while (end < s.length && EMOJI_NAME_CHAR.test(s[end])) end++
+            const nameLength = end - i - 1
+            if (nameLength >= 1 && nameLength <= EMOJI_NAME_MAX_LENGTH && s[end] === ':') {
+                flush(i)
+                const raw = s.slice(i, end + 1)
+                out.push({ type: 'customEmoji', name: raw.slice(1, -1), raw })
+                i = end + 1
+                textStart = i
+                continue
             }
             i++
             continue

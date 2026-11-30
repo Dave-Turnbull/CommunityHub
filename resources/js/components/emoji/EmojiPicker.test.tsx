@@ -30,6 +30,39 @@ describe('EmojiPicker', () => {
         expect(onSelect).toHaveBeenCalledWith('😀')
     })
 
+    it('maps customEmojis into the library shape and forwards a :name: on a custom pick', async () => {
+        let receivedCustomEmojis: any
+        vi.doMock('emoji-picker-react', () => ({
+            default: ({ onEmojiClick, customEmojis }: any) => {
+                receivedCustomEmojis = customEmojis
+                return (
+                    <button onClick={() => onEmojiClick({ emoji: 'party_parrot', isCustom: true })}>
+                        fake-picker
+                    </button>
+                )
+            },
+        }))
+        const { EmojiPicker } = await import('@/components/emoji/EmojiPicker')
+        const onSelect = vi.fn()
+
+        render(
+            <EmojiPicker
+                onSelect={onSelect}
+                customEmojis={[{ id: '1', room_id: 'r1', name: 'party_parrot', image_url: 'https://example.com/pp.gif' }]}
+            >
+                <button>Open</button>
+            </EmojiPicker>
+        )
+
+        await userEvent.click(screen.getByText('Open'))
+        await userEvent.click(await screen.findByText('fake-picker'))
+
+        expect(receivedCustomEmojis).toEqual([
+            { id: 'party_parrot', names: ['party_parrot'], imgUrl: 'https://example.com/pp.gif' },
+        ])
+        expect(onSelect).toHaveBeenCalledWith(':party_parrot:')
+    })
+
     it('falls back gracefully and calls onError if the picker fails to load', async () => {
         vi.doMock('emoji-picker-react', () => ({
             default: () => { throw new Error('chunk load failed') },
