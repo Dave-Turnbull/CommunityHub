@@ -254,7 +254,8 @@ app/
                                notifications.md and docs/voice.md; RoomNotificationDefault
                                (a room's default per category, sparse) and
                                ChannelNotificationPreference (a user's own per-channel
-                               override, sparse, independently-nullable email/in_app/push) —
+                               override, sparse, independently-nullable in_app/push — no
+                               email column, see docs/notifications.md's "Preferences") —
                                the two extra layers in NotificationPreference::forChannel's
                                resolution chain, see docs/notifications.md's "Preference
                                layers"; ReadMarker (per-user
@@ -1193,7 +1194,12 @@ short version, by group — read the full entry before touching adjacent code:
      `NOTIFICATION_CATEGORY_LABELS`.
   2. *Make it fire:* call `Notification::notify($userId, 'your_category', [...data])`
      at the triggering action, checking `ChannelFocus::isFocused()` first if it's
-     channel-scoped, and `NotificationPreference::for()['email']` if it needs email too.
+     channel-scoped, and `NotificationPreference::for()['email']` if it needs email too —
+     but email only actually sends for a category in
+     `NotificationPreference::EMAIL_SUPPORTED` (currently just `room_invite`); adding a
+     new email-sending category means adding it there too (it's clamped `false`
+     otherwise, both on read and on write) *and* adding a real `Mailable`
+     (`app/Mail/`) — the preference alone sends nothing.
      A channel-scoped category should resolve through
      `NotificationPreference::forChannel($userId, $category, $channel)` instead of
      `for()`, and pass the result's `in_app`/`push` into `notify()`'s `$inApp`/`$push`

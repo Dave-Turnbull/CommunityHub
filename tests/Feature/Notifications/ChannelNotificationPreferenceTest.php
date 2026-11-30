@@ -32,8 +32,8 @@ class ChannelNotificationPreferenceTest extends TestCase
         $response = $this->actingAs($user)->getJson("/api/channels/{$channel->id}/notification-preferences");
 
         $response->assertOk();
-        $response->assertJsonFragment(['category' => 'room_message', 'email' => null, 'in_app' => null, 'push' => null]);
-        $response->assertJsonFragment(['category' => 'mention', 'email' => null, 'in_app' => null, 'push' => null]);
+        $response->assertJsonFragment(['category' => 'room_message', 'in_app' => null, 'push' => null]);
+        $response->assertJsonFragment(['category' => 'mention', 'in_app' => null, 'push' => null]);
     }
 
     public function test_any_member_can_set_their_own_channel_push_preference(): void
@@ -42,7 +42,6 @@ class ChannelNotificationPreferenceTest extends TestCase
 
         $response = $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
             'category' => 'room_message',
-            'email'    => null,
             'in_app'   => null,
             'push'     => true,
         ]);
@@ -52,7 +51,6 @@ class ChannelNotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'room_message',
-            'email'      => null,
             'in_app'     => null,
             'push'       => true,
         ]);
@@ -72,7 +70,6 @@ class ChannelNotificationPreferenceTest extends TestCase
 
         $response = $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => false,
         ]);
 
@@ -81,7 +78,6 @@ class ChannelNotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'room_message',
-            'email'      => true,
             'in_app'     => false,
         ]);
     }
@@ -92,7 +88,6 @@ class ChannelNotificationPreferenceTest extends TestCase
 
         $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
             'category' => 'mention',
-            'email'    => null,
             'in_app'   => true,
         ])->assertOk();
 
@@ -100,12 +95,12 @@ class ChannelNotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'mention',
-            'email'      => null,
+            'push'       => null,
             'in_app'     => true,
         ]);
     }
 
-    public function test_setting_all_three_deliveries_to_default_clears_the_row(): void
+    public function test_setting_both_deliveries_to_default_clears_the_row(): void
     {
         [$channel, $user] = $this->channelWithMember();
         ChannelNotificationPreference::factory()->create([
@@ -114,7 +109,6 @@ class ChannelNotificationPreferenceTest extends TestCase
 
         $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
             'category' => 'room_message',
-            'email'    => null,
             'in_app'   => null,
             'push'     => null,
         ])->assertOk();
@@ -124,20 +118,19 @@ class ChannelNotificationPreferenceTest extends TestCase
         ]);
     }
 
-    public function test_setting_only_push_keeps_the_row_with_other_deliveries_null(): void
+    public function test_setting_only_push_keeps_the_row_with_other_delivery_null(): void
     {
         [$channel, $user] = $this->channelWithMember();
 
         $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
             'category' => 'room_message',
-            'email'    => null,
             'in_app'   => null,
             'push'     => false,
         ])->assertOk();
 
         $this->assertDatabaseHas('channel_notification_preferences', [
             'user_id' => $user->id, 'channel_id' => $channel->id, 'category' => 'room_message',
-            'email' => null, 'in_app' => null, 'push' => false,
+            'in_app' => null, 'push' => false,
         ]);
     }
 
@@ -152,7 +145,7 @@ class ChannelNotificationPreferenceTest extends TestCase
         ChannelRoleVisibility::create(['channel_id' => $channel->id, 'role_id' => $restrictedRole->id]);
 
         $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
-            'category' => 'room_message', 'email' => true, 'in_app' => true,
+            'category' => 'room_message', 'in_app' => true,
         ])->assertForbidden();
     }
 
@@ -162,7 +155,6 @@ class ChannelNotificationPreferenceTest extends TestCase
 
         $this->actingAs($user)->putJson("/api/channels/{$channel->id}/notification-preferences", [
             'category' => 'direct_message',
-            'email'    => true,
             'in_app'   => true,
         ])->assertUnprocessable();
     }
@@ -173,7 +165,7 @@ class ChannelNotificationPreferenceTest extends TestCase
 
         $this->getJson("/api/channels/{$channel->id}/notification-preferences")->assertUnauthorized();
         $this->putJson("/api/channels/{$channel->id}/notification-preferences", [
-            'category' => 'room_message', 'email' => true, 'in_app' => true,
+            'category' => 'room_message', 'in_app' => true,
         ])->assertUnauthorized();
     }
 }

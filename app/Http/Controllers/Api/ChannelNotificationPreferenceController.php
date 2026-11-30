@@ -22,7 +22,6 @@ class ChannelNotificationPreferenceController extends Controller
     {
         $validated = $request->validate([
             'category' => ['required', 'in:'.implode(',', ChannelNotificationPreference::CATEGORIES)],
-            'email'    => ['nullable', 'boolean'],
             'in_app'   => ['nullable', 'boolean'],
             'push'     => ['nullable', 'boolean'],
         ]);
@@ -31,11 +30,10 @@ class ChannelNotificationPreferenceController extends Controller
             $request->user(),
             $channel,
             $validated['category'],
-            $validated['email'] ?? null,
             $validated['in_app'] ?? null,
             $validated['push'] ?? null,
         );
 
-        return response()->json($preference ?? ['category' => $validated['category'], 'email' => null, 'in_app' => null, 'push' => null]);
+        return response()->json($preference ?? ['category' => $validated['category'], 'in_app' => null, 'push' => null]);
     }
 }

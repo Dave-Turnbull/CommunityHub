@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { clsx } from 'clsx'
 import { usePage } from '@inertiajs/react'
 import { Toggle } from '@/components/ui/Toggle'
 import { fetchNotificationPreferences, updateNotificationPreference } from '@/services/api'
@@ -8,7 +9,7 @@ import {
     isPushEnabledOnThisDevice,
     isPushSupported,
 } from '@/services/push'
-import { NOTIFICATION_CATEGORY_LABELS, NOTIFICATION_IN_APP_LOCKED } from '@/types'
+import { NOTIFICATION_CATEGORY_LABELS, NOTIFICATION_EMAIL_SUPPORTED, NOTIFICATION_IN_APP_LOCKED } from '@/types'
 import type { NotificationCategory, NotificationPreference, SharedProps } from '@/types'
 
 const DESCRIPTIONS: Record<NotificationCategory, string> = {
@@ -55,31 +56,36 @@ export function NotificationPreferences() {
     return (
         <div className="space-y-6">
             <div className="bg-second rounded-lg divide-y divide-fifth">
-                <div className="grid grid-cols-[1fr,auto,auto,auto] gap-4 px-6 py-3 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                <div className={clsx('grid gap-4 px-6 py-3 text-xxs font-semibold uppercase tracking-wide text-text-muted', pushEnabled ? 'grid-cols-[1fr,auto,auto,auto]' : 'grid-cols-[1fr,auto,auto]')}>
                     <span>Category</span>
                     <span className="w-12 text-center">Email</span>
                     <span className="w-12 text-center">In-app</span>
-                    <span className="w-12 text-center">Push</span>
+                    {pushEnabled && <span className="w-12 text-center">Push</span>}
                 </div>
 
                 {CATEGORY_ORDER.map((category) => {
                     const pref = preferenceFor(category)
                     const label = NOTIFICATION_CATEGORY_LABELS[category]
                     const inAppLocked = NOTIFICATION_IN_APP_LOCKED.includes(category)
+                    const emailSupported = NOTIFICATION_EMAIL_SUPPORTED.includes(category)
 
                     return (
-                        <div key={category} className="grid grid-cols-[1fr,auto,auto,auto] gap-4 items-center px-6 py-4">
+                        <div key={category} className={clsx('grid gap-4 items-center px-6 py-4', pushEnabled ? 'grid-cols-[1fr,auto,auto,auto]' : 'grid-cols-[1fr,auto,auto]')}>
                             <div>
                                 <p className="text-sm font-medium text-text-primary">{label}</p>
                                 <p className="text-xs text-text-muted mt-0.5">{DESCRIPTIONS[category]}</p>
                             </div>
 
                             <div className="w-12 flex justify-center">
-                                <Toggle
-                                    checked={pref.email}
-                                    onChange={(checked) => toggle(category, 'email', checked)}
-                                    label={`Email notifications for ${label}`}
-                                />
+                                {emailSupported ? (
+                                    <Toggle
+                                        checked={pref.email}
+                                        onChange={(checked) => toggle(category, 'email', checked)}
+                                        label={`Email notifications for ${label}`}
+                                    />
+                                ) : (
+                                    <span className="text-text-muted" aria-hidden="true">—</span>
+                                )}
                             </div>
 
                             <div className="w-12 flex justify-center">
@@ -91,17 +97,26 @@ export function NotificationPreferences() {
                                 />
                             </div>
 
-                            <div className="w-12 flex justify-center">
-                                <Toggle
-                                    checked={pref.push}
-                                    onChange={(checked) => toggle(category, 'push', checked)}
-                                    label={`Push notifications for ${label}`}
-                                />
-                            </div>
+                            {pushEnabled && (
+                                <div className="w-12 flex justify-center">
+                                    <Toggle
+                                        checked={pref.push}
+                                        onChange={(checked) => toggle(category, 'push', checked)}
+                                        label={`Push notifications for ${label}`}
+                                    />
+                                </div>
+                            )}
                         </div>
                     )
                 })}
             </div>
+
+            {pushEnabled && (
+                <p className="text-xs text-text-muted">
+                    Push preferences above apply to all of your devices; the setting below controls whether
+                    this device receives them.
+                </p>
+            )}
 
             {pushEnabled && vapidPublicKey && <PushDeviceSection vapidPublicKey={vapidPublicKey} />}
         </div>

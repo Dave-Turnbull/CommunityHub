@@ -55,6 +55,27 @@ class NotificationPreferenceTest extends TestCase
         );
     }
 
+    public function test_for_forces_email_false_for_a_category_not_email_supported_even_when_stored_true(): void
+    {
+        $user = User::factory()->create();
+        // Directly force a bad stored row (bypassing the write-path guard) to
+        // prove the read path clamps it too.
+        NotificationPreference::factory()->for($user)->create([
+            'category' => 'room_message',
+            'email'    => true,
+            'in_app'   => true,
+        ]);
+
+        $this->assertFalse(NotificationPreference::for($user->id, 'room_message')['email']);
+    }
+
+    public function test_for_leaves_room_invites_email_untouched(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertTrue(NotificationPreference::for($user->id, 'room_invite')['email']);
+    }
+
     // ── forChannel() — the channel-aware resolution chain ──────────────
 
     private function channel(): Channel
@@ -83,12 +104,11 @@ class NotificationPreferenceTest extends TestCase
         RoomNotificationDefault::factory()->create([
             'room_id'  => $channel->room_id,
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => true, 'push' => false],
+            ['email' => false, 'in_app' => true, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -101,7 +121,6 @@ class NotificationPreferenceTest extends TestCase
         RoomNotificationDefault::factory()->create([
             'room_id'  => $channel->room_id,
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ]);
         NotificationPreference::factory()->for($user)->create([
@@ -130,12 +149,11 @@ class NotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'room_message',
-            'email'      => true,
             'in_app'     => true,
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => true, 'push' => false],
+            ['email' => false, 'in_app' => true, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -148,21 +166,20 @@ class NotificationPreferenceTest extends TestCase
         RoomNotificationDefault::factory()->create([
             'room_id'  => $channel->room_id,
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ]);
-        // in_app overridden off, email left null — should fall through to
-        // the room default's email (true), not the hardcoded default.
+        // in_app overridden off, push left null — should fall through to
+        // the room default's push (false), not block in_app being applied.
         ChannelNotificationPreference::factory()->create([
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'room_message',
-            'email'      => null,
             'in_app'     => false,
+            'push'       => null,
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => false, 'push' => false],
+            ['email' => false, 'in_app' => false, 'push' => false],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -175,7 +192,6 @@ class NotificationPreferenceTest extends TestCase
         RoomNotificationDefault::factory()->create([
             'room_id'  => $channel->room_id,
             'category' => 'room_message',
-            'email'    => false,
             'in_app'   => false,
             'push'     => true,
         ]);
@@ -194,7 +210,6 @@ class NotificationPreferenceTest extends TestCase
         RoomNotificationDefault::factory()->create([
             'room_id'  => $channel->room_id,
             'category' => 'room_message',
-            'email'    => false,
             'in_app'   => false,
             'push'     => true,
         ]);
@@ -226,7 +241,6 @@ class NotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'room_message',
-            'email'      => null,
             'in_app'     => null,
             'push'       => true,
         ]);
@@ -252,13 +266,12 @@ class NotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $channel->id,
             'category'   => 'room_message',
-            'email'      => true,
             'in_app'     => true,
             'push'       => null,
         ]);
 
         $this->assertSame(
-            ['email' => true, 'in_app' => true, 'push' => true],
+            ['email' => false, 'in_app' => true, 'push' => true],
             NotificationPreference::forChannel($user->id, 'room_message', $channel)
         );
     }
@@ -273,7 +286,6 @@ class NotificationPreferenceTest extends TestCase
             'user_id'    => $user->id,
             'channel_id' => $otherChannel->id,
             'category'   => 'room_message',
-            'email'      => true,
             'in_app'     => true,
         ]);
 
@@ -290,7 +302,6 @@ class NotificationPreferenceTest extends TestCase
 
         RoomNotificationDefault::factory()->create([
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ]);
 
@@ -313,7 +324,7 @@ class NotificationPreferenceTest extends TestCase
         $inAppLockedUser = User::factory()->create();
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $channel->room_id, 'category' => 'room_message', 'email' => true, 'in_app' => true,
+            'room_id' => $channel->room_id, 'category' => 'room_message', 'in_app' => true,
         ]);
 
         // Falls back to the room default above.
@@ -325,7 +336,7 @@ class NotificationPreferenceTest extends TestCase
 
         ChannelNotificationPreference::factory()->create([
             'user_id' => $channelOverrideUser->id, 'channel_id' => $channel->id, 'category' => 'room_message',
-            'email' => null, 'in_app' => true,
+            'in_app' => true,
         ]);
         // The channel override should still beat a global row for the same user.
         NotificationPreference::factory()->for($channelOverrideUser)->create([
@@ -347,7 +358,7 @@ class NotificationPreferenceTest extends TestCase
 
         $this->assertSame(['email' => false, 'in_app' => true, 'push' => false], $results[$channelOverrideUser->id]);
         $this->assertSame(['email' => false, 'in_app' => false, 'push' => false], $results[$globalOverrideUser->id]);
-        $this->assertSame(['email' => true, 'in_app' => true, 'push' => false], $results[$roomDefaultUser->id]);
+        $this->assertSame(['email' => false, 'in_app' => true, 'push' => false], $results[$roomDefaultUser->id]);
         // Delete the room default and re-resolve the no-rows-at-all user to hit DEFAULTS.
         RoomNotificationDefault::query()->delete();
         $hardcodedOnly = NotificationPreference::forChannelMany([$hardcodedDefaultUser->id], 'room_message', $channel);
@@ -368,13 +379,27 @@ class NotificationPreferenceTest extends TestCase
         $this->assertTrue($results[$user->id]['in_app']);
     }
 
+    public function test_for_channel_many_always_resolves_email_false_regardless_of_stored_values(): void
+    {
+        $channel = $this->channel();
+        $user = User::factory()->create();
+
+        NotificationPreference::factory()->for($user)->create([
+            'category' => 'room_message', 'email' => true, 'in_app' => true,
+        ]);
+
+        $results = NotificationPreference::forChannelMany([$user->id], 'room_message', $channel);
+
+        $this->assertFalse($results[$user->id]['email']);
+    }
+
     public function test_for_channel_many_matches_for_channel_for_a_single_user(): void
     {
         $channel = $this->channel();
         $user = User::factory()->create();
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $channel->room_id, 'category' => 'mention', 'email' => true, 'in_app' => true,
+            'room_id' => $channel->room_id, 'category' => 'mention', 'in_app' => true,
         ]);
 
         $this->assertSame(

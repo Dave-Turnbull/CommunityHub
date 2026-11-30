@@ -15,7 +15,6 @@ class ChannelNotificationPreferenceFactory extends Factory
             'user_id'    => User::factory(),
             'channel_id' => Channel::factory(),
             'category'   => 'room_message',
-            'email'      => null,
             'in_app'     => null,
             'push'       => null,
         ];

@@ -11,12 +11,11 @@ class ChannelNotificationPreference extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['user_id', 'channel_id', 'category', 'email', 'in_app', 'push'];
+    protected $fillable = ['user_id', 'channel_id', 'category', 'in_app', 'push'];
 
     protected function casts(): array
     {
         return [
-            'email'  => 'boolean',
             'in_app' => 'boolean',
             'push'   => 'boolean',
         ];

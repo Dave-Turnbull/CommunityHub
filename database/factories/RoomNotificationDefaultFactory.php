@@ -13,7 +13,6 @@ class RoomNotificationDefaultFactory extends Factory
         return [
             'room_id'  => Room::factory(),
             'category' => 'room_message',
-            'email'    => false,
             'in_app'   => true,
             'push'     => false,
         ];

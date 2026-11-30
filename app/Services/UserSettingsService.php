@@ -28,13 +28,23 @@ class UserSettingsService
             ->all();
     }
 
-    /** @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 if the category's in_app is locked on */
+    /**
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 if the category's
+     *  in_app is locked on, or if email is being turned on for a category email isn't
+     *  supported for
+     */
     public function updateNotificationPreference(User $user, string $category, bool $email, bool $inApp, bool $push): NotificationPreference
     {
         abort_if(
             ! $inApp && in_array($category, NotificationPreference::IN_APP_LOCKED, true),
             422,
             'This category cannot be turned off.'
+        );
+
+        abort_if(
+            $email && ! in_array($category, NotificationPreference::EMAIL_SUPPORTED, true),
+            422,
+            'Email notifications are not available for this category.'
         );
 
         return NotificationPreference::updateOrCreate(
