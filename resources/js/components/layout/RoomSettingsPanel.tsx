@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
+import { Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
 import { TriStateToggle } from '@/components/notifications/TriStateToggle'
 import {
-    deleteRoom, fetchRoomBans, fetchRoomNotificationDefaults, leaveRoom, unbanRoomMember,
-    updateRoom, updateRoomNotificationDefault,
+    createCustomEmoji, deleteCustomEmoji, deleteRoom, fetchRoomBans, fetchRoomNotificationDefaults,
+    leaveRoom, unbanRoomMember, updateRoom, updateRoomNotificationDefault,
 } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
 import { CHANNEL_SCOPED_NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_LABELS } from '@/types'
 import type { TabItem } from '@/components/ui/Tabs'
-import type { ChannelScopedNotificationCategory, Room, RoomBan, RoomNotificationDefault } from '@/types'
+import type { ChannelScopedNotificationCategory, CustomEmoji, Room, RoomBan, RoomNotificationDefault } from '@/types'
 
 interface Props {
     room: Room
@@ -22,6 +23,8 @@ interface Props {
     canManageRoles: boolean
     canBanMembers: boolean
     canManageNotificationDefaults: boolean
+    canManageEmojis?: boolean
+    customEmojis?: CustomEmoji[]
 }
 
 type Section = 'save' | 'leave' | 'delete'
@@ -202,6 +205,110 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
 }
 
 /**
+ * The room's custom emoji set, the Emojis tab's whole content — a list
+ * (name, preview, per-row delete) plus an add form. Takes its initial list
+ * from ChannelPageProps.custom_emojis (already eager-loaded by
+ * Web\ChannelController::show) rather than self-fetching, since that prop
+ * exists for every viewer regardless of this tab, unlike RoomBansSection/
+ * RoomRolesPanel's self-fetch.
+ */
+function RoomEmojisSection({ roomId, initial }: { roomId: string; initial: CustomEmoji[] }) {
+    const [emojis, setEmojis] = useState(initial)
+    const [name, setName] = useState('')
+    const [imageUrl, setImageUrl] = useState('')
+    const [adding, setAdding] = useState(false)
+    const [deletingId, setDeletingId] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+
+    const add = async () => {
+        setAdding(true)
+        setError(null)
+        try {
+            const emoji = await createCustomEmoji(roomId, name.trim(), imageUrl.trim())
+            setEmojis((current) => [...current, emoji])
+            setName('')
+            setImageUrl('')
+        } catch (e) {
+            setError(describeApiError(e, 'Adding the emoji'))
+        } finally {
+            setAdding(false)
+        }
+    }
+
+    const remove = async (emoji: CustomEmoji) => {
+        setDeletingId(emoji.id)
+        setError(null)
+        try {
+            await deleteCustomEmoji(roomId, emoji.id)
+            setEmojis((current) => current.filter((e) => e.id !== emoji.id))
+        } catch (e) {
+            setError(describeApiError(e, `Deleting :${emoji.name}:`))
+        } finally {
+            setDeletingId(null)
+        }
+    }
+
+    return (
+        <div className="space-y-6">
+            <section>
+                <p className={labelClass}>Emojis{emojis.length ? ` — ${emojis.length}` : ''}</p>
+
+                {emojis.length === 0 && <p className="text-sm text-text-muted">No custom emojis yet.</p>}
+
+                {emojis.map((emoji) => (
+                    <div key={emoji.id} className="flex items-center gap-2 py-1.5 rounded hover:bg-fifth">
+                        <img src={emoji.image_url} alt={emoji.name} className="w-6 h-6 rounded object-contain flex-shrink-0" />
+                        <p className="min-w-0 flex-1 text-sm text-text-secondary truncate leading-tight">:{emoji.name}:</p>
+                        <button
+                            type="button"
+                            onClick={() => remove(emoji)}
+                            disabled={deletingId === emoji.id}
+                            aria-label={`Delete :${emoji.name}:`}
+                            className="p-1.5 rounded hover:bg-sixth text-text-muted hover:text-danger transition-colors duration-100 disabled:opacity-50"
+                        >
+                            <Trash2 className="w-4 h-4" />
+                        </button>
+                    </div>
+                ))}
+            </section>
+
+            <section>
+                <p className={labelClass}>Add emoji</p>
+                <div className="flex items-center gap-2">
+                    <input
+                        aria-label="Emoji name"
+                        placeholder="name"
+                        value={name}
+                        maxLength={32}
+                        onChange={(e) => setName(e.target.value)}
+                        className={inputClass}
+                    />
+                    <input
+                        aria-label="Emoji image URL"
+                        placeholder="https://example.com/emoji.png"
+                        value={imageUrl}
+                        maxLength={2048}
+                        onChange={(e) => setImageUrl(e.target.value)}
+                        className={inputClass}
+                    />
+                    <button
+                        onClick={add}
+                        disabled={adding || !name.trim() || !imageUrl.trim()}
+                        className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                    >
+                        {adding ? 'Adding…' : 'Add'}
+                    </button>
+                </div>
+                <p className="text-xs text-text-muted mt-1.5">
+                    Lowercase letters, numbers and underscores only.
+                </p>
+                {error && <p className="text-xs text-danger mt-1.5">{error}</p>}
+            </section>
+        </div>
+    )
+}
+
+/**
  * The room's settings, rendered inline in Channels/Show's main pane (see
  * ChannelSidebar's settings button / Channels/Show's `mainView` state).
  * Tabbed: "Overview" (name/icon, leave, delete — each section gated by
@@ -211,6 +318,7 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
  */
 export function RoomSettingsPanel({
     room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers, canManageNotificationDefaults,
+    canManageEmojis, customEmojis,
 }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
@@ -384,6 +492,10 @@ export function RoomSettingsPanel({
             label: 'Notifications',
             content: <RoomNotificationDefaultsSection roomId={room.id} />,
         })
+    }
+
+    if (canManageEmojis) {
+        tabs.push({ value: 'emojis', label: 'Emojis', content: <RoomEmojisSection roomId={room.id} initial={customEmojis ?? []} /> })
     }
 
     return (

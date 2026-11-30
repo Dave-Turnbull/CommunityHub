@@ -22,6 +22,8 @@ vi.mock('@/services/api', () => ({
     reorderRoles: vi.fn(),
     fetchRoomNotificationDefaults: vi.fn(),
     updateRoomNotificationDefault: vi.fn(),
+    createCustomEmoji: vi.fn(),
+    deleteCustomEmoji: vi.fn(),
 }))
 
 const room: Room = {
@@ -333,6 +335,62 @@ describe('RoomSettingsPanel', () => {
             await waitFor(() => expect(api.updateRoomNotificationDefault).toHaveBeenCalledWith('room-1', {
                 category: 'room_message', email: null, in_app: true,
             }))
+        })
+    })
+
+    describe('Emojis tab', () => {
+        const emoji = { id: 'emoji-1', room_id: 'room-1', name: 'party_parrot', image_url: 'https://example.com/parrot.gif' }
+
+        it('does not offer an Emojis tab without canManageEmojis', () => {
+            render(<RoomSettingsPanel room={room} {...owner} customEmojis={[emoji]} />)
+
+            expect(screen.queryByRole('tab', { name: 'Emojis' })).not.toBeInTheDocument()
+        })
+
+        it('lists the room\'s custom emojis from the initial prop, with no fetch', async () => {
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[emoji]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+
+            expect(await screen.findByText(':party_parrot:')).toBeInTheDocument()
+            expect(screen.getByAltText('party_parrot')).toHaveAttribute('src', 'https://example.com/parrot.gif')
+        })
+
+        it('adds an emoji through the API and shows it in the list', async () => {
+            vi.mocked(api.createCustomEmoji).mockResolvedValue({ id: 'emoji-2', room_id: 'room-1', name: 'wave', image_url: 'https://example.com/wave.gif' })
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+            await userEvent.type(screen.getByLabelText('Emoji name'), 'wave')
+            await userEvent.type(screen.getByLabelText('Emoji image URL'), 'https://example.com/wave.gif')
+            await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+            expect(api.createCustomEmoji).toHaveBeenCalledWith('room-1', 'wave', 'https://example.com/wave.gif')
+            expect(await screen.findByText(':wave:')).toBeInTheDocument()
+        })
+
+        it('shows an inline error when adding an emoji fails', async () => {
+            vi.mocked(api.createCustomEmoji).mockRejectedValue(axiosError(422, { message: 'That name is already taken.' }))
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+            await userEvent.type(screen.getByLabelText('Emoji name'), 'wave')
+            await userEvent.type(screen.getByLabelText('Emoji image URL'), 'https://example.com/wave.gif')
+            await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+            expect(await screen.findByText('That name is already taken.')).toBeInTheDocument()
+        })
+
+        it('deletes an emoji through the API and drops it from the list', async () => {
+            vi.mocked(api.deleteCustomEmoji).mockResolvedValue(undefined)
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[emoji]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+            await screen.findByText(':party_parrot:')
+            await userEvent.click(screen.getByLabelText('Delete :party_parrot:'))
+
+            expect(api.deleteCustomEmoji).toHaveBeenCalledWith('room-1', 'emoji-1')
+            await waitFor(() => expect(screen.queryByText(':party_parrot:')).not.toBeInTheDocument())
         })
     })
 })

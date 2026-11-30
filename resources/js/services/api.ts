@@ -6,6 +6,7 @@ import type {
     Channel,
     ChannelNotificationPreference,
     Conversation,
+    CustomEmoji,
     GifCustomUrl,
     GifFavorite,
     GifProviderInfo,
@@ -347,6 +348,17 @@ export async function deleteRole(roleId: string): Promise<void> {
 
 export async function reorderRoles(roomId: string, roleIds: string[]): Promise<void> {
     await axios.patch(`/api/rooms/${roomId}/roles/reorder`, { role_ids: roleIds })
+}
+
+// ── Custom emojis ────────────────────────────────────────────────────────
+
+export async function createCustomEmoji(roomId: string, name: string, imageUrl: string): Promise<CustomEmoji> {
+    const { data } = await axios.post(`/api/rooms/${roomId}/emojis`, { name, image_url: imageUrl })
+    return data
+}
+
+export async function deleteCustomEmoji(roomId: string, emojiId: string): Promise<void> {
+    await axios.delete(`/api/rooms/${roomId}/emojis/${emojiId}`)
 }
 
 export async function addRoleMember(roleId: string, userId: string): Promise<void> {

@@ -97,6 +97,7 @@ function baseProps(): ChannelPageProps {
         can_manage_room: false,
         can_delete_room: false,
         can_manage_notification_defaults: false,
+        can_manage_emojis: false,
     }
 }
 
