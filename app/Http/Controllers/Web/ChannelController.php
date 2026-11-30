@@ -73,6 +73,13 @@ class ChannelController extends Controller
         // Drives whether the composer offers file/GIF attachment affordances
         // at all — see docs/gif-picker.md and docs/capabilities-and-channel-types.md.
         $channel->setAttribute('can_send_images', $channel->hasCapability('text.send_images'));
+        // Whether the viewer may delete another member's message here —
+        // not per-message eligibility, which also needs
+        // Role::effectiveModerationRank against the specific author and is
+        // checked by TextMessageService::destroyMessage when a delete is
+        // actually attempted. Drives whether MessageRow's delete affordance
+        // appears on others' messages at all.
+        $channel->setAttribute('can_manage_messages', PermissionChecker::can($user, Permission::ManageMessages, $room));
 
         return Inertia::render('Channels/Show', [
             'room'                             => $room,

@@ -327,6 +327,16 @@ export interface Channel {
     // file-attach button and GIF picker. Only computed on
     // Web\ChannelController::show's active channel, same caveat as can_post.
     can_send_images?: boolean
+    // Whether the viewer may delete another member's message here —
+    // Permission.ManageMessages at room tier (ChannelPolicy's post()
+    // sibling check lives in Web\ChannelController::show directly, there's
+    // no dedicated ChannelPolicy method since it isn't channel-specific).
+    // Per-message eligibility also needs Role.effectiveModerationRank
+    // against the specific author, checked server-side when a delete is
+    // actually attempted — this only gates whether MessageRow offers the
+    // affordance on others' messages at all. Only computed on
+    // Web\ChannelController::show's active channel, same caveat as can_post.
+    can_manage_messages?: boolean
 }
 
 export interface Attachment {
