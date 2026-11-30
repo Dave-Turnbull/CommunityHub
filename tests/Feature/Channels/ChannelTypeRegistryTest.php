@@ -28,6 +28,26 @@ class ChannelTypeRegistryTest extends TestCase
 
         $this->assertTrue(ChannelTypeRegistry::hasCapability('voice', 'voice.join'));
         $this->assertFalse(ChannelTypeRegistry::hasCapability('text', 'voice.join'));
+
+        $this->assertTrue(ChannelTypeRegistry::hasCapability('feed', 'text.read'));
+        $this->assertTrue(ChannelTypeRegistry::hasCapability('feed', 'text.send_text'));
+        $this->assertTrue(ChannelTypeRegistry::hasCapability('feed', 'vote.cast'));
+    }
+
+    public function test_feed_is_registered_with_forum_category_and_default_settings(): void
+    {
+        $type = ChannelTypeRegistry::for('feed');
+
+        $this->assertNotNull($type);
+        $this->assertSame('forum', $type->category());
+        $this->assertNotSame('', $type->description());
+        $this->assertSame(['text.all', 'vote.all'], $type->capabilities());
+        $this->assertSame([
+            'comments_enabled'        => true,
+            'cascade_delete_comments' => false,
+            'max_comment_depth'       => 1,
+            'default_sort'            => 'new',
+        ], $type->defaultSettings());
     }
 
     public function test_every_built_in_type_declares_a_category_and_description(): void

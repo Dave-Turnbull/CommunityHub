@@ -1,11 +1,12 @@
 import type { ComponentType } from 'react'
-import { ClipboardList, Hash, Hand, Megaphone, MessageSquare, Volume2 } from 'lucide-react'
+import { ClipboardList, Hash, Hand, Megaphone, MessageSquare, Rss, Volume2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { VoiceChannelPanel } from '@/components/voice/VoiceChannelPanel'
 import { VoiceChannelSidebarItem } from '@/components/sidebar/VoiceChannelSidebarItem'
 import { HybridConversationContent } from '@/components/chat/HybridConversationContent'
 import { TextChannelContent } from '@/components/chat/TextChannelContent'
 import { ForumChannelContent } from '@/components/chat/ForumChannelContent'
+import { FeedChannelContent } from '@/components/chat/FeedChannelContent'
 import { CHANNEL_OVERRIDABLE_PERMISSIONS } from '@/types'
 import type { Channel, ChannelType, CustomEmoji, PaginatedMessages, PermissionKey, User } from '@/types'
 
@@ -182,6 +183,39 @@ function MessageAndCommentChannelTypeContent({
     )
 }
 
+// Same shape as ForumChannelContent's wiring — commentsEnabled/maxCommentDepth
+// come from this channel's own settings, not hardcoded, same as
+// MessageAndCommentChannelTypeContent above.
+function FeedChannelTypeContent({
+    channel, currentUser, memberNames, selfUsername, mentionables, customEmojiMap, customEmojis,
+}: {
+    channel: Channel
+    currentUser: User
+    initialMessages: PaginatedMessages | null
+    initialHighlightMessageId?: string | null
+    memberNames?: Record<string, string>
+    selfUsername?: string
+    mentionables?: { username: string; displayName: string }[]
+    customEmojiMap?: Map<string, string>
+    customEmojis?: CustomEmoji[]
+}) {
+    const settings = channel.settings ?? {}
+
+    return (
+        <FeedChannelContent
+            channel={channel}
+            currentUser={currentUser}
+            commentsEnabled={(settings.comments_enabled as boolean | undefined) ?? true}
+            maxCommentDepth={(settings.max_comment_depth as number | null | undefined) ?? 1}
+            memberNames={memberNames}
+            selfUsername={selfUsername}
+            mentionables={mentionables}
+            customEmojiMap={customEmojiMap}
+            customEmojis={customEmojis}
+        />
+    )
+}
+
 const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     announcement: {
         key: 'announcement',
@@ -245,6 +279,18 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
         // distinct actions for this type.
         supports: ['text', 'ordinary_send', 'vote', 'comments'],
         Content: ForumChannelContent,
+    },
+    feed: {
+        key: 'feed',
+        label: 'Feed',
+        icon: Rss,
+        order: 3.5,
+        category: 'forum',
+        description: 'A social-media-style feed of short posts with comments and voting.',
+        capabilities: ['text.all', 'vote.all'],
+        isTextCapable: false, // does not use useChat/useChannelFocus directly — see FeedChannelContent
+        supports: ['text', 'ordinary_send', 'vote', 'comments'],
+        Content: FeedChannelTypeContent,
     },
     message_and_comment: {
         key: 'message_and_comment',
