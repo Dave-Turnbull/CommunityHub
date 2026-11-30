@@ -335,12 +335,16 @@ app/
                                Not the same thing as Support/Capabilities' Feature — a
                                Feature declares what a capability *is*, a Service is
                                where the operation actually lives and gets authorized.
-                               AvatarService is upload — one method, three authorization
-                               branches by purpose (self-only/ManageRoom/participancy),
-                               see docs/avatars.md; RoomMembershipService is kick/ban/leave + the owner-transfer
+                               AvatarService is upload (three authorization branches by
+                               purpose: self-only/ManageRoom/participancy) plus
+                               cleanupReplaced/deleteAllFor, the orphan-cleanup paths for a
+                               hand-typed URL overwrite/clear and owner deletion, see docs/
+                               avatars.md; RoomMembershipService is kick/ban/leave + the owner-transfer
                                flow when the target is a room's Owner (see docs/
                                roles-and-permissions.md); RoomService is room edit/delete
-                               (delete also clears attachment files and room-keyed
+                               (edit cleans up an overwritten icon_url via AvatarService;
+                               delete also clears attachment files, the room's icon
+                               Avatar rows+files, and room-keyed
                                notifications the DB can't cascade); VoteService — see docs/
                                comments-and-voting.md; DefaultRoomService — every default-room
                                enrolment path (account creation, email verification, the

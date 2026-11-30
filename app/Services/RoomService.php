@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\RoleChannelCategory;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\AvatarService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -20,13 +21,21 @@ use Illuminate\Support\Facades\Gate;
  */
 class RoomService
 {
+    public function __construct(private readonly AvatarService $avatars) {}
+
     public function update(Room $room, User $actor, array $attributes): Room
     {
         Gate::forUser($actor)->authorize('update', $room);
 
+        $oldIconUrl = $room->icon_url;
+
         $room->update($attributes);
 
         broadcast(new RoomUpdated($room))->toOthers();
+
+        if (array_key_exists('icon_url', $attributes)) {
+            $this->avatars->cleanupReplaced('room', $room->id, $oldIconUrl, $attributes['icon_url']);
+        }
 
         return $room;
     }
@@ -34,10 +43,10 @@ class RoomService
     /**
      * Channels, messages, memberships, roles, bans, invites, ceilings and
      * custom emoji go with the room via database-level cascades, and
-     * instance_settings.default_room_id nulls itself. Attachment files and
-     * room-keyed notifications are the two things the database can't reach, so
-     * they're cleared here first — files before rows, same order as
-     * TextMessageService::deleteAttachments.
+     * instance_settings.default_room_id nulls itself. Attachment files,
+     * the room's icon avatar, and room-keyed notifications are the things
+     * the database can't reach, so they're cleared here first — files before
+     * rows, same order as TextMessageService::deleteAttachments.
      */
     public function delete(Room $room, User $actor): void
     {
@@ -50,6 +59,8 @@ class RoomService
             ->whereIn('channel_id', $channelIds)
             ->whereHas('attachments')
             ->each(fn (Message $message) => TextMessageService::deleteAttachments($message));
+
+        $this->avatars->deleteAllFor('room', $roomId);
 
         DB::transaction(function () use ($room) {
             Notification::whereIn('type', ['room_message', 'room_invite'])
