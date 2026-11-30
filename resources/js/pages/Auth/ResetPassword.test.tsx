@@ -36,6 +36,8 @@ const props = (): SharedProps & { token: string; email: string } => ({
     flash: {},
     registrationPaths: { manual: true, emailInvite: true, oauth: true },
     authentikEnabled: false,
+    pushEnabled: false,
+    vapidPublicKey: null,
     token: 'tok-123',
     email: 'a@example.com',
 })

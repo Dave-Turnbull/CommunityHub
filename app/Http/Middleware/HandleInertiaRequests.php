@@ -49,6 +49,13 @@ class HandleInertiaRequests extends Middleware
             // all — see AuthentikController, docs/auth-and-sso.md.
             'authentikEnabled' => (bool) config('services.authentik.enabled'),
 
+            // Whether web push is configured (VAPID keys set) — gates the
+            // whole "Enable on this device" device section in
+            // NotificationPreferences, see docs/notifications.md's "Push
+            // delivery". vapidPublicKey is null when push is disabled.
+            'pushEnabled'   => (bool) config('push.enabled'),
+            'vapidPublicKey' => config('push.enabled') ? config('push.vapid_public_key') : null,
+
             'auth' => [
                 'user' => $user?->only([
                     'id', 'username', 'display_name', 'avatar_url',

@@ -32,6 +32,8 @@ const props: SharedProps = {
     recentCustomStatuses: [],
     registrationPaths: { manual: true, emailInvite: true, oauth: true },
     authentikEnabled: false,
+    pushEnabled: false,
+    vapidPublicKey: null,
     flash: {},
 }
 

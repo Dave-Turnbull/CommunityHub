@@ -191,7 +191,7 @@ describe('api service', () => {
     })
 
     it('updateNotificationPreference puts the category/email/in_app payload', async () => {
-        const preference = { category: 'direct_message' as const, email: true, in_app: false }
+        const preference = { category: 'direct_message' as const, email: true, in_app: false, push: false }
         mockedAxios.put.mockResolvedValue({ data: preference })
 
         await updateNotificationPreference(preference)

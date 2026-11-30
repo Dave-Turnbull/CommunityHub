@@ -3,22 +3,40 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NotificationPreferences } from '@/components/settings/NotificationPreferences'
 import * as api from '@/services/api'
+import * as push from '@/services/push'
 import type { NotificationPreference } from '@/types'
+
+let pageProps: { pushEnabled: boolean; vapidPublicKey: string | null } = {
+    pushEnabled: false,
+    vapidPublicKey: null,
+}
+
+vi.mock('@inertiajs/react', () => ({
+    usePage: () => ({ props: pageProps }),
+}))
 
 vi.mock('@/services/api', () => ({
     fetchNotificationPreferences: vi.fn(),
     updateNotificationPreference: vi.fn(),
 }))
 
+vi.mock('@/services/push', () => ({
+    isPushSupported: vi.fn(),
+    isPushEnabledOnThisDevice: vi.fn(),
+    enablePushOnThisDevice: vi.fn(),
+    disablePushOnThisDevice: vi.fn(),
+}))
+
 const defaults: NotificationPreference[] = [
-    { category: 'room_invite', email: true, in_app: true },
-    { category: 'room_message', email: false, in_app: false },
-    { category: 'direct_message', email: false, in_app: true },
+    { category: 'room_invite', email: true, in_app: true, push: false },
+    { category: 'room_message', email: false, in_app: false, push: false },
+    { category: 'direct_message', email: false, in_app: true, push: false },
 ]
 
 describe('NotificationPreferences', () => {
     afterEach(() => {
         vi.clearAllMocks()
+        pageProps = { pushEnabled: false, vapidPublicKey: null }
     })
 
     it('renders every category with its effective toggle state', async () => {
@@ -36,12 +54,14 @@ describe('NotificationPreferences', () => {
             .toHaveAttribute('aria-checked', 'false')
         expect(screen.getByRole('switch', { name: 'In-app notifications for Messages' }))
             .toHaveAttribute('aria-checked', 'true')
+        expect(screen.getByRole('switch', { name: 'Push notifications for Room Invites' }))
+            .toHaveAttribute('aria-checked', 'false')
     })
 
     it('flips a toggle and persists it via the API', async () => {
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
         vi.mocked(api.updateNotificationPreference).mockResolvedValue({
-            category: 'direct_message', email: true, in_app: true,
+            category: 'direct_message', email: true, in_app: true, push: false,
         })
         const user = userEvent.setup()
 
@@ -51,10 +71,46 @@ describe('NotificationPreferences', () => {
         await user.click(screen.getByRole('switch', { name: 'Email notifications for Messages' }))
 
         expect(api.updateNotificationPreference).toHaveBeenCalledWith({
-            category: 'direct_message', email: true, in_app: true,
+            category: 'direct_message', email: true, in_app: true, push: false,
         })
         expect(screen.getByRole('switch', { name: 'Email notifications for Messages' }))
             .toHaveAttribute('aria-checked', 'true')
+    })
+
+    it('flips the push toggle for a category', async () => {
+        vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+        vi.mocked(api.updateNotificationPreference).mockResolvedValue({
+            category: 'room_invite', email: true, in_app: true, push: true,
+        })
+        const user = userEvent.setup()
+
+        render(<NotificationPreferences />)
+        await screen.findByText('Room Invites')
+
+        await user.click(screen.getByRole('switch', { name: 'Push notifications for Room Invites' }))
+
+        expect(api.updateNotificationPreference).toHaveBeenCalledWith({
+            category: 'room_invite', email: true, in_app: true, push: true,
+        })
+    })
+
+    it('push is freely toggleable for direct_message, unlike in_app', async () => {
+        vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+        vi.mocked(api.updateNotificationPreference).mockResolvedValue({
+            category: 'direct_message', email: false, in_app: true, push: true,
+        })
+        const user = userEvent.setup()
+
+        render(<NotificationPreferences />)
+        await screen.findByText('Messages')
+
+        const pushToggle = screen.getByRole('switch', { name: 'Push notifications for Messages' })
+        expect(pushToggle).not.toBeDisabled()
+
+        await user.click(pushToggle)
+        expect(api.updateNotificationPreference).toHaveBeenCalledWith({
+            category: 'direct_message', email: false, in_app: true, push: true,
+        })
     })
 
     it('disables the Messages in-app toggle so it cannot be turned off', async () => {
@@ -86,5 +142,82 @@ describe('NotificationPreferences', () => {
             .not.toBeDisabled()
         expect(screen.getByRole('switch', { name: 'In-app notifications for Room Messages' }))
             .not.toBeDisabled()
+    })
+
+    describe('device section', () => {
+        it('is hidden when push is not configured server-side', async () => {
+            pageProps = { pushEnabled: false, vapidPublicKey: null }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+
+            render(<NotificationPreferences />)
+            await screen.findByText('Room Invites')
+
+            expect(screen.queryByText('This device')).not.toBeInTheDocument()
+        })
+
+        it('is shown when push is configured, with an enable button when not yet enabled on this device', async () => {
+            pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+            vi.mocked(push.isPushSupported).mockReturnValue(true)
+            vi.mocked(push.isPushEnabledOnThisDevice).mockResolvedValue(false)
+
+            render(<NotificationPreferences />)
+
+            expect(await screen.findByText('This device')).toBeInTheDocument()
+            expect(await screen.findByRole('button', { name: 'Enable on this device' })).toBeInTheDocument()
+        })
+
+        it('shows a disable button when already enabled on this device', async () => {
+            pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+            vi.mocked(push.isPushSupported).mockReturnValue(true)
+            vi.mocked(push.isPushEnabledOnThisDevice).mockResolvedValue(true)
+
+            render(<NotificationPreferences />)
+
+            expect(await screen.findByRole('button', { name: 'Disable on this device' })).toBeInTheDocument()
+        })
+
+        it('enabling calls enablePushOnThisDevice with the vapid key', async () => {
+            pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+            vi.mocked(push.isPushSupported).mockReturnValue(true)
+            vi.mocked(push.isPushEnabledOnThisDevice).mockResolvedValue(false)
+            vi.mocked(push.enablePushOnThisDevice).mockResolvedValue({} as PushSubscription)
+            const user = userEvent.setup()
+
+            render(<NotificationPreferences />)
+            const button = await screen.findByRole('button', { name: 'Enable on this device' })
+            await user.click(button)
+
+            expect(push.enablePushOnThisDevice).toHaveBeenCalledWith('fake-vapid-key')
+            expect(await screen.findByRole('button', { name: 'Disable on this device' })).toBeInTheDocument()
+        })
+
+        it('disabling calls disablePushOnThisDevice', async () => {
+            pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+            vi.mocked(push.isPushSupported).mockReturnValue(true)
+            vi.mocked(push.isPushEnabledOnThisDevice).mockResolvedValue(true)
+            vi.mocked(push.disablePushOnThisDevice).mockResolvedValue(undefined)
+            const user = userEvent.setup()
+
+            render(<NotificationPreferences />)
+            const button = await screen.findByRole('button', { name: 'Disable on this device' })
+            await user.click(button)
+
+            expect(push.disablePushOnThisDevice).toHaveBeenCalled()
+            expect(await screen.findByRole('button', { name: 'Enable on this device' })).toBeInTheDocument()
+        })
+
+        it('shows an unsupported message when the browser lacks push support', async () => {
+            pageProps = { pushEnabled: true, vapidPublicKey: 'fake-vapid-key' }
+            vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+            vi.mocked(push.isPushSupported).mockReturnValue(false)
+
+            render(<NotificationPreferences />)
+
+            expect(await screen.findByText(/supported in this browser/)).toBeInTheDocument()
+        })
     })
 })

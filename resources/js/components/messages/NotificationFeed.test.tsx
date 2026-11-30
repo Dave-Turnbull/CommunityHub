@@ -28,9 +28,9 @@ vi.mock('@/services/api', () => ({
 }))
 
 const allEnabled: NotificationPreference[] = [
-    { category: 'room_invite', email: true, in_app: true },
-    { category: 'room_message', email: false, in_app: true },
-    { category: 'direct_message', email: false, in_app: true },
+    { category: 'room_invite', email: true, in_app: true, push: false },
+    { category: 'room_message', email: false, in_app: true, push: false },
+    { category: 'direct_message', email: false, in_app: true, push: false },
 ]
 
 const roomMessage = (id: string): AppNotification => ({
@@ -109,7 +109,7 @@ describe('NotificationFeed', () => {
         vi.mocked(api.fetchNotifications).mockResolvedValue([commentReply('3')])
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue([
             ...allEnabled,
-            { category: 'comment_reply', email: false, in_app: true },
+            { category: 'comment_reply', email: false, in_app: true, push: false },
         ])
 
         render(<NotificationFeed userId="user-1" />)
@@ -122,7 +122,7 @@ describe('NotificationFeed', () => {
         vi.mocked(api.fetchNotifications).mockResolvedValue([mention('4')])
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue([
             ...allEnabled,
-            { category: 'mention', email: false, in_app: true },
+            { category: 'mention', email: false, in_app: true, push: false },
         ])
 
         render(<NotificationFeed userId="user-1" />)
@@ -134,9 +134,9 @@ describe('NotificationFeed', () => {
     it('hides notifications for a category the user has disabled', async () => {
         vi.mocked(api.fetchNotifications).mockResolvedValue([roomMessage('1'), directMessage('2')])
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue([
-            { category: 'room_invite', email: true, in_app: true },
-            { category: 'room_message', email: false, in_app: false },
-            { category: 'direct_message', email: false, in_app: true },
+            { category: 'room_invite', email: true, in_app: true, push: false },
+            { category: 'room_message', email: false, in_app: false, push: false },
+            { category: 'direct_message', email: false, in_app: true, push: false },
         ])
 
         render(<NotificationFeed userId="user-1" />)
@@ -148,9 +148,9 @@ describe('NotificationFeed', () => {
     it('does not show a filter chip for a disabled category', async () => {
         vi.mocked(api.fetchNotifications).mockResolvedValue([])
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue([
-            { category: 'room_invite', email: true, in_app: true },
-            { category: 'room_message', email: false, in_app: false },
-            { category: 'direct_message', email: false, in_app: true },
+            { category: 'room_invite', email: true, in_app: true, push: false },
+            { category: 'room_message', email: false, in_app: false, push: false },
+            { category: 'direct_message', email: false, in_app: true, push: false },
         ])
 
         render(<NotificationFeed userId="user-1" />)

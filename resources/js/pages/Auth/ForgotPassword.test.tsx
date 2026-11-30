@@ -34,6 +34,8 @@ const props = (flash: SharedProps['flash'] = {}): SharedProps => ({
     flash,
     registrationPaths: { manual: true, emailInvite: true, oauth: true },
     authentikEnabled: false,
+    pushEnabled: false,
+    vapidPublicKey: null,
 })
 
 describe('Auth/ForgotPassword', () => {
