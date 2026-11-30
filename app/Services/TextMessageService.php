@@ -10,6 +10,7 @@ use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Notification;
+use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Support\ChannelFocus;
 use App\Support\Permission;
@@ -494,6 +495,12 @@ class TextMessageService
                 continue;
             }
 
+            // The channel-aware chain (channel override → user's global row
+            // → room default → DEFAULTS) decides both deliveries; email has
+            // no sender yet for this category (see docs/notifications.md),
+            // so only in_app's resolved value is actually acted on here.
+            $preference = NotificationPreference::forChannel($recipientId, 'room_message', $channel);
+
             Notification::notify($recipientId, 'room_message', [
                 'room_id'      => $channel->room_id,
                 'room_name'    => $channel->room->name,
@@ -503,7 +510,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $preference['in_app']);
         }
     }
 
@@ -553,6 +560,8 @@ class TextMessageService
                 continue;
             }
 
+            $preference = NotificationPreference::forChannel($candidate->id, 'mention', $channel);
+
             Notification::notify($candidate->id, 'mention', [
                 'room_id'      => $channel->room_id,
                 'room_name'    => $channel->room->name,
@@ -562,7 +571,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $preference['in_app']);
         }
 
         return $targetIds;

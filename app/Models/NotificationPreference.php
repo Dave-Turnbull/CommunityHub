@@ -63,4 +63,55 @@ class NotificationPreference extends Model
 
         return $preference;
     }
+
+    /**
+     * The channel-aware resolution chain — a strict superset of for(), used
+     * only for channel-scoped categories (today: room_message, mention).
+     * Precedence, highest first: the user's own per-channel override →
+     * the user's own global NotificationPreference row → the room's
+     * default for this category → DEFAULTS. A global row or a room default
+     * row is all-or-nothing per category, same as for(); only the channel
+     * override layer is a true per-delivery tri-state — a null email/in_app
+     * on that row falls through to whatever the layers below resolved,
+     * rather than replacing it. See docs/notifications.md's
+     * "Preference layers".
+     */
+    public static function forChannel(string $userId, string $category, \App\Models\Channel $channel): array
+    {
+        $resolved = static::DEFAULTS[$category];
+
+        $roomDefault = RoomNotificationDefault::where('room_id', $channel->room_id)
+            ->where('category', $category)
+            ->first();
+
+        if ($roomDefault) {
+            $resolved = ['email' => $roomDefault->email, 'in_app' => $roomDefault->in_app];
+        }
+
+        $userOverride = static::where('user_id', $userId)->where('category', $category)->first();
+
+        if ($userOverride) {
+            $resolved = ['email' => $userOverride->email, 'in_app' => $userOverride->in_app];
+        }
+
+        $channelOverride = ChannelNotificationPreference::where('user_id', $userId)
+            ->where('channel_id', $channel->id)
+            ->where('category', $category)
+            ->first();
+
+        if ($channelOverride) {
+            if (! is_null($channelOverride->email)) {
+                $resolved['email'] = $channelOverride->email;
+            }
+            if (! is_null($channelOverride->in_app)) {
+                $resolved['in_app'] = $channelOverride->in_app;
+            }
+        }
+
+        if (in_array($category, static::IN_APP_LOCKED, true)) {
+            $resolved['in_app'] = true;
+        }
+
+        return $resolved;
+    }
 }

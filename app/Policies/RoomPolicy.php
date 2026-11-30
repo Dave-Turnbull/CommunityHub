@@ -38,6 +38,19 @@ class RoomPolicy
         return PermissionChecker::can($user, Permission::ManageRoom, $room);
     }
 
+    /**
+     * Whether $user may set this room's notification defaults (see
+     * RoomNotificationDefault, docs/notifications.md's "Preference
+     * layers") — same ManageRoom gate as update(), kept as its own method
+     * (mirroring invite()'s split from create()) since a future role could
+     * plausibly delegate "manage notification defaults" independently of
+     * full room edit rights.
+     */
+    public function manageNotificationDefaults(User $user, Room $room): bool
+    {
+        return PermissionChecker::can($user, Permission::ManageRoom, $room);
+    }
+
     /** Owner only — deliberately not ManageRoom or global Administrator, since deletion is irreversible. */
     public function delete(User $user, Room $room): bool
     {

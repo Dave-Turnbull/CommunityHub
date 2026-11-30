@@ -34,10 +34,19 @@ class Notification extends Model
      * NotificationPreference for this category has in_app turned off, in
      * which case this is a no-op. $category doubles as the `type` column;
      * see NotificationPreference::DEFAULTS for the valid values.
+     *
+     * $inApp lets a caller that already resolved its own in_app decision
+     * (a channel-scoped category going through
+     * NotificationPreference::forChannel(), which layers in room defaults
+     * and per-channel overrides on top of the plain global preference) skip
+     * the internal for() lookup — passing null (the default) keeps today's
+     * behavior for every category that only ever has a global preference.
      */
-    public static function notify(string $userId, string $category, array $data): ?self
+    public static function notify(string $userId, string $category, array $data, ?bool $inApp = null): ?self
     {
-        if (! NotificationPreference::for($userId, $category)['in_app']) {
+        $inApp ??= NotificationPreference::for($userId, $category)['in_app'];
+
+        if (! $inApp) {
             return null;
         }
 
