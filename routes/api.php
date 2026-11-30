@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AvatarController;
 use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChannelFocusController;
 use App\Http\Controllers\Api\ConversationController;
+use App\Http\Controllers\Api\CustomEmojiController;
 use App\Http\Controllers\Api\GifController;
 use App\Http\Controllers\Api\GifCustomUrlController;
 use App\Http\Controllers\Api\GifFavoriteController;
@@ -71,6 +72,11 @@ Route::middleware('auth')->group(function () {
     // A global role's room-permission ceiling — gated by RolePolicy::manageCeiling,
     // see docs/roles-and-permissions.md's "Room permission ceilings".
     Route::patch('/settings/roles/{role}/room-ceiling', [RoleRoomCeilingController::class, 'update']);
+
+    // A room's custom emojis — gated by CustomEmojiPolicy (ManageEmojis permission).
+    // Low-traffic admin write, unthrottled like role CRUD above.
+    Route::post('/rooms/{room}/emojis',               [CustomEmojiController::class, 'store']);
+    Route::delete('/rooms/{room}/emojis/{emoji}',     [CustomEmojiController::class, 'destroy']);
 
     // Instance-wide settings (today: the three signup-path toggles) — backs
     // Settings' self-fetching "Server" tab, gated by InstanceSettingPolicy.

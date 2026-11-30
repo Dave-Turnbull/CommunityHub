@@ -679,6 +679,9 @@ export interface ChannelPageProps extends SharedProps {
     // server-side when a kick/ban is actually attempted).
     can_manage_members: boolean
     can_ban_members: boolean
+    // Gate::allows against CustomEmojiPolicy::create — ManageEmojis at room
+    // tier. Gates RoomSettingsPanel's Emojis tab.
+    can_manage_emojis: boolean
     // Gate::allows('update'/'delete', $room) — RoomPolicy: ManageRoom, and owner-only.
     // Each gates a section of RoomSettingsPanel.
     can_manage_room: boolean

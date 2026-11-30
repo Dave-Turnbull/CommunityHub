@@ -101,6 +101,9 @@ class ChannelController extends Controller
             // in the member list at all.
             'can_manage_members'               => PermissionChecker::can($user, Permission::ManageMembers, $room),
             'can_ban_members'                  => PermissionChecker::can($user, Permission::BanMembers, $room),
+            // Gates RoomSettingsPanel's Emojis tab, which lists/manages
+            // custom_emojis (already a prop above) via Api\CustomEmojiController.
+            'can_manage_emojis'                => PermissionChecker::can($user, Permission::ManageEmojis, $room),
         ]);
     }
 }
