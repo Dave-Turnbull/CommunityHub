@@ -43,4 +43,17 @@ class RoomPolicy
     {
         return $room->owner_id === $user->id;
     }
+
+    /**
+     * Whether $user may reapply $room's Owner's current server-role ceiling
+     * onto the room (see Room::reapplyPermissionCeiling/RoomService::
+     * reapplyCeiling) — the room's current Owner, or a server admin in the
+     * same sense RolePolicy::manage/create uses for global role management
+     * (ManageRoles at the global tier). Deliberately not ManageRoom, which
+     * is a per-room grant and not evidence of server-wide staff status.
+     */
+    public function reapplyCeiling(User $user, Room $room): bool
+    {
+        return $room->owner_id === $user->id || PermissionChecker::can($user, Permission::ManageRoles, null);
+    }
 }
