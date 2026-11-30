@@ -63,8 +63,10 @@ all), `InviteServer` (`ServerInvitePolicy`/`ServerInviteService` — creating, l
 revoking account-creation invites, see
 [conversations-and-invites.md](conversations-and-invites.md)'s "Server invites"),
 `ManageRoom` (`RoomPolicy::update` — room rename/re-icon, see "Room settings: edit, leave,
-delete" below). `ManageMessages`/`ManageEmojis` are declared for schema stability but are
-currently inert — nothing checks them.
+delete" below), `ManageMessages` (`TextMessageService::destroyMessage` — a non-author
+may delete a channel-scoped message when they hold it and outrank the author, see
+"Kick and ban" below), `ManageEmojis` (`CustomEmojiPolicy`/`CustomEmojiService` —
+a room's custom emoji CRUD, `Api\CustomEmojiController`).
 
 `InviteMembers` was split out of `ManageMembers` (which now means "kick" only) so a
 [room permission ceiling](#room-permission-ceilings) can grant invite rights without
@@ -475,7 +477,9 @@ can()` against the room already reflects it at every level beneath Owner too.
 **Revocation does not cascade** — tightening a ceiling or a role's permissions doesn't
 retroactively strip what's already been granted further down, matching the existing
 precedent that hierarchy checks are validated at edit time only, never continuously
-re-checked against history.
+re-checked against history. **Reapplying a room's ceiling (below) is the deliberate
+exception** — it exists specifically to force that retroactive re-cap on demand, rather
+than changing this default.
 
 **Setting a server role's ceiling** is authorization-wise just another way of changing
 that role's abilities — gated by the same `ManageRoles` + strict-outranks pair as any
@@ -494,23 +498,57 @@ ban members if role 3's own ceiling excludes it," independent of the base `Manag
 gate.
 
 **Snapshot timing.** `Room::snapshotPermissionCeiling(User $creator): void` runs once, at
-room creation, and is never recomputed live — a server admin tightening a role's ceiling
-later does not retroactively re-cap existing rooms. "Reapply current server defaults to
-an existing room" is a deliberately deferred idea, not built — see `CLAUDE.md`'s
-`## Planned work`. It gathers the creator's global roles: if *any* is unrestricted
-(including holding `Administrator`, or simply the default Member role — true for every
-user today, which is what makes this a zero-behavior-change rollout for every room
-created before or immediately after this shipped), the room stays unrestricted
-(`rooms.permission_ceiling_unrestricted: true`, the default). Only if *every* global role
-the creator holds is restricted does the room become restricted, snapshotting the union
-of those roles' ceiling rows into `room_permission_ceilings`/`room_channel_category_ceilings`.
-Must run **before** `Role::seedDefaultsForRoom()` — see "Default roles" above — since
-Owner's/Moderator's/Member's seeded grants read the room's freshly-snapshotted
+room creation, and is never recomputed live on its own — a server admin tightening a
+role's ceiling later does not retroactively re-cap existing rooms until someone
+explicitly reapplies it (see "Reapplying a room's ceiling" below). It gathers the
+creator's global roles: if *any* is unrestricted (including holding `Administrator`, or
+simply the default Member role — true for every user today, which is what makes this a
+zero-behavior-change rollout for every room created before or immediately after this
+shipped), the room stays unrestricted (`rooms.permission_ceiling_unrestricted: true`, the
+default). Only if *every* global role the creator holds is restricted does the room
+become restricted, snapshotting the union of those roles' ceiling rows into
+`room_permission_ceilings`/`room_channel_category_ceilings`. Must run **before**
+`Role::seedDefaultsForRoom()` — see "Default roles" above — since Owner's/Moderator's/
+Member's seeded grants read the room's freshly-snapshotted
 `effectivePermissionCeiling()`/`effectiveChannelCategoryCeiling()` to decide what they
 actually start with.
 
 Called at all 3 room-creation sites (`Web\RoomController::store`, `RoomFactory`,
 `DatabaseSeeder`), matching `seedDefaultsForRoom`'s existing convention.
+
+### Reapplying a room's ceiling
+
+`POST /api/rooms/{room}/reapply-ceiling` (`Api\RoomController::reapplyCeiling`, backed by
+`RoomService::reapplyCeiling`) recomputes an already-created room's ceiling on demand,
+sourced from the room's *current* Owner (`Room::owner`, not the original creator) —
+useful after the Owner changed (see "Removing a room's Owner" below) or after a server
+admin has tightened or loosened the Owner's global-role ceiling since the room was made.
+`Room::reapplyPermissionCeiling(User $owner): void` runs the exact same algorithm as
+`snapshotPermissionCeiling()` above, against `$owner` instead of the creator, but
+full-replaces the room's existing `room_permission_ceilings`/
+`room_channel_category_ceilings` rows rather than only adding to them.
+
+**This is the one deliberate exception to "revocation does not cascade"** (see above):
+after recomputing, every one of the room's roles — Owner included — has any permission
+or channel-creation category now outside the new ceiling revoked immediately
+(`RolePermission`/`RoleChannelCategory` rows deleted). A room that ends up unrestricted
+cascades nothing, since there is no ceiling left to exceed. A `channel_permission_overrides`
+row targeting a permission a role no longer holds at room tier is deleted alongside it —
+`PermissionChecker::canInChannel()` reads a role's override *instead of* its room-tier
+grant whenever one exists, not as something derived from it, so a stale `allowed: true`
+override would otherwise keep granting a permission the cascade just revoked.
+
+Authorization (`RoomPolicy::reapplyCeiling`) is the room's current Owner, or a server
+admin in the same `ManageRoles`-at-global-tier sense `RolePolicy::manage`/`create` use for
+global role management — deliberately not `ManageRoom`, which is a per-room grant and not
+evidence of server-wide staff status. The response is the room's new ceiling state
+(`permission_ceiling_unrestricted`, `permissions`, `channel_categories`).
+
+**UI.** `Web\ChannelController::show`'s `can_reapply_ceiling` prop
+(`Gate::allows('reapplyCeiling', $room)`) gates a "Reapply server ceiling" row in
+`RoomSettingsPanel`'s Overview tab, styled and confirmed the same destructive way as
+leave/delete — a plain button that reveals a Yes/Cancel pair before actually calling the
+endpoint.
 
 **Authoring UI.** `PATCH /api/settings/roles/{role}/room-ceiling`
 (`Api\RoleRoomCeilingController::update`) is the one endpoint — full-replaces a global
@@ -752,6 +790,11 @@ global Administrator, tying at `INF`, can. `RoomMemberPolicy` compares both side
 `outranks()`'s strict `>` — same-rank peers, e.g. two Members where one holds
 `BanMembers`, may act on one another) and additionally requires the actor hold the
 relevant permission in that room and not be acting on themselves.
+
+`TextMessageService::destroyMessage` reuses this same `effectiveModerationRank(actor)
+>= effectiveModerationRank(author)` comparison for `ManageMessages`, letting a
+non-author delete a channel-scoped message they outrank or tie the author in — see
+"The hierarchy is broader than role management" above.
 
 This is deliberately **not** the same comparison `RolePolicy::manage` uses for role
 management — that policy's Owner-immutability guard

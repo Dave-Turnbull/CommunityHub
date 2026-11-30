@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\AvatarController;
 use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChannelFocusController;
+use App\Http\Controllers\Api\ChannelNotificationPreferenceController;
 use App\Http\Controllers\Api\ConversationController;
+use App\Http\Controllers\Api\CustomEmojiController;
 use App\Http\Controllers\Api\GifController;
 use App\Http\Controllers\Api\GifCustomUrlController;
 use App\Http\Controllers\Api\GifFavoriteController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\Api\RoleRoomCeilingController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomInviteController;
 use App\Http\Controllers\Api\RoomMemberController;
+use App\Http\Controllers\Api\RoomNotificationDefaultController;
 use App\Http\Controllers\Api\ServerInviteController;
 use App\Http\Controllers\Api\ThemePreferenceController;
 use App\Http\Controllers\Api\UploadController;
@@ -49,11 +52,18 @@ Route::middleware('auth')->group(function () {
     Route::delete('/channels/{channel}',             [ChannelController::class, 'destroy']);
     Route::patch('/rooms/{room}/channels/reorder',  [ChannelController::class, 'reorder']);
 
+    // Notification preference layers — see docs/notifications.md's "Preference layers"
+    Route::get('/rooms/{room}/notification-defaults',    [RoomNotificationDefaultController::class, 'index']);
+    Route::put('/rooms/{room}/notification-defaults',    [RoomNotificationDefaultController::class, 'update']);
+    Route::get('/channels/{channel}/notification-preferences', [ChannelNotificationPreferenceController::class, 'index']);
+    Route::put('/channels/{channel}/notification-preferences', [ChannelNotificationPreferenceController::class, 'update']);
+
     // Room settings — edit (ManageRoom) / delete (owner only), gated by RoomPolicy; leave is any member
     // but the owner (RoomMembershipService::leave). See docs/roles-and-permissions.md's "Room settings".
     Route::patch('/rooms/{room}',        [RoomController::class, 'update']);
     Route::delete('/rooms/{room}',       [RoomController::class, 'destroy']);
     Route::post('/rooms/{room}/leave',   [RoomController::class, 'leave']);
+    Route::post('/rooms/{room}/reapply-ceiling', [RoomController::class, 'reapplyCeiling']);
 
     // Roles — gated by RolePolicy (manage_roles permission + hierarchy, see PermissionChecker/Role::outranks)
     Route::get('/rooms/{room}/roles',                        [RoleController::class, 'index']);
@@ -72,6 +82,11 @@ Route::middleware('auth')->group(function () {
     // A global role's room-permission ceiling — gated by RolePolicy::manageCeiling,
     // see docs/roles-and-permissions.md's "Room permission ceilings".
     Route::patch('/settings/roles/{role}/room-ceiling', [RoleRoomCeilingController::class, 'update']);
+
+    // A room's custom emojis — gated by CustomEmojiPolicy (ManageEmojis permission).
+    // Low-traffic admin write, unthrottled like role CRUD above.
+    Route::post('/rooms/{room}/emojis',               [CustomEmojiController::class, 'store']);
+    Route::delete('/rooms/{room}/emojis/{emoji}',     [CustomEmojiController::class, 'destroy']);
 
     // Instance-wide settings (today: the three signup-path toggles) — backs
     // Settings' self-fetching "Server" tab, gated by InstanceSettingPolicy.

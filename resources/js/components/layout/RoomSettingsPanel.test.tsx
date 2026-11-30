@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { router } from '@inertiajs/react'
 import { RoomSettingsPanel } from '@/components/layout/RoomSettingsPanel'
@@ -14,12 +14,17 @@ vi.mock('@/services/api', () => ({
     updateRoom: vi.fn(),
     deleteRoom: vi.fn(),
     leaveRoom: vi.fn(),
+    reapplyRoomCeiling: vi.fn(),
     fetchRoomBans: vi.fn(),
     unbanRoomMember: vi.fn(),
     fetchRoomRoles: vi.fn(),
     createRole: vi.fn(),
     deleteRole: vi.fn(),
     reorderRoles: vi.fn(),
+    fetchRoomNotificationDefaults: vi.fn(),
+    updateRoomNotificationDefault: vi.fn(),
+    createCustomEmoji: vi.fn(),
+    deleteCustomEmoji: vi.fn(),
 }))
 
 const room: Room = {
@@ -30,8 +35,14 @@ const room: Room = {
     invite_code: 'abc12345',
 }
 
-const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false, canBanMembers: false }
-const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false, canBanMembers: false }
+const member = {
+    currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false,
+    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false,
+}
+const owner = {
+    currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false,
+    canBanMembers: false, canManageNotificationDefaults: false, canReapplyCeiling: false,
+}
 
 const axiosError = (status: number, data: object) =>
     Object.assign(new Error('request failed'), { isAxiosError: true, response: { status, data } })
@@ -202,6 +213,57 @@ describe('RoomSettingsPanel', () => {
         })
     })
 
+    describe('reapplying the server ceiling', () => {
+        it('is hidden without canReapplyCeiling', () => {
+            render(<RoomSettingsPanel room={room} {...owner} />)
+
+            expect(screen.queryByRole('button', { name: 'Reapply server ceiling' })).not.toBeInTheDocument()
+        })
+
+        it('asks for confirmation, then reapplies and reloads the page props', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.reapplyRoomCeiling).mockResolvedValue({
+                permission_ceiling_unrestricted: true,
+                permissions: [],
+                channel_categories: [],
+            })
+            render(<RoomSettingsPanel room={room} {...owner} canReapplyCeiling />)
+
+            await u.click(screen.getByRole('button', { name: 'Reapply server ceiling' }))
+            expect(api.reapplyRoomCeiling).not.toHaveBeenCalled()
+            expect(screen.getByText('Reapply the ceiling now?')).toBeInTheDocument()
+
+            await u.click(screen.getByRole('button', { name: 'Yes, reapply' }))
+
+            await waitFor(() => expect(router.reload).toHaveBeenCalled())
+            expect(api.reapplyRoomCeiling).toHaveBeenCalledWith('room-1')
+            expect(screen.getByText('Reapplied.')).toBeInTheDocument()
+        })
+
+        it('cancelling the confirmation calls nothing', async () => {
+            const u = userEvent.setup()
+            render(<RoomSettingsPanel room={room} {...owner} canReapplyCeiling />)
+
+            await u.click(screen.getByRole('button', { name: 'Reapply server ceiling' }))
+            await u.click(screen.getByRole('button', { name: 'Cancel' }))
+
+            expect(screen.getByRole('button', { name: 'Reapply server ceiling' })).toBeInTheDocument()
+            expect(api.reapplyRoomCeiling).not.toHaveBeenCalled()
+        })
+
+        it('shows the error inline and stays put when reapplying fails', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.reapplyRoomCeiling).mockRejectedValue(axiosError(403, {}))
+            render(<RoomSettingsPanel room={room} {...owner} canReapplyCeiling />)
+
+            await u.click(screen.getByRole('button', { name: 'Reapply server ceiling' }))
+            await u.click(screen.getByRole('button', { name: 'Yes, reapply' }))
+
+            expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
+            expect(router.reload).not.toHaveBeenCalled()
+        })
+    })
+
     describe('tabs', () => {
         const makeBan = (id: string, name: string): RoomBan => ({
             id: `ban-${id}`,
@@ -290,6 +352,97 @@ describe('RoomSettingsPanel', () => {
             await userEvent.click(screen.getByRole('tab', { name: 'Bans' }))
 
             expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
+        })
+
+        it('offers a Notifications tab with canManageNotificationDefaults, fetching only once it is opened', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
+                { category: 'room_message', email: null, in_app: null },
+                { category: 'mention', email: null, in_app: null },
+            ])
+            render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
+
+            expect(api.fetchRoomNotificationDefaults).not.toHaveBeenCalled()
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+
+            expect(await screen.findByText('Room Messages')).toBeInTheDocument()
+            expect(screen.getByText('Mentions')).toBeInTheDocument()
+            expect(api.fetchRoomNotificationDefaults).toHaveBeenCalledWith('room-1')
+        })
+
+        it('saves a room default through the API', async () => {
+            vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
+                { category: 'room_message', email: null, in_app: null },
+                { category: 'mention', email: null, in_app: null },
+            ])
+            vi.mocked(api.updateRoomNotificationDefault).mockResolvedValue({ category: 'room_message', email: null, in_app: true })
+            render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+            await screen.findByText('Room Messages')
+
+            const group = screen.getByRole('radiogroup', { name: 'Room Messages — In-app default' })
+            await userEvent.click(within(group).getByRole('radio', { name: 'On' }))
+
+            await waitFor(() => expect(api.updateRoomNotificationDefault).toHaveBeenCalledWith('room-1', {
+                category: 'room_message', email: null, in_app: true,
+            }))
+        })
+    })
+
+    describe('Emojis tab', () => {
+        const emoji = { id: 'emoji-1', room_id: 'room-1', name: 'party_parrot', image_url: 'https://example.com/parrot.gif' }
+
+        it('does not offer an Emojis tab without canManageEmojis', () => {
+            render(<RoomSettingsPanel room={room} {...owner} customEmojis={[emoji]} />)
+
+            expect(screen.queryByRole('tab', { name: 'Emojis' })).not.toBeInTheDocument()
+        })
+
+        it('lists the room\'s custom emojis from the initial prop, with no fetch', async () => {
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[emoji]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+
+            expect(await screen.findByText(':party_parrot:')).toBeInTheDocument()
+            expect(screen.getByAltText('party_parrot')).toHaveAttribute('src', 'https://example.com/parrot.gif')
+        })
+
+        it('adds an emoji through the API and shows it in the list', async () => {
+            vi.mocked(api.createCustomEmoji).mockResolvedValue({ id: 'emoji-2', room_id: 'room-1', name: 'wave', image_url: 'https://example.com/wave.gif' })
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+            await userEvent.type(screen.getByLabelText('Emoji name'), 'wave')
+            await userEvent.type(screen.getByLabelText('Emoji image URL'), 'https://example.com/wave.gif')
+            await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+            expect(api.createCustomEmoji).toHaveBeenCalledWith('room-1', 'wave', 'https://example.com/wave.gif')
+            expect(await screen.findByText(':wave:')).toBeInTheDocument()
+        })
+
+        it('shows an inline error when adding an emoji fails', async () => {
+            vi.mocked(api.createCustomEmoji).mockRejectedValue(axiosError(422, { message: 'That name is already taken.' }))
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+            await userEvent.type(screen.getByLabelText('Emoji name'), 'wave')
+            await userEvent.type(screen.getByLabelText('Emoji image URL'), 'https://example.com/wave.gif')
+            await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+            expect(await screen.findByText('That name is already taken.')).toBeInTheDocument()
+        })
+
+        it('deletes an emoji through the API and drops it from the list', async () => {
+            vi.mocked(api.deleteCustomEmoji).mockResolvedValue(undefined)
+            render(<RoomSettingsPanel room={room} {...owner} canManageEmojis customEmojis={[emoji]} />)
+
+            await userEvent.click(screen.getByRole('tab', { name: 'Emojis' }))
+            await screen.findByText(':party_parrot:')
+            await userEvent.click(screen.getByLabelText('Delete :party_parrot:'))
+
+            expect(api.deleteCustomEmoji).toHaveBeenCalledWith('room-1', 'emoji-1')
+            await waitFor(() => expect(screen.queryByText(':party_parrot:')).not.toBeInTheDocument())
         })
     })
 })

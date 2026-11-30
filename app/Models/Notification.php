@@ -43,8 +43,17 @@ class Notification extends Model
      * (e.g. ChannelFocus::isFocused() suppression) never reaches push either
      * — that's the intended behavior, not a gap. See docs/notifications.md's
      * "Push delivery".
+     *
+     * $inApp lets a caller that already resolved its own in_app decision
+     * (a channel-scoped category going through
+     * NotificationPreference::forChannel(), which layers in room defaults
+     * and per-channel overrides on top of the plain global preference) skip
+     * the internal for() lookup — passing null (the default) keeps today's
+     * behavior for every category that only ever has a global preference.
+     * Push stays resolved from the global preference either way — the
+     * room/channel layers only carry email/in_app.
      */
-    public static function notify(string $userId, string $category, array $data): ?self
+    public static function notify(string $userId, string $category, array $data, ?bool $inApp = null): ?self
     {
         $preference = NotificationPreference::for($userId, $category);
 
@@ -52,7 +61,9 @@ class Notification extends Model
             SendPushNotification::dispatch($userId, static::pushPayload($category, $data));
         }
 
-        if (! $preference['in_app']) {
+        $inApp ??= $preference['in_app'];
+
+        if (! $inApp) {
             return null;
         }
 

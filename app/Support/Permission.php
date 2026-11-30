@@ -7,13 +7,10 @@ namespace App\Support;
  * here once something in the codebase actually checks it — see
  * NotificationPreference::DEFAULTS's "configurable but not functional" trap
  * (CLAUDE.md trap #24) for why a permission with no enforcement site is a
- * real footgun, not a harmless placeholder. ManageMessages/ManageEmojis are
- * declared now (so a Role's stored permission set can reference them and a
- * future milestone doesn't need a schema change) but have no enforcement
- * site yet — do not assume enabling them does anything until a controller
- * checks PermissionChecker::can() for that case. ManageMembers/BanMembers/
- * InviteServer now do — see RoomMemberPolicy/RoomMembershipService,
- * ServerInviteService.
+ * real footgun, not a harmless placeholder. ManageMembers/BanMembers/
+ * InviteServer/ManageMessages/ManageEmojis all have one — see
+ * RoomMemberPolicy/RoomMembershipService, ServerInviteService,
+ * TextMessageService::destroyMessage, CustomEmojiPolicy/CustomEmojiService.
  *
  * Each case applies at server (global-role) tier, room tier, or both — see
  * serverTierCases()/roomTierCases(). A curated subset also applies at

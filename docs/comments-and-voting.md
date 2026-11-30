@@ -318,9 +318,9 @@ replied to themselves. Default preference: `{email: false, in_app: true}`.
 `notification_mutes` (`user_id`, `message_id`, unique pair) and the `NotificationMute`
 model exist; `NotificationMute::isMuted($userId, $messageId)` is ready to be called
 from `notifyParentAuthor()` before it notifies, but nothing calls it yet — same
-"declared but not yet enforced" convention as `Permission::ManageMessages`/
-`ManageEmojis` (see `App\Support\Permission`'s docblock). A future pass wires in the
-enforcement check plus a mute-this-message affordance in the UI.
+"declared but not yet enforced" trap `App\Support\Permission`'s docblock warns about
+generally. A future pass wires in the enforcement check plus a mute-this-message
+affordance in the UI.
 
 ## Testing
 

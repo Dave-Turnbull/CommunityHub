@@ -52,6 +52,9 @@ vi.mock('@/services/channelTypes', () => ({
 
 vi.mock('@/components/layout/MemberList', () => ({ MemberList: () => null }))
 vi.mock('@/components/layout/ChannelPermissionsPanel', () => ({ ChannelPermissionsPanel: () => null }))
+vi.mock('@/components/layout/ChannelNotificationPreferencesPanel', () => ({
+    ChannelNotificationPreferencesPanel: () => <div data-testid="channel-notification-preferences-panel" />,
+}))
 vi.mock('@/components/layout/CreateChannelPanel', () => ({ CreateChannelPanel: () => null }))
 vi.mock('@/components/layout/InvitePanel', () => ({ InvitePanel: () => null }))
 vi.mock('@/components/layout/RoomSettingsPanel', () => ({ RoomSettingsPanel: () => <div data-testid="room-settings-panel" /> }))
@@ -95,6 +98,9 @@ function baseProps(): ChannelPageProps {
         can_ban_members: false,
         can_manage_room: false,
         can_delete_room: false,
+        can_manage_notification_defaults: false,
+        can_reapply_ceiling: false,
+        can_manage_emojis: false,
     }
 }
 
@@ -146,5 +152,36 @@ describe('Channels/Show — drawer dismissal on mainView-swapping affordances', 
         render(<ChannelShow {...baseProps()} />)
 
         expect(screen.queryByTitle('Manage roles')).not.toBeInTheDocument()
+    })
+})
+
+describe('Channels/Show — notification bell', () => {
+    afterEach(() => {
+        vi.clearAllMocks()
+    })
+
+    it('shows the bell for a text channel and toggles the notification panel open and closed', async () => {
+        const user = userEvent.setup()
+        render(<ChannelShow {...baseProps()} />)
+
+        const bell = screen.getByTitle('Notifications for this channel')
+        expect(screen.queryByTestId('channel-notification-preferences-panel')).not.toBeInTheDocument()
+
+        await user.click(bell)
+        expect(screen.getByTestId('channel-notification-preferences-panel')).toBeInTheDocument()
+
+        await user.click(bell)
+        expect(screen.queryByTestId('channel-notification-preferences-panel')).not.toBeInTheDocument()
+    })
+
+    it('closes the notification panel when the channel settings (lock) button opens instead', async () => {
+        const user = userEvent.setup()
+        render(<ChannelShow {...baseProps()} can_manage_channels />)
+
+        await user.click(screen.getByTitle('Notifications for this channel'))
+        expect(screen.getByTestId('channel-notification-preferences-panel')).toBeInTheDocument()
+
+        await user.click(screen.getByTitle('Channel settings'))
+        expect(screen.queryByTestId('channel-notification-preferences-panel')).not.toBeInTheDocument()
     })
 })

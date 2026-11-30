@@ -38,9 +38,35 @@ class RoomPolicy
         return PermissionChecker::can($user, Permission::ManageRoom, $room);
     }
 
+    /**
+     * Whether $user may set this room's notification defaults (see
+     * RoomNotificationDefault, docs/notifications.md's "Preference
+     * layers") — same ManageRoom gate as update(), kept as its own method
+     * (mirroring invite()'s split from create()) since a future role could
+     * plausibly delegate "manage notification defaults" independently of
+     * full room edit rights.
+     */
+    public function manageNotificationDefaults(User $user, Room $room): bool
+    {
+        return PermissionChecker::can($user, Permission::ManageRoom, $room);
+    }
+
     /** Owner only — deliberately not ManageRoom or global Administrator, since deletion is irreversible. */
     public function delete(User $user, Room $room): bool
     {
         return $room->owner_id === $user->id;
+    }
+
+    /**
+     * Whether $user may reapply $room's Owner's current server-role ceiling
+     * onto the room (see Room::reapplyPermissionCeiling/RoomService::
+     * reapplyCeiling) — the room's current Owner, or a server admin in the
+     * same sense RolePolicy::manage/create uses for global role management
+     * (ManageRoles at the global tier). Deliberately not ManageRoom, which
+     * is a per-room grant and not evidence of server-wide staff status.
+     */
+    public function reapplyCeiling(User $user, Room $room): bool
+    {
+        return $room->owner_id === $user->id || PermissionChecker::can($user, Permission::ManageRoles, null);
     }
 }

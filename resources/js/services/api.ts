@@ -4,7 +4,9 @@ import type {
     AppNotification,
     Attachment,
     Channel,
+    ChannelNotificationPreference,
     Conversation,
+    CustomEmoji,
     GifCustomUrl,
     GifFavorite,
     GifProviderInfo,
@@ -15,10 +17,12 @@ import type {
     PaginatedMessages,
     PermissionKey,
     Room,
+    RoomNotificationDefault,
     ReactionSummary,
     RecentCustomStatus,
     Role,
     RoomBan,
+    RoomCeilingState,
     RoomInvite,
     RoomMember,
     ServerInvite,
@@ -347,6 +351,17 @@ export async function reorderRoles(roomId: string, roleIds: string[]): Promise<v
     await axios.patch(`/api/rooms/${roomId}/roles/reorder`, { role_ids: roleIds })
 }
 
+// ── Custom emojis ────────────────────────────────────────────────────────
+
+export async function createCustomEmoji(roomId: string, name: string, imageUrl: string): Promise<CustomEmoji> {
+    const { data } = await axios.post(`/api/rooms/${roomId}/emojis`, { name, image_url: imageUrl })
+    return data
+}
+
+export async function deleteCustomEmoji(roomId: string, emojiId: string): Promise<void> {
+    await axios.delete(`/api/rooms/${roomId}/emojis/${emojiId}`)
+}
+
 export async function addRoleMember(roleId: string, userId: string): Promise<void> {
     await axios.post(`/api/roles/${roleId}/members`, { user_id: userId })
 }
@@ -497,6 +512,16 @@ export async function leaveRoom(roomId: string): Promise<void> {
     await axios.post(`/api/rooms/${roomId}/leave`)
 }
 
+// Reapply the room's current Owner's server-role ceiling (RoomPolicy::
+// reapplyCeiling — the room's Owner, or a global ManageRoles holder). Unlike
+// every other ceiling edit, this cascades: over-ceiling grants on the
+// room's roles (Owner included) are revoked immediately — see
+// docs/roles-and-permissions.md's "Room permission ceilings".
+export async function reapplyRoomCeiling(roomId: string): Promise<RoomCeilingState> {
+    const { data } = await axios.post(`/api/rooms/${roomId}/reapply-ceiling`)
+    return data
+}
+
 // ── Room invites ─────────────────────────────────────────────────────────
 
 export async function fetchRoomInvites(roomId: string): Promise<RoomInvite[]> {
@@ -552,6 +577,36 @@ export async function createPushSubscription(subscription: PushSubscriptionJSON)
 
 export async function deletePushSubscription(endpoint: string): Promise<void> {
     await axios.delete('/api/push-subscriptions', { data: { endpoint } })
+}
+
+// ── Room notification defaults ──────────────────────────────────────────
+
+export async function fetchRoomNotificationDefaults(roomId: string): Promise<RoomNotificationDefault[]> {
+    const { data } = await axios.get(`/api/rooms/${roomId}/notification-defaults`)
+    return data
+}
+
+export async function updateRoomNotificationDefault(
+    roomId: string,
+    payload: RoomNotificationDefault
+): Promise<RoomNotificationDefault> {
+    const { data } = await axios.put(`/api/rooms/${roomId}/notification-defaults`, payload)
+    return data
+}
+
+// ── Channel notification preferences ────────────────────────────────────
+
+export async function fetchChannelNotificationPreferences(channelId: string): Promise<ChannelNotificationPreference[]> {
+    const { data } = await axios.get(`/api/channels/${channelId}/notification-preferences`)
+    return data
+}
+
+export async function updateChannelNotificationPreference(
+    channelId: string,
+    payload: ChannelNotificationPreference
+): Promise<ChannelNotificationPreference> {
+    const { data } = await axios.put(`/api/channels/${channelId}/notification-preferences`, payload)
+    return data
 }
 
 // ── Conversations ────────────────────────────────────────────────────────

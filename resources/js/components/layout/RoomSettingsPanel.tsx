@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
+import { Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
-import { deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom } from '@/services/api'
+import { TriStateToggle } from '@/components/notifications/TriStateToggle'
+import {
+    createCustomEmoji, deleteCustomEmoji, deleteRoom, fetchRoomBans, fetchRoomNotificationDefaults,
+    leaveRoom, reapplyRoomCeiling, unbanRoomMember, updateRoom, updateRoomNotificationDefault,
+} from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
+import { CHANNEL_SCOPED_NOTIFICATION_CATEGORIES, NOTIFICATION_CATEGORY_LABELS } from '@/types'
 import type { TabItem } from '@/components/ui/Tabs'
-import type { Room, RoomBan } from '@/types'
+import type { ChannelScopedNotificationCategory, CustomEmoji, Room, RoomBan, RoomNotificationDefault } from '@/types'
 
 interface Props {
     room: Room
@@ -16,9 +22,13 @@ interface Props {
     canDeleteRoom: boolean
     canManageRoles: boolean
     canBanMembers: boolean
+    canManageNotificationDefaults: boolean
+    canReapplyCeiling: boolean
+    canManageEmojis?: boolean
+    customEmojis?: CustomEmoji[]
 }
 
-type Section = 'save' | 'leave' | 'delete'
+type Section = 'save' | 'leave' | 'delete' | 'reapplyCeiling'
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-2'
 const inputClass =
@@ -95,6 +105,211 @@ function RoomBansSection({ roomId }: { roomId: string }) {
 }
 
 /**
+ * The room's default {email, in_app} per room-relevant category — a middle
+ * layer between NotificationPreference::DEFAULTS and a member's own global
+ * override (see docs/notifications.md's "Preference layers"). Self-fetching
+ * on mount, same shape as RoomBansSection above. Default/On/Off per
+ * delivery; a member's own channel override or global preference still
+ * wins over whatever is set here.
+ */
+function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
+    const [defaults, setDefaults] = useState<RoomNotificationDefault[] | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [savingKey, setSavingKey] = useState<string | null>(null)
+
+    useEffect(() => {
+        let cancelled = false
+
+        fetchRoomNotificationDefaults(roomId)
+            .then((list) => {
+                if (cancelled) return
+                setDefaults(list)
+                setError(null)
+            })
+            .catch((e) => {
+                if (!cancelled) setError(describeApiError(e, 'Loading the room notification defaults'))
+            })
+
+        return () => { cancelled = true }
+    }, [roomId])
+
+    const defaultFor = (category: ChannelScopedNotificationCategory): RoomNotificationDefault =>
+        defaults?.find((d) => d.category === category) ?? { category, email: null, in_app: null }
+
+    const setDelivery = async (category: ChannelScopedNotificationCategory, field: 'email' | 'in_app', value: boolean | null) => {
+        const next = { ...defaultFor(category), [field]: value }
+        const key = `${category}:${field}`
+
+        setSavingKey(key)
+        setError(null)
+        try {
+            const saved = await updateRoomNotificationDefault(roomId, next)
+            setDefaults((current) => {
+                const others = (current ?? []).filter((d) => d.category !== category)
+                return [...others, { category, email: saved.email, in_app: saved.in_app }]
+            })
+        } catch (e) {
+            setError(describeApiError(e, 'Updating the room notification default'))
+        } finally {
+            setSavingKey(null)
+        }
+    }
+
+    if (defaults === null && !error) {
+        return <p className="text-sm text-text-muted">Loading…</p>
+    }
+
+    return (
+        <section>
+            <p className={labelClass}>Notification defaults</p>
+            <p className="text-sm text-text-muted mb-4">
+                Set this room's default notification delivery per category for members who haven't
+                set their own preference. A member's own setting — at the channel level or globally —
+                always takes priority over this.
+            </p>
+
+            {error && <p className="text-xs text-danger mb-3">{error}</p>}
+
+            <div className="bg-second rounded-lg divide-y divide-fifth">
+                <div className="grid grid-cols-[1fr,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                    <span>Category</span>
+                    <span>Email</span>
+                    <span>In-app</span>
+                </div>
+
+                {CHANNEL_SCOPED_NOTIFICATION_CATEGORIES.map((category) => {
+                    const current = defaultFor(category)
+                    const label = NOTIFICATION_CATEGORY_LABELS[category]
+
+                    return (
+                        <div key={category} className="grid grid-cols-[1fr,auto,auto] gap-4 items-center px-4 py-3">
+                            <p className="text-sm font-medium text-text-primary">{label}</p>
+
+                            <TriStateToggle
+                                label={`${label} — Email default`}
+                                value={current.email}
+                                disabled={savingKey === `${category}:email`}
+                                onChange={(value) => void setDelivery(category, 'email', value)}
+                            />
+                            <TriStateToggle
+                                label={`${label} — In-app default`}
+                                value={current.in_app}
+                                disabled={savingKey === `${category}:in_app`}
+                                onChange={(value) => void setDelivery(category, 'in_app', value)}
+                            />
+                        </div>
+                    )
+                })}
+            </div>
+        </section>
+    )
+}
+
+/**
+ * The room's custom emoji set, the Emojis tab's whole content — a list
+ * (name, preview, per-row delete) plus an add form. Takes its initial list
+ * from ChannelPageProps.custom_emojis (already eager-loaded by
+ * Web\ChannelController::show) rather than self-fetching, since that prop
+ * exists for every viewer regardless of this tab, unlike RoomBansSection/
+ * RoomRolesPanel's self-fetch.
+ */
+function RoomEmojisSection({ roomId, initial }: { roomId: string; initial: CustomEmoji[] }) {
+    const [emojis, setEmojis] = useState(initial)
+    const [name, setName] = useState('')
+    const [imageUrl, setImageUrl] = useState('')
+    const [adding, setAdding] = useState(false)
+    const [deletingId, setDeletingId] = useState<string | null>(null)
+    const [error, setError] = useState<string | null>(null)
+
+    const add = async () => {
+        setAdding(true)
+        setError(null)
+        try {
+            const emoji = await createCustomEmoji(roomId, name.trim(), imageUrl.trim())
+            setEmojis((current) => [...current, emoji])
+            setName('')
+            setImageUrl('')
+        } catch (e) {
+            setError(describeApiError(e, 'Adding the emoji'))
+        } finally {
+            setAdding(false)
+        }
+    }
+
+    const remove = async (emoji: CustomEmoji) => {
+        setDeletingId(emoji.id)
+        setError(null)
+        try {
+            await deleteCustomEmoji(roomId, emoji.id)
+            setEmojis((current) => current.filter((e) => e.id !== emoji.id))
+        } catch (e) {
+            setError(describeApiError(e, `Deleting :${emoji.name}:`))
+        } finally {
+            setDeletingId(null)
+        }
+    }
+
+    return (
+        <div className="space-y-6">
+            <section>
+                <p className={labelClass}>Emojis{emojis.length ? ` — ${emojis.length}` : ''}</p>
+
+                {emojis.length === 0 && <p className="text-sm text-text-muted">No custom emojis yet.</p>}
+
+                {emojis.map((emoji) => (
+                    <div key={emoji.id} className="flex items-center gap-2 py-1.5 rounded hover:bg-fifth">
+                        <img src={emoji.image_url} alt={emoji.name} className="w-6 h-6 rounded object-contain flex-shrink-0" />
+                        <p className="min-w-0 flex-1 text-sm text-text-secondary truncate leading-tight">:{emoji.name}:</p>
+                        <button
+                            type="button"
+                            onClick={() => remove(emoji)}
+                            disabled={deletingId === emoji.id}
+                            aria-label={`Delete :${emoji.name}:`}
+                            className="p-1.5 rounded hover:bg-sixth text-text-muted hover:text-danger transition-colors duration-100 disabled:opacity-50"
+                        >
+                            <Trash2 className="w-4 h-4" />
+                        </button>
+                    </div>
+                ))}
+            </section>
+
+            <section>
+                <p className={labelClass}>Add emoji</p>
+                <div className="flex items-center gap-2">
+                    <input
+                        aria-label="Emoji name"
+                        placeholder="name"
+                        value={name}
+                        maxLength={32}
+                        onChange={(e) => setName(e.target.value)}
+                        className={inputClass}
+                    />
+                    <input
+                        aria-label="Emoji image URL"
+                        placeholder="https://example.com/emoji.png"
+                        value={imageUrl}
+                        maxLength={2048}
+                        onChange={(e) => setImageUrl(e.target.value)}
+                        className={inputClass}
+                    />
+                    <button
+                        onClick={add}
+                        disabled={adding || !name.trim() || !imageUrl.trim()}
+                        className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                    >
+                        {adding ? 'Adding…' : 'Add'}
+                    </button>
+                </div>
+                <p className="text-xs text-text-muted mt-1.5">
+                    Lowercase letters, numbers and underscores only.
+                </p>
+                {error && <p className="text-xs text-danger mt-1.5">{error}</p>}
+            </section>
+        </div>
+    )
+}
+
+/**
  * The room's settings, rendered inline in Channels/Show's main pane (see
  * ChannelSidebar's settings button / Channels/Show's `mainView` state).
  * Tabbed: "Overview" (name/icon, leave, delete — each section gated by
@@ -103,13 +318,16 @@ function RoomBansSection({ roomId }: { roomId: string }) {
  * ban, respectively.
  */
 export function RoomSettingsPanel({
-    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers,
+    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers, canManageNotificationDefaults,
+    canReapplyCeiling, canManageEmojis, customEmojis,
 }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
     const [saved, setSaved] = useState(false)
     const [confirmingLeave, setConfirmingLeave] = useState(false)
     const [deleteConfirmation, setDeleteConfirmation] = useState('')
+    const [confirmingReapplyCeiling, setConfirmingReapplyCeiling] = useState(false)
+    const [reapplied, setReapplied] = useState(false)
     const [busy, setBusy] = useState<Section | null>(null)
     const [error, setError] = useState<{ section: Section; message: string } | null>(null)
 
@@ -145,6 +363,14 @@ export function RoomSettingsPanel({
         run('delete', 'Deleting the room', async () => {
             await deleteRoom(room.id)
             router.visit('/')
+        })
+
+    const reapplyCeiling = () =>
+        run('reapplyCeiling', 'Reapplying the server ceiling', async () => {
+            await reapplyRoomCeiling(room.id)
+            setConfirmingReapplyCeiling(false)
+            setReapplied(true)
+            router.reload()
         })
 
     const overview = (
@@ -233,6 +459,50 @@ export function RoomSettingsPanel({
                 {errorFor('leave') && <p className="text-xs text-danger mt-1.5">{errorFor('leave')}</p>}
             </section>
 
+            {canReapplyCeiling && (
+                <section className="rounded border border-danger/30 bg-danger/10 p-4">
+                    <p className={labelClass}>Reapply server ceiling</p>
+                    <p className="text-sm text-text-secondary mb-3">
+                        Recomputes this room's permission ceiling from its current Owner's server roles, and
+                        immediately revokes any permission or channel-creation category any of this room's roles —
+                        including Owner — now hold beyond it.
+                    </p>
+                    {confirmingReapplyCeiling ? (
+                        <div className="flex items-center gap-3">
+                            <span className="text-sm text-text-secondary">Reapply the ceiling now?</span>
+                            <button
+                                onClick={reapplyCeiling}
+                                disabled={busy === 'reapplyCeiling'}
+                                className="px-4 py-2 rounded bg-danger text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {busy === 'reapplyCeiling' ? 'Reapplying…' : 'Yes, reapply'}
+                            </button>
+                            <button
+                                onClick={() => setConfirmingReapplyCeiling(false)}
+                                disabled={busy === 'reapplyCeiling'}
+                                className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            onClick={() => {
+                                setConfirmingReapplyCeiling(true)
+                                setReapplied(false)
+                            }}
+                            className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
+                        >
+                            Reapply server ceiling
+                        </button>
+                    )}
+                    {reapplied && !confirmingReapplyCeiling && (
+                        <span className="text-sm text-text-muted ml-3">Reapplied.</span>
+                    )}
+                    {errorFor('reapplyCeiling') && <p className="text-xs text-danger mt-1.5">{errorFor('reapplyCeiling')}</p>}
+                </section>
+            )}
+
             {canDeleteRoom && (
                 <section className="rounded border border-danger/30 bg-danger/10 p-4">
                     <p className={labelClass}>Delete room</p>
@@ -269,6 +539,18 @@ export function RoomSettingsPanel({
 
     if (canBanMembers) {
         tabs.push({ value: 'bans', label: 'Bans', content: <RoomBansSection roomId={room.id} /> })
+    }
+
+    if (canManageNotificationDefaults) {
+        tabs.push({
+            value: 'notifications',
+            label: 'Notifications',
+            content: <RoomNotificationDefaultsSection roomId={room.id} />,
+        })
+    }
+
+    if (canManageEmojis) {
+        tabs.push({ value: 'emojis', label: 'Emojis', content: <RoomEmojisSection roomId={room.id} initial={customEmojis ?? []} /> })
     }
 
     return (

@@ -10,6 +10,8 @@ use App\Models\Channel;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Notification;
+use App\Models\NotificationPreference;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\ChannelFocus;
 use App\Support\Permission;
@@ -278,10 +280,18 @@ class TextMessageService
      * Returns the blanked tombstone when the message was tombstoned (so the
      * caller can hand the deleter the same payload everyone else is
      * broadcast), null when it was plainly or cascade deleted.
+     *
+     * The author may always delete their own message. A non-author may
+     * delete a channel-scoped message when they hold ManageMessages in the
+     * channel's room AND their effective moderation rank is at least the
+     * author's (Role::effectiveModerationRank, `>=` — same peer-eligible
+     * shape as RoomMemberPolicy::kick/ban, see docs/roles-and-permissions.md's
+     * "Kick and ban"). A Conversation message has no room to check
+     * ManageMessages against, so it stays author-only.
      */
     public static function destroyMessage(User $user, Message $message): ?Message
     {
-        abort_unless($message->author_id === $user->id, 403);
+        abort_unless($message->author_id === $user->id || static::canModerate($user, $message), 403);
 
         [$type, $id] = self::scope($message);
         $root = $type === 'message' ? $message->scopeEntity() : null;
@@ -313,6 +323,25 @@ class TextMessageService
         broadcast(new MessageDeleted($messageId, $type, $id, $root))->toOthers();
 
         return null;
+    }
+
+    /**
+     * See destroyMessage's docblock. $message->channel's room is used rather
+     * than $message->scopeEntity() generically, since only a Channel has a
+     * room to check ManageMessages/rank against.
+     */
+    private static function canModerate(User $user, Message $message): bool
+    {
+        $channel = $message->channel;
+
+        if (! $channel) {
+            return false;
+        }
+
+        $room = $channel->room;
+
+        return PermissionChecker::can($user, Permission::ManageMessages, $room)
+            && Role::effectiveModerationRank($user, $room) >= Role::effectiveModerationRank($message->author, $room);
     }
 
     private static function cascadeDeleteComments(Message $message): bool
@@ -485,6 +514,14 @@ class TextMessageService
             ->where('user_id', '!=', $sender->id)
             ->pluck('user_id');
 
+        // The channel-aware chain (channel override → user's global row →
+        // room default → DEFAULTS) decides both deliveries; email has no
+        // sender yet for this category (see docs/notifications.md), so only
+        // in_app's resolved value is actually acted on below. Resolved for
+        // the whole recipient list up front — 3 queries total regardless of
+        // room size — rather than per recipient inside the loop.
+        $preferences = NotificationPreference::forChannelMany($recipientIds->all(), 'room_message', $channel);
+
         foreach ($recipientIds as $recipientId) {
             if ($excludeIds?->contains($recipientId)) {
                 continue;
@@ -503,7 +540,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $preferences[$recipientId]['in_app']);
         }
     }
 
@@ -531,6 +568,17 @@ class TextMessageService
             ->whereIn('username', $usernames)
             ->where('id', '!=', $sender->id)
             ->get(['id', 'username']);
+
+        // Resolved for the full candidate list up front — see
+        // notifyOtherRoomMembers' matching comment. It's fine if some of
+        // these resolved entries end up unused below (a candidate skipped
+        // for not being a room member, being focused, etc.) — still only 3
+        // queries total, versus 3 per candidate otherwise.
+        $preferences = NotificationPreference::forChannelMany(
+            $candidates->pluck('id')->all(),
+            'mention',
+            $channel,
+        );
 
         $targetIds = collect();
 
@@ -562,7 +610,7 @@ class TextMessageService
                 'sender_id'    => $sender->id,
                 'sender_name'  => $sender->display_name,
                 'preview'      => Str::limit((string) $message->content, 80),
-            ]);
+            ], $preferences[$candidate->id]['in_app']);
         }
 
         return $targetIds;
