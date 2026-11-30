@@ -1267,15 +1267,6 @@ mechanism this app doesn't have yet) and deserves its own explicit go-ahead.
   moderation feature should look at before picking its own hierarchy semantics,
   since it likely wants the peer-eligible `>=` shape, not `RolePolicy::manage`'s
   role-management one.
-- **Reapplying a server role's current room-permission ceiling to an already-created
-  room.** `Room::snapshotPermissionCeiling()` (see `docs/roles-and-permissions.md`'s
-  "Room permission ceilings") is deliberately one-shot, captured at creation time —
-  tightening or loosening a server role's ceiling later does not retroactively re-cap
-  rooms already created under it. A "reapply current defaults to this room" action
-  (presumably room-owner- or server-admin-triggered) was explicitly deferred rather than
-  built; needs a product decision on exactly what it does to a room's *already-granted*
-  role permissions (revoke anything outside the new ceiling? leave existing grants alone
-  and only change what's grantable going forward?) before any code.
 - **Onboarding flow for first-time server owners.** Every user holds the global `Member`
   role by default, and that role is unrestricted (`has_room_permission_ceiling: false`)
   — so as shipped, *every* room is unrestricted and every permission is available to
