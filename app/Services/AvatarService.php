@@ -40,7 +40,7 @@ class AvatarService
             'mime_type'  => $file->getMimeType(),
         ]);
 
-        $previousId = Avatar::idFromUrl($target->{$column});
+        $previousUrl = $target->{$column};
 
         $target->update([$column => $avatar->url]);
 
@@ -48,11 +48,50 @@ class AvatarService
             broadcast(new RoomUpdated($target))->toOthers();
         }
 
-        if ($previousId) {
-            $this->deleteIfOwnedBy($previousId, $purpose, $targetId);
-        }
+        $this->cleanupReplaced($purpose, $targetId, $previousUrl, $avatar->url);
 
         return $avatar;
+    }
+
+    /**
+     * Called after a target's avatar_url/icon_url column has already been
+     * written with a new value — e.g. an upload, or a user/admin overwriting
+     * (or clearing) the column with a hand-typed URL. No-op when the value
+     * didn't actually change (also guards against re-saving the exact same
+     * served avatar URL, which would otherwise look like deleting itself).
+     * Only ever removes the previous file+row when it was genuinely a
+     * previously-uploaded avatar for this exact owner — an arbitrary remote
+     * URL a user typed in by hand never matches an Avatar row and is left
+     * alone.
+     */
+    public function cleanupReplaced(string $purpose, string $targetId, ?string $oldUrl, ?string $newUrl): void
+    {
+        if ($oldUrl === $newUrl) {
+            return;
+        }
+
+        $previousId = Avatar::idFromUrl($oldUrl);
+
+        if (! $previousId || $previousId === Avatar::idFromUrl($newUrl)) {
+            return;
+        }
+
+        $this->deleteIfOwnedBy($previousId, $purpose, $targetId);
+    }
+
+    /**
+     * Deletes every Avatar row+file recorded for an owner — used when the
+     * owner itself is being deleted (e.g. a room), since owner_type/owner_id
+     * are loose strings with no FK cascade to rely on.
+     */
+    public function deleteAllFor(string $purpose, string $targetId): void
+    {
+        Avatar::where('owner_type', $purpose)
+            ->where('owner_id', $targetId)
+            ->each(function (Avatar $avatar) {
+                Storage::disk('local')->delete($avatar->path);
+                $avatar->delete();
+            });
     }
 
     /** @return array{0: User|Room|Conversation, 1: string} [target model, column to set] */

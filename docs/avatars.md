@@ -90,16 +90,26 @@ remote URL that happens to end in something uuid-shaped still won't match unless
 has an `Avatar` row recorded for this exact owner, since `idFromUrl` alone isn't enough —
 `AvatarService::deleteIfOwnedBy` re-checks ownership before touching anything.
 
-One known gap: if a user uploads an avatar, then manually overwrites it with a pasted
-remote URL, the original `Avatar` row and file become orphaned — nothing currently sweeps
-rows whose owner's column has moved on to a value that doesn't reference them. This mirrors
-the acceptable-orphan asymmetry attachments already have for message rows vs. files (see
-`attachments.md`'s "Deletion"), just not yet cleaned up from the opposite direction.
+`AvatarService::cleanupReplaced` covers the other direction, too: whenever a user or admin
+overwrites `users.avatar_url`/`rooms.icon_url` with a hand-typed remote URL, or clears it to
+null, the previous `Avatar` row and file are removed the same way, provided the previous
+value was genuinely a previously-uploaded avatar owned by that same target — an arbitrary
+remote URL being replaced by another arbitrary remote URL is still left alone, since there
+was never an `Avatar` row to clean up. `Web\SettingsController::update` calls it for
+`users.avatar_url`, `RoomService::update` for `rooms.icon_url`; `upload()` itself calls the
+same method rather than duplicating the check. Re-submitting the exact URL already in the
+column is a no-op (`cleanupReplaced` short-circuits when old and new values are identical).
+
+Deleting a room has no `Avatar` row to overwrite, so the same ownership-checked path doesn't
+apply — `RoomService::delete` instead calls `AvatarService::deleteAllFor('room', $room->id)`,
+which removes every `Avatar` row+file recorded for that room outright, since `owner_type`/
+`owner_id` are loose strings with no FK cascade to rely on. A conversation's icon has no
+deletion path today (conversations aren't deletable), so it has no equivalent sweep.
 
 ## Tests
 
 | | |
 | --- | --- |
-| `tests/Feature/Uploads/AvatarUploadTest.php` | authorization per purpose (self-only, `ManageRoom`, participancy — each with a rejection case), mime/size rejection, cleanup on replacing a previously-uploaded avatar vs. leaving an arbitrary remote URL alone, serving requires authentication |
+| `tests/Feature/Uploads/AvatarUploadTest.php` | authorization per purpose (self-only, `ManageRoom`, participancy — each with a rejection case), mime/size rejection, cleanup on replacing a previously-uploaded avatar vs. leaving an arbitrary remote URL alone, serving requires authentication, cleanup when a user/room settings update overwrites or clears an uploaded avatar with a hand-typed URL (no-op when unchanged, ownership-guarded), cleanup of a room's `Avatar` rows+files on room deletion |
 | `resources/js/services/imageCompression.test.ts` | `cropAndExportAvatar`'s canvas export (crop rectangle, square capped at 512px, webp output, error paths) |
 | `resources/js/components/ui/AvatarUploadControl.test.tsx` | mime rejection before the crop modal opens, the crop-confirm-upload happy path, an upload failure surfaced inline, the disabled trigger |

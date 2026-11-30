@@ -218,4 +218,143 @@ class AvatarUploadTest extends RoomSettingsTestCase
 
         $this->get("/avatars/{$avatar->id}")->assertRedirect('/login');
     }
+
+    public function test_overwriting_an_uploaded_avatar_with_a_remote_url_deletes_the_old_file_and_row(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+            'file'      => UploadedFile::fake()->image('first.jpg', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+
+        $response = $this->actingAs($user)->patch('/settings', [
+            'avatar_url' => 'https://example.com/pic.jpg',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseMissing('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertMissing($path);
+        $this->assertSame('https://example.com/pic.jpg', $user->refresh()->avatar_url);
+    }
+
+    public function test_clearing_an_uploaded_avatar_to_null_deletes_the_old_file_and_row(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+            'file'      => UploadedFile::fake()->image('first.jpg', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+
+        $response = $this->actingAs($user)->patch('/settings', [
+            'avatar_url' => null,
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseMissing('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertMissing($path);
+        $this->assertNull($user->refresh()->avatar_url);
+    }
+
+    public function test_resubmitting_the_same_avatar_url_unchanged_leaves_the_row_and_file_untouched(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $user->id,
+            'file'      => UploadedFile::fake()->image('first.jpg', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+        $url = $user->refresh()->avatar_url;
+
+        $response = $this->actingAs($user)->patch('/settings', [
+            'avatar_url' => $url,
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertExists($path);
+    }
+
+    public function test_overwriting_an_uploaded_room_icon_with_a_remote_url_deletes_the_old_file_and_row(): void
+    {
+        Storage::fake('local');
+        [$room] = $this->roomWithOwner();
+        $manager = $this->manageRoomMember($room);
+
+        $this->actingAs($manager)->postJson('/api/avatars', [
+            'purpose'   => 'room',
+            'target_id' => $room->id,
+            'file'      => UploadedFile::fake()->image('icon.png', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+
+        $response = $this->actingAs($manager)->patchJson("/api/rooms/{$room->id}", [
+            'icon_url' => 'https://example.com/icon.png',
+        ]);
+
+        $response->assertOk();
+        $this->assertDatabaseMissing('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertMissing($path);
+        $this->assertSame('https://example.com/icon.png', $room->refresh()->icon_url);
+    }
+
+    public function test_deleting_a_room_removes_its_avatar_rows_and_files(): void
+    {
+        Storage::fake('local');
+        [$room, $owner] = $this->roomWithOwner();
+
+        $this->actingAs($owner)->postJson('/api/avatars', [
+            'purpose'   => 'room',
+            'target_id' => $room->id,
+            'file'      => UploadedFile::fake()->image('icon.png', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+
+        $response = $this->actingAs($owner)->deleteJson("/api/rooms/{$room->id}");
+
+        $response->assertOk();
+        $this->assertDatabaseMissing('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertMissing($path);
+    }
+
+    public function test_an_avatar_shaped_url_belonging_to_another_owner_is_left_untouched_on_overwrite(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $this->actingAs($owner)->postJson('/api/avatars', [
+            'purpose'   => 'user',
+            'target_id' => $owner->id,
+            'file'      => UploadedFile::fake()->image('first.jpg', 600, 600),
+        ]);
+        $avatar = Avatar::first();
+        $path = $avatar->getRawOriginal('path');
+        $ownerAvatarUrl = $owner->refresh()->avatar_url;
+
+        $other->forceFill(['avatar_url' => $ownerAvatarUrl])->save();
+
+        $response = $this->actingAs($other)->patch('/settings', [
+            'avatar_url' => 'https://example.com/other.jpg',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('avatars', ['id' => $avatar->id]);
+        Storage::disk('local')->assertExists($path);
+    }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\InstanceSetting;
 use App\Models\Role;
+use App\Services\AvatarService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +15,8 @@ use Inertia\Response;
 
 class SettingsController extends Controller
 {
+    public function __construct(private readonly AvatarService $avatars) {}
+
     public function show(Request $request): Response
     {
         return Inertia::render('Settings/Index', [
@@ -39,7 +42,14 @@ class SettingsController extends Controller
             'avatar_url'    => ['nullable', 'url'],
         ]);
 
-        $request->user()->update($validated);
+        $user = $request->user();
+        $oldAvatarUrl = $user->avatar_url;
+
+        $user->update($validated);
+
+        if (array_key_exists('avatar_url', $validated)) {
+            $this->avatars->cleanupReplaced('user', $user->id, $oldAvatarUrl, $validated['avatar_url']);
+        }
 
         return back()->with('success', 'Settings saved.');
     }
