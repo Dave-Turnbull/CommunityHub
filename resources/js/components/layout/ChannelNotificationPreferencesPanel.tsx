@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { clsx } from 'clsx'
 import { TriStateToggle } from '@/components/notifications/TriStateToggle'
 import { fetchChannelNotificationPreferences, updateChannelNotificationPreference } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
@@ -7,6 +8,7 @@ import type { ChannelScopedNotificationCategory, ChannelNotificationPreference }
 
 interface Props {
     channelId: string
+    pushEnabled: boolean
     onClose: () => void
 }
 
@@ -20,7 +22,7 @@ interface Props {
  * the trigger button) — but via its own bell button, independent of the
  * lock button's panel.
  */
-export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Props) {
+export function ChannelNotificationPreferencesPanel({ channelId, pushEnabled, onClose }: Props) {
     const [preferences, setPreferences] = useState<ChannelNotificationPreference[] | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [savingKey, setSavingKey] = useState<string | null>(null)
@@ -77,10 +79,10 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
                 <p className="text-sm text-text-muted">Loading…</p>
             ) : (
                 <div className="bg-third rounded-lg divide-y divide-fifth mb-4">
-                    <div className="grid grid-cols-[1fr,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                    <div className={clsx('grid gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted', pushEnabled ? 'grid-cols-[1fr,auto,auto]' : 'grid-cols-[1fr,auto]')}>
                         <span>Category</span>
                         <span>In-app</span>
-                        <span>Push</span>
+                        {pushEnabled && <span>Push</span>}
                     </div>
 
                     {CHANNEL_SCOPED_NOTIFICATION_CATEGORIES.map((category) => {
@@ -88,7 +90,7 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
                         const label = NOTIFICATION_CATEGORY_LABELS[category]
 
                         return (
-                            <div key={category} className="grid grid-cols-[1fr,auto,auto] gap-4 items-center px-4 py-3">
+                            <div key={category} className={clsx('grid gap-4 items-center px-4 py-3', pushEnabled ? 'grid-cols-[1fr,auto,auto]' : 'grid-cols-[1fr,auto]')}>
                                 <p className="text-sm font-medium text-text-primary">{label}</p>
 
                                 <TriStateToggle
@@ -97,16 +99,24 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
                                     disabled={savingKey === `${category}:in_app`}
                                     onChange={(value) => void setDelivery(category, 'in_app', value)}
                                 />
-                                <TriStateToggle
-                                    label={`${label} — Push`}
-                                    value={current.push}
-                                    disabled={savingKey === `${category}:push`}
-                                    onChange={(value) => void setDelivery(category, 'push', value)}
-                                />
+                                {pushEnabled && (
+                                    <TriStateToggle
+                                        label={`${label} — Push`}
+                                        value={current.push}
+                                        disabled={savingKey === `${category}:push`}
+                                        onChange={(value) => void setDelivery(category, 'push', value)}
+                                    />
+                                )}
                             </div>
                         )
                     })}
                 </div>
+            )}
+
+            {pushEnabled && (
+                <p className="text-xs text-text-muted mb-4">
+                    Push applies to every device where you've enabled push notifications.
+                </p>
             )}
 
             <button

@@ -32,6 +32,7 @@ export default function ChannelShow({
     can_reapply_ceiling,
     can_manage_emojis, custom_emojis,
     recentCustomStatuses,
+    pushEnabled,
 }: ChannelPageProps) {
     const [channel, setChannel] = useState(initialChannel)
     const [mainView, setMainView] = useState<MainView>({ type: 'channel' })
@@ -220,6 +221,7 @@ export default function ChannelShow({
                             <div className="absolute top-full left-0 right-0 z-20 shadow-lg">
                                 <ChannelNotificationPreferencesPanel
                                     channelId={channel.id}
+                                    pushEnabled={pushEnabled}
                                     onClose={() => setNotificationsOpen(false)}
                                 />
                             </div>
@@ -284,6 +286,7 @@ export default function ChannelShow({
                         canManageNotificationDefaults={can_manage_notification_defaults}
                         canManageEmojis={can_manage_emojis}
                         customEmojis={custom_emojis}
+                        pushEnabled={pushEnabled}
                     />
                 )}
             </AppShell>
