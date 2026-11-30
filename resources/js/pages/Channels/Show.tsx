@@ -27,6 +27,7 @@ const VIEW_LABELS = { 'create-channel': 'Create channel', invite: 'Invite people
 export default function ChannelShow({
     auth, rooms, room, channel: initialChannel, members, messages: initial, highlight_message_id, creatable_channel_types,
     can_manage_roles, can_manage_channels, can_manage_channel_visibility, can_manage_members, can_ban_members, can_manage_room, can_delete_room,
+    can_reapply_ceiling,
     recentCustomStatuses,
 }: ChannelPageProps) {
     const [channel, setChannel] = useState(initialChannel)
@@ -238,6 +239,7 @@ export default function ChannelShow({
                         currentUserId={auth.user.id}
                         canManageRoom={can_manage_room}
                         canDeleteRoom={can_delete_room}
+                        canReapplyCeiling={can_reapply_ceiling}
                         canManageRoles={can_manage_roles}
                         canBanMembers={can_ban_members}
                     />
