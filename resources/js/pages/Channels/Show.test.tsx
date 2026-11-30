@@ -93,6 +93,7 @@ function baseProps(): ChannelPageProps {
         can_ban_members: false,
         can_manage_room: false,
         can_delete_room: false,
+        can_reapply_ceiling: false,
         can_manage_emojis: false,
     }
 }

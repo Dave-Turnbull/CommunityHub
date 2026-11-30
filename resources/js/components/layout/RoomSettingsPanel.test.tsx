@@ -14,6 +14,7 @@ vi.mock('@/services/api', () => ({
     updateRoom: vi.fn(),
     deleteRoom: vi.fn(),
     leaveRoom: vi.fn(),
+    reapplyRoomCeiling: vi.fn(),
     fetchRoomBans: vi.fn(),
     unbanRoomMember: vi.fn(),
     fetchRoomRoles: vi.fn(),
@@ -32,8 +33,14 @@ const room: Room = {
     invite_code: 'abc12345',
 }
 
-const member = { currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false, canBanMembers: false }
-const owner = { currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false, canBanMembers: false }
+const member = {
+    currentUserId: 'user-2', canManageRoom: false, canDeleteRoom: false, canManageRoles: false, canBanMembers: false,
+    canReapplyCeiling: false,
+}
+const owner = {
+    currentUserId: 'owner-1', canManageRoom: true, canDeleteRoom: true, canManageRoles: false, canBanMembers: false,
+    canReapplyCeiling: false,
+}
 
 const axiosError = (status: number, data: object) =>
     Object.assign(new Error('request failed'), { isAxiosError: true, response: { status, data } })
@@ -201,6 +208,57 @@ describe('RoomSettingsPanel', () => {
 
             expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
             expect(router.visit).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('reapplying the server ceiling', () => {
+        it('is hidden without canReapplyCeiling', () => {
+            render(<RoomSettingsPanel room={room} {...owner} />)
+
+            expect(screen.queryByRole('button', { name: 'Reapply server ceiling' })).not.toBeInTheDocument()
+        })
+
+        it('asks for confirmation, then reapplies and reloads the page props', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.reapplyRoomCeiling).mockResolvedValue({
+                permission_ceiling_unrestricted: true,
+                permissions: [],
+                channel_categories: [],
+            })
+            render(<RoomSettingsPanel room={room} {...owner} canReapplyCeiling />)
+
+            await u.click(screen.getByRole('button', { name: 'Reapply server ceiling' }))
+            expect(api.reapplyRoomCeiling).not.toHaveBeenCalled()
+            expect(screen.getByText('Reapply the ceiling now?')).toBeInTheDocument()
+
+            await u.click(screen.getByRole('button', { name: 'Yes, reapply' }))
+
+            await waitFor(() => expect(router.reload).toHaveBeenCalled())
+            expect(api.reapplyRoomCeiling).toHaveBeenCalledWith('room-1')
+            expect(screen.getByText('Reapplied.')).toBeInTheDocument()
+        })
+
+        it('cancelling the confirmation calls nothing', async () => {
+            const u = userEvent.setup()
+            render(<RoomSettingsPanel room={room} {...owner} canReapplyCeiling />)
+
+            await u.click(screen.getByRole('button', { name: 'Reapply server ceiling' }))
+            await u.click(screen.getByRole('button', { name: 'Cancel' }))
+
+            expect(screen.getByRole('button', { name: 'Reapply server ceiling' })).toBeInTheDocument()
+            expect(api.reapplyRoomCeiling).not.toHaveBeenCalled()
+        })
+
+        it('shows the error inline and stays put when reapplying fails', async () => {
+            const u = userEvent.setup()
+            vi.mocked(api.reapplyRoomCeiling).mockRejectedValue(axiosError(403, {}))
+            render(<RoomSettingsPanel room={room} {...owner} canReapplyCeiling />)
+
+            await u.click(screen.getByRole('button', { name: 'Reapply server ceiling' }))
+            await u.click(screen.getByRole('button', { name: 'Yes, reapply' }))
+
+            expect(await screen.findByText("You don't have permission to do that.")).toBeInTheDocument()
+            expect(router.reload).not.toHaveBeenCalled()
         })
     })
 

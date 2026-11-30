@@ -6,7 +6,7 @@ import { AvatarUploadControl } from '@/components/ui/AvatarUploadControl'
 import { Tabs } from '@/components/ui/Tabs'
 import { RoomRolesPanel } from '@/components/roles/RoomRolesPanel'
 import {
-    createCustomEmoji, deleteCustomEmoji, deleteRoom, fetchRoomBans, leaveRoom, unbanRoomMember, updateRoom,
+    createCustomEmoji, deleteCustomEmoji, deleteRoom, fetchRoomBans, leaveRoom, reapplyRoomCeiling, unbanRoomMember, updateRoom,
 } from '@/services/api'
 import { describeApiError } from '@/services/errorMessages'
 import type { TabItem } from '@/components/ui/Tabs'
@@ -19,11 +19,12 @@ interface Props {
     canDeleteRoom: boolean
     canManageRoles: boolean
     canBanMembers: boolean
+    canReapplyCeiling: boolean
     canManageEmojis?: boolean
     customEmojis?: CustomEmoji[]
 }
 
-type Section = 'save' | 'leave' | 'delete'
+type Section = 'save' | 'leave' | 'delete' | 'reapplyCeiling'
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-2'
 const inputClass =
@@ -212,13 +213,15 @@ function RoomEmojisSection({ roomId, initial }: { roomId: string; initial: Custo
  * ban, respectively.
  */
 export function RoomSettingsPanel({
-    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers, canManageEmojis, customEmojis,
+    room, currentUserId, canManageRoom, canDeleteRoom, canManageRoles, canBanMembers, canReapplyCeiling, canManageEmojis, customEmojis,
 }: Props) {
     const [name, setName] = useState(room.name)
     const [iconUrl, setIconUrl] = useState(room.icon_url ?? '')
     const [saved, setSaved] = useState(false)
     const [confirmingLeave, setConfirmingLeave] = useState(false)
     const [deleteConfirmation, setDeleteConfirmation] = useState('')
+    const [confirmingReapplyCeiling, setConfirmingReapplyCeiling] = useState(false)
+    const [reapplied, setReapplied] = useState(false)
     const [busy, setBusy] = useState<Section | null>(null)
     const [error, setError] = useState<{ section: Section; message: string } | null>(null)
 
@@ -254,6 +257,14 @@ export function RoomSettingsPanel({
         run('delete', 'Deleting the room', async () => {
             await deleteRoom(room.id)
             router.visit('/')
+        })
+
+    const reapplyCeiling = () =>
+        run('reapplyCeiling', 'Reapplying the server ceiling', async () => {
+            await reapplyRoomCeiling(room.id)
+            setConfirmingReapplyCeiling(false)
+            setReapplied(true)
+            router.reload()
         })
 
     const overview = (
@@ -341,6 +352,50 @@ export function RoomSettingsPanel({
                 )}
                 {errorFor('leave') && <p className="text-xs text-danger mt-1.5">{errorFor('leave')}</p>}
             </section>
+
+            {canReapplyCeiling && (
+                <section className="rounded border border-danger/30 bg-danger/10 p-4">
+                    <p className={labelClass}>Reapply server ceiling</p>
+                    <p className="text-sm text-text-secondary mb-3">
+                        Recomputes this room's permission ceiling from its current Owner's server roles, and
+                        immediately revokes any permission or channel-creation category any of this room's roles —
+                        including Owner — now hold beyond it.
+                    </p>
+                    {confirmingReapplyCeiling ? (
+                        <div className="flex items-center gap-3">
+                            <span className="text-sm text-text-secondary">Reapply the ceiling now?</span>
+                            <button
+                                onClick={reapplyCeiling}
+                                disabled={busy === 'reapplyCeiling'}
+                                className="px-4 py-2 rounded bg-danger text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {busy === 'reapplyCeiling' ? 'Reapplying…' : 'Yes, reapply'}
+                            </button>
+                            <button
+                                onClick={() => setConfirmingReapplyCeiling(false)}
+                                disabled={busy === 'reapplyCeiling'}
+                                className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            onClick={() => {
+                                setConfirmingReapplyCeiling(true)
+                                setReapplied(false)
+                            }}
+                            className="px-4 py-2 rounded bg-fifth hover:bg-sixth text-text-secondary text-sm font-medium transition-colors duration-100"
+                        >
+                            Reapply server ceiling
+                        </button>
+                    )}
+                    {reapplied && !confirmingReapplyCeiling && (
+                        <span className="text-sm text-text-muted ml-3">Reapplied.</span>
+                    )}
+                    {errorFor('reapplyCeiling') && <p className="text-xs text-danger mt-1.5">{errorFor('reapplyCeiling')}</p>}
+                </section>
+            )}
 
             {canDeleteRoom && (
                 <section className="rounded border border-danger/30 bg-danger/10 p-4">

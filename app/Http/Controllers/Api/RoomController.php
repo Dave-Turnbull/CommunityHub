@@ -41,4 +41,9 @@ class RoomController extends Controller
 
         return response()->json(['left' => true]);
     }
+
+    public function reapplyCeiling(Request $request, Room $room): JsonResponse
+    {
+        return response()->json($this->rooms->reapplyCeiling($room, $request->user()));
+    }
 }
