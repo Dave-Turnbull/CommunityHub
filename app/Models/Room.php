@@ -135,6 +135,42 @@ class Room extends Model
     }
 
     /**
+     * Recomputes this room's permission ceiling using the exact same
+     * algorithm as snapshotPermissionCeiling() above, but sourced from
+     * $owner (the room's *current* Owner, not the original creator) and
+     * full-replacing the room's existing ceiling rows instead of only
+     * adding to them — see Api\RoomController::reapplyCeiling/RoomService
+     * for the authorization + cascade this is called from, and
+     * docs/roles-and-permissions.md's "Room permission ceilings".
+     */
+    public function reapplyPermissionCeiling(User $owner): void
+    {
+        $this->permissionCeilings()->delete();
+        $this->channelCategoryCeilings()->delete();
+
+        $permissionCapacity = PermissionCeiling::actorCeilingCapacity($owner);
+
+        if ($permissionCapacity === 'unrestricted') {
+            $this->update(['permission_ceiling_unrestricted' => true]);
+
+            return;
+        }
+
+        $this->update(['permission_ceiling_unrestricted' => false]);
+
+        foreach ($permissionCapacity as $permission) {
+            RoomPermissionCeiling::firstOrCreate(['room_id' => $this->id, 'permission' => $permission]);
+        }
+
+        $categoryCapacity = PermissionCeiling::actorCeilingCategoryCapacity($owner);
+        $categories = $categoryCapacity === 'unrestricted' ? [] : $categoryCapacity;
+
+        foreach ($categories as $category) {
+            RoomChannelCategoryCeiling::firstOrCreate(['room_id' => $this->id, 'category' => $category]);
+        }
+    }
+
+    /**
      * 'unrestricted', or this room's snapshotted permission ceiling as a flat
      * array of Permission values — must be called after
      * snapshotPermissionCeiling() has run (relies on $this->permission_ceiling_unrestricted

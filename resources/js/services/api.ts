@@ -22,6 +22,7 @@ import type {
     RecentCustomStatus,
     Role,
     RoomBan,
+    RoomCeilingState,
     RoomInvite,
     RoomMember,
     ServerInvite,
@@ -509,6 +510,16 @@ export async function deleteRoom(roomId: string): Promise<void> {
 
 export async function leaveRoom(roomId: string): Promise<void> {
     await axios.post(`/api/rooms/${roomId}/leave`)
+}
+
+// Reapply the room's current Owner's server-role ceiling (RoomPolicy::
+// reapplyCeiling — the room's Owner, or a global ManageRoles holder). Unlike
+// every other ceiling edit, this cascades: over-ceiling grants on the
+// room's roles (Owner included) are revoked immediately — see
+// docs/roles-and-permissions.md's "Room permission ceilings".
+export async function reapplyRoomCeiling(roomId: string): Promise<RoomCeilingState> {
+    const { data } = await axios.post(`/api/rooms/${roomId}/reapply-ceiling`)
+    return data
 }
 
 // ── Room invites ─────────────────────────────────────────────────────────

@@ -4,8 +4,11 @@ namespace App\Services;
 
 use App\Events\RoomDeleted;
 use App\Events\RoomUpdated;
+use App\Models\ChannelPermissionOverride;
 use App\Models\Message;
 use App\Models\Notification;
+use App\Models\Role;
+use App\Models\RoleChannelCategory;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -57,5 +60,66 @@ class RoomService
         });
 
         broadcast(new RoomDeleted($roomId))->toOthers();
+    }
+
+    /**
+     * Recomputes $room's permission ceiling from its *current* Owner (see
+     * Room::reapplyPermissionCeiling), then — unlike every other ceiling
+     * edit in this app, which only bounds future grants (see
+     * docs/roles-and-permissions.md's "Revocation does not cascade") —
+     * cascades: every one of the room's roles, Owner included, has any
+     * permission or channel-creation category now outside the new ceiling
+     * revoked immediately. No-op cascade when the room ends up unrestricted.
+     *
+     * A channel_permission_overrides row targeting a permission a role no
+     * longer holds at room tier is deleted alongside it — PermissionChecker::
+     * canInChannel() reads a role's override *instead of* its room-tier grant
+     * when one exists, not as a derivative of it, so an `allowed: true` row
+     * would otherwise keep granting a permission the ceiling just revoked.
+     */
+    public function reapplyCeiling(Room $room, User $actor): array
+    {
+        Gate::forUser($actor)->authorize('reapplyCeiling', $room);
+
+        DB::transaction(function () use ($room) {
+            $room->reapplyPermissionCeiling($room->owner);
+
+            if ($room->permission_ceiling_unrestricted) {
+                return;
+            }
+
+            $allowedPermissions = $room->permissionCeilings->pluck('permission')->map(fn ($p) => $p->value)->all();
+            $allowedCategories = $room->channelCategoryCeilings->pluck('category')->all();
+
+            $room->roles->each(function (Role $role) use ($allowedPermissions, $allowedCategories) {
+                $revoked = $role->rolePermissions->reject(
+                    fn ($rolePermission) => in_array($rolePermission->permission->value, $allowedPermissions, true)
+                );
+
+                foreach ($revoked as $rolePermission) {
+                    ChannelPermissionOverride::where('role_id', $role->id)
+                        ->where('permission', $rolePermission->permission->value)
+                        ->delete();
+
+                    $rolePermission->delete();
+                }
+
+                RoleChannelCategory::where('role_id', $role->id)
+                    ->whereNotIn('category', $allowedCategories)
+                    ->delete();
+            });
+        });
+
+        $room->refresh()->load(['permissionCeilings', 'channelCategoryCeilings']);
+
+        return [
+            'permission_ceiling_unrestricted' => $room->permission_ceiling_unrestricted,
+            'permissions' => $room->permission_ceiling_unrestricted
+                ? []
+                : $room->permissionCeilings->pluck('permission')->map(fn ($p) => $p->value)->all(),
+            'channel_categories' => $room->permission_ceiling_unrestricted
+                ? []
+                : $room->channelCategoryCeilings->pluck('category')->all(),
+        ];
     }
 }

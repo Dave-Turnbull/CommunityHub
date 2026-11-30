@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/rooms/{room}',        [RoomController::class, 'update']);
     Route::delete('/rooms/{room}',       [RoomController::class, 'destroy']);
     Route::post('/rooms/{room}/leave',   [RoomController::class, 'leave']);
+    Route::post('/rooms/{room}/reapply-ceiling', [RoomController::class, 'reapplyCeiling']);
 
     // Roles — gated by RolePolicy (manage_roles permission + hierarchy, see PermissionChecker/Role::outranks)
     Route::get('/rooms/{room}/roles',                        [RoleController::class, 'index']);

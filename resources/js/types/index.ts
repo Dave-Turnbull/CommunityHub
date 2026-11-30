@@ -55,6 +55,14 @@ export interface Room {
     roles?: Role[]
 }
 
+// Api\RoomController::reapplyCeiling's response shape — see
+// services/api.ts's reapplyRoomCeiling.
+export interface RoomCeilingState {
+    permission_ceiling_unrestricted: boolean
+    permissions: PermissionKey[]
+    channel_categories: string[]
+}
+
 export interface RoomMember {
     id: string
     room_id: string
@@ -718,6 +726,10 @@ export interface ChannelPageProps extends SharedProps {
     // reason documented on RoomPolicy::manageNotificationDefaults. Gates
     // RoomSettingsPanel's "Notifications" tab.
     can_manage_notification_defaults: boolean
+    // Gate::allows('reapplyCeiling', $room) — RoomPolicy::reapplyCeiling: the
+    // room's current Owner, or a global ManageRoles holder. Gates
+    // RoomSettingsPanel's "Reapply server ceiling" row.
+    can_reapply_ceiling: boolean
 }
 
 export interface DMPageProps extends SharedProps {

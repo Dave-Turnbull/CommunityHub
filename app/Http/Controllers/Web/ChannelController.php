@@ -94,6 +94,7 @@ class ChannelController extends Controller
             'can_manage_room'                  => Gate::allows('update', $room),
             'can_manage_notification_defaults' => Gate::allows('manageNotificationDefaults', $room),
             'can_delete_room'                  => Gate::allows('delete', $room),
+            'can_reapply_ceiling'              => Gate::allows('reapplyCeiling', $room),
             'can_manage_channel_visibility'    => Gate::allows('manageVisibility', $channel),
             // Whether the viewer holds ManageMembers/BanMembers at all — not
             // per-target eligibility, which needs a specific target user and
