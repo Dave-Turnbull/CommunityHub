@@ -68,8 +68,8 @@ describe('ChannelSidebar', () => {
 
         render(<ChannelSidebar room={room} channels={channels} activeChannelId="c-text" {...defaultProps} />)
 
-        const labels = screen.getAllByText(/Channels$|Announcements/).map((el) => el.textContent)
-        expect(labels).toEqual(['Announcements', 'Text Channels', 'Voice Channels'])
+        const labels = screen.getAllByText(/Channels$|Announcements|Message & Reply/).map((el) => el.textContent)
+        expect(labels).toEqual(['Announcements', 'Message & Reply', 'Voice Channels'])
     })
 
     it('still renders a channel of an unrecognized future type with an auto-generated label', () => {

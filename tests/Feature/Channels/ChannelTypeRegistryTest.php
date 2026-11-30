@@ -39,7 +39,7 @@ class ChannelTypeRegistryTest extends TestCase
         }
 
         $this->assertSame('mod', ChannelTypeRegistry::for('announcement')->category());
-        $this->assertSame('standard', ChannelTypeRegistry::for('text')->category());
+        $this->assertSame('chat', ChannelTypeRegistry::for('text')->category());
         $this->assertSame('standard', ChannelTypeRegistry::for('voice')->category());
     }
 
