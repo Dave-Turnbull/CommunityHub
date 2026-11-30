@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Support\ChannelTypes\AnnouncementChannelType;
 use App\Support\ChannelTypes\ChannelTypeRegistry;
+use App\Support\ChannelTypes\FeedChannelType;
 use App\Support\ChannelTypes\ForumChannelType;
 use App\Support\ChannelTypes\HybridConversationType;
 use App\Support\ChannelTypes\MessageAndCommentChannelType;
@@ -28,5 +29,6 @@ class ChannelTypeServiceProvider extends ServiceProvider
         ChannelTypeRegistry::register(new HybridConversationType());
         ChannelTypeRegistry::register(new ForumChannelType());
         ChannelTypeRegistry::register(new MessageAndCommentChannelType());
+        ChannelTypeRegistry::register(new FeedChannelType());
     }
 }

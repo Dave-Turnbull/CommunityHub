@@ -89,6 +89,21 @@ class ChannelCrudTest extends TestCase
         Event::assertDispatched(ChannelCreated::class, fn ($e) => $e->channel->room_id === $room->id);
     }
 
+    public function test_a_member_with_manage_channels_can_create_a_feed_channel(): void
+    {
+        Event::fake([ChannelCreated::class]);
+        $room = Room::factory()->create();
+        $user = $this->memberWithManageChannels($room);
+
+        $response = $this->actingAs($user)->postJson("/api/rooms/{$room->id}/channels", [
+            'name' => 'new-feed',
+            'type' => 'feed',
+        ]);
+
+        $response->assertCreated();
+        $this->assertDatabaseHas('channels', ['room_id' => $room->id, 'name' => 'new-feed', 'type' => 'feed']);
+    }
+
     public function test_a_plain_member_cannot_create_a_channel(): void
     {
         $room = Room::factory()->create();

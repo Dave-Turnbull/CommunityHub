@@ -70,8 +70,8 @@ Interface: `App\Support\ChannelTypes\ChannelType`.
   type is created with none supplied.
 - `category(): string` — a free-form classification string, same convention as `key()`
   (no PHP/DB enum). `'standard'`, `'mod'`, and `'forum'` are used by built-in types
-  today — `'forum'` groups `ForumChannelType` on its own tab in `CreateChannelPanel`
-  (see `docs/comments-and-voting.md`) but requires the same `ManageChannels`
+  today — `'forum'` groups `ForumChannelType` and `FeedChannelType` on the same tab in
+  `CreateChannelPanel` (see `docs/comments-and-voting.md`) but requires the same `ManageChannels`
   permission as `'standard'` to create (only `'mod'` branches to a different
   permission — see below). Drives
   creation-time permission gating — see "Category-based creation gating" below.
@@ -128,6 +128,7 @@ from its own provider, nothing else in the app needs to change.
 | `conversation` (`HybridConversationType`) | `['text.all', 'voice.all']` | `standard` (inert — never user-creatable, see below) |
 | `forum` | `['text.all', 'vote.all']` | `forum` |
 | `message_and_comment` | `['text.all']` | `standard` |
+| `feed` | `['text.all', 'vote.all']` | `forum` |
 
 `channels.type` is a free string with no DB-level enum constraint. `routes/channels.php`'s
 voice broadcast-auth gates check `hasCapability('voice.join')` rather than a literal
@@ -383,21 +384,16 @@ Capability keys are effectively permanent once shipped — `FeatureRegistryTest`
 documents the boot-time failure (`InvalidArgumentException`) an unknown key produces.
 Don't rename one casually.
 
-## Planned
+### `feed`
 
-**Not yet built — a plan, not a task in progress.** Don't start on this without an
-explicit go-ahead.
-
-- **`feed` channel type.** Like `forum` (`['text.all', 'vote.all']` — votes + comments)
-  but rendered as a social-media-style feed: full post cards in a single column instead
-  of `forum`'s compact row list. A post has no title/description split — just a message
-  body (like a tweet) with optional attachments, so its composer is a plain
-  `MessageInput` with no `showTitleField`. Comments are flat, message-and-reply style —
-  reuse `CommentThread` with `max_comment_depth = 1`, the same depth
-  `message_and_comment` uses, not `forum`'s unlimited nesting. Mostly a new presentation
-  layer: a `FeedChannelContent.tsx` component plus a `FeedChannelType` descriptor (see
-  `docs/build-a-channel-type.md`), reusing `VoteControl`, `MessageAttachments`,
-  `CommentThread`, and the existing fetch/sort endpoints as-is — no new capability, no
-  new backend enforcement site. `category()` is undecided: lumping it under `forum`'s
-  existing category, or introducing a new `'social'` category, both need deciding before
-  any code.
+`FeedChannelType` composes the same two Features as `forum` —
+`['text.all', 'vote.all']` — but is rendered as a social-media-style feed: full post
+cards in a single column instead of `forum`'s compact row list. A post has no
+title/description split — just a message body (like a tweet) with optional
+attachments, so its composer is a plain `MessageInput` with no `showTitleField`.
+Comments are flat, message-and-reply style (`max_comment_depth: 1`, the same depth
+`message_and_comment` uses), not `forum`'s unlimited nesting. `category()` is
+`'forum'` — it shares `ForumChannelType`'s category (and `CreateChannelPanel` tab)
+rather than introducing a new one. Like `forum`/`message_and_comment`, this is purely
+a composition of existing Features — no new capability, no new backend enforcement
+site.

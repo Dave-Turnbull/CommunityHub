@@ -68,8 +68,8 @@ describe('orderedTypesIn', () => {
 })
 
 describe('KNOWN_CHANNEL_TYPES', () => {
-    it('lists the five user-creatable built-in types sorted by order, excluding the conversation hybrid', () => {
-        expect(KNOWN_CHANNEL_TYPES.map((d) => d.key)).toEqual(['announcement', 'text', 'voice', 'forum', 'message_and_comment'])
+    it('lists the six user-creatable built-in types sorted by order, excluding the conversation hybrid', () => {
+        expect(KNOWN_CHANNEL_TYPES.map((d) => d.key)).toEqual(['announcement', 'text', 'voice', 'forum', 'feed', 'message_and_comment'])
     })
 })
 
@@ -115,8 +115,17 @@ describe('overridablePermissionsFor', () => {
         expect(permissions).not.toContain('vote')
     })
 
+    it('offers send_messages, comment, and vote on a feed, not post_announcements', () => {
+        const permissions = overridablePermissionsFor('feed')
+
+        expect(permissions).toContain('send_messages')
+        expect(permissions).toContain('comment')
+        expect(permissions).toContain('vote')
+        expect(permissions).not.toContain('post_announcements')
+    })
+
     it('always includes manage_channel_visibility regardless of type', () => {
-        for (const type of ['announcement', 'text', 'voice', 'forum', 'message_and_comment'] as const) {
+        for (const type of ['announcement', 'text', 'voice', 'forum', 'feed', 'message_and_comment'] as const) {
             expect(overridablePermissionsFor(type)).toContain('manage_channel_visibility')
         }
     })
