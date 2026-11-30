@@ -36,6 +36,8 @@ function collectPreviewableLinks(tokens: MessageToken[]): string[] {
 interface MentionContext {
     memberNames?: Record<string, string>
     selfUsername?: string
+    /** name → image_url, room-scoped — see docs/message-formatting.md's `:name:` token. */
+    customEmojis?: Map<string, string>
 }
 
 function renderInline(tokens: InlineToken[], mentions: MentionContext): ReactNode {
@@ -75,6 +77,19 @@ function renderInline(tokens: InlineToken[], mentions: MentionContext): ReactNod
                     >
                         @{displayName}
                     </span>
+                )
+            }
+            case 'customEmoji': {
+                const url = mentions.customEmojis?.get(token.name)
+                if (!url) return <Fragment key={i}>{token.raw}</Fragment>
+                return (
+                    <img
+                        key={i}
+                        src={url}
+                        alt={token.raw}
+                        title={token.raw}
+                        className="inline-block w-5 h-5 align-text-bottom object-contain"
+                    />
                 )
             }
             case 'bold':
@@ -134,6 +149,7 @@ export function MessageContent({
     content,
     memberNames,
     selfUsername,
+    customEmojis,
     showLinkPreviews = true,
 }: {
     content: string
@@ -141,6 +157,12 @@ export function MessageContent({
     memberNames?: Record<string, string>
     /** The viewer's own username — renders a stronger chip variant for self-mentions. */
     selfUsername?: string
+    /**
+     * name → image_url, room-scoped (see docs/message-formatting.md's
+     * `:name:` token) — undefined on a page with no room scope (DMs), where
+     * `:name:` always falls back to literal text.
+     */
+    customEmojis?: Map<string, string>
     /**
      * Whether a `link` token whose URL ends in .gif/.webp/.mp4/.webm also
      * renders an inline media preview below the link text — suppressed (link
@@ -152,7 +174,7 @@ export function MessageContent({
     showLinkPreviews?: boolean
 }) {
     const tokens = useMemo(() => formatMessage(content), [content])
-    const mentions: MentionContext = { memberNames, selfUsername }
+    const mentions: MentionContext = { memberNames, selfUsername, customEmojis }
     const previewLinks = useMemo(
         () => (showLinkPreviews ? collectPreviewableLinks(tokens) : []),
         [tokens, showLinkPreviews]

@@ -47,6 +47,15 @@ export default function ChannelShow({
         return map
     }, [members])
 
+    // name → image_url, built once per custom_emojis change — see
+    // docs/message-formatting.md's `:name:` token. Threaded alongside the
+    // raw list (for the emoji picker) down to every MessageContent.
+    const customEmojiMap = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const emoji of custom_emojis) map.set(emoji.name, emoji.image_url)
+        return map
+    }, [custom_emojis])
+
     const mentionables = useMemo(() => {
         return members
             .filter((member) => member.user?.username)
@@ -253,6 +262,8 @@ export default function ChannelShow({
                             memberNames={memberNames}
                             selfUsername={auth.user.username}
                             mentionables={mentionables}
+                            customEmojiMap={customEmojiMap}
+                            customEmojis={custom_emojis}
                         />
                     ) : (
                         <div className="flex-1 flex items-center justify-center text-text-muted text-sm">

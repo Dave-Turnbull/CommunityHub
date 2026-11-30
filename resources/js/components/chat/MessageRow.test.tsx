@@ -206,6 +206,40 @@ describe('MessageRow', () => {
         expect(api.addReaction).not.toHaveBeenCalled()
     })
 
+    it('renders a :name: reaction pill as an img when the map resolves it', async () => {
+        const message: Message = {
+            ...baseMessage,
+            reactions: [{ emoji: ':party_parrot:', count: 1, reacted: false }],
+        }
+        const { container } = render(
+            <MessageRow
+                message={message}
+                scopeId="chan-1"
+                grouped={false}
+                currentUser={viewer}
+                onReply={vi.fn()}
+                onJumpToMessage={vi.fn()}
+                customEmojiMap={new Map([['party_parrot', 'https://example.com/pp.gif']])}
+            />,
+        )
+
+        const img = container.querySelector('img[src="https://example.com/pp.gif"]')!
+        expect(img).not.toBeNull()
+
+        await userEvent.click(img)
+        expect(api.addReaction).toHaveBeenCalledWith('msg-1', ':party_parrot:')
+    })
+
+    it('renders a :name: reaction pill as plain text when there is no map', () => {
+        const message: Message = {
+            ...baseMessage,
+            reactions: [{ emoji: ':party_parrot:', count: 1, reacted: false }],
+        }
+        render(<MessageRow message={message} scopeId="chan-1" grouped={false} currentUser={viewer} onReply={vi.fn()} onJumpToMessage={vi.fn()} />)
+
+        expect(screen.getByText(':party_parrot:')).toBeInTheDocument()
+    })
+
     it('counts a reaction up before the server confirms it', async () => {
         const message: Message = { ...baseMessage, reactions: [{ emoji: '👍', count: 1, reacted: false }] }
         seedStore(message)

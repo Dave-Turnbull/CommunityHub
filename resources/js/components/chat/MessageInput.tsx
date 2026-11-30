@@ -10,7 +10,7 @@ import { ReplyPreviewContent } from '@/components/chat/ReplyPreviewContent'
 import { describeApiError } from '@/services/errorMessages'
 import { fetchGifCustomUrls, fetchGifFavorites, uploadFile, sendChannelMessage, sendComment, sendConversationMessage } from '@/services/api'
 import { useMessages } from '@/stores'
-import type { Attachment, Message, SharedProps } from '@/types'
+import type { Attachment, CustomEmoji, Message, SharedProps } from '@/types'
 import type { SendPayload } from '@/services/api'
 
 interface Mentionable {
@@ -65,6 +65,8 @@ interface Props {
      * Channel.can_send_images/Conversation.can_send_images).
      */
     canSendImages?: boolean
+    /** The room's custom emojis, shown in a "Custom" section of the emoji picker — undefined outside a room scope (DMs). */
+    customEmojis?: CustomEmoji[]
 }
 
 interface ComposerError {
@@ -79,7 +81,7 @@ class ComposerFriendlyError extends Error {}
 
 export function MessageInput({
     scopeId, scopeType, placeholder, replyTo, onClearReply, onSend, onSent, leading, showTitleField, onTyping,
-    mentionables, canSendImages = true,
+    mentionables, canSendImages = true, customEmojis,
 }: Props) {
     const [text, setText] = useState('')
     const [title, setTitle] = useState('')
@@ -444,6 +446,7 @@ export function MessageInput({
                     <EmojiPicker
                         onSelect={(e) => { setText((t) => t + e); areaRef.current?.focus() }}
                         onError={() => pushError("Couldn't load the emoji picker. Try again.")}
+                        customEmojis={customEmojis}
                     >
                         <button aria-label="Insert an emoji" className="p-3 text-text-muted hover:text-text-primary leading-none">
                             <Smile className="w-5 h-5" />

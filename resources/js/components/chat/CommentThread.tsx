@@ -4,7 +4,7 @@ import { MessageInput } from '@/components/chat/MessageInput'
 import { VoteControl } from '@/components/messages/VoteControl'
 import { useChat } from '@/hooks/useChat'
 import { useMessages } from '@/stores'
-import type { Message, PaginatedMessages, VoteSummary } from '@/types'
+import type { CustomEmoji, Message, PaginatedMessages, VoteSummary } from '@/types'
 import { MessageContent } from '@/components/chat/MessageContent'
 import { DeletedPlaceholder } from '@/components/chat/DeletedPlaceholder'
 
@@ -43,6 +43,10 @@ interface CommentThreadProps {
     selfUsername?: string
     /** Candidates for the reply composer's @mention autocomplete — see MessageInput. */
     mentionables?: { username: string; displayName: string }[]
+    /** name → image_url, threaded down to MessageContent for `:name:` rendering. */
+    customEmojiMap?: Map<string, string>
+    /** The room's raw custom emoji list — threaded to the reply composer's EmojiPicker. */
+    customEmojis?: CustomEmoji[]
 }
 
 /**
@@ -55,7 +59,7 @@ interface CommentThreadProps {
  */
 export function CommentThread({
     parentId, parentDepth, initial, broadcastScope, currentUserId, canComment, maxDepth = null, parentTombstoned = false,
-    memberNames, selfUsername, mentionables,
+    memberNames, selfUsername, mentionables, customEmojiMap, customEmojis,
 }: CommentThreadProps) {
     const { messages, hasOlder, loadOlder, commitSent } = useChat({
         scopeId: parentId,
@@ -89,6 +93,8 @@ export function CommentThread({
                     memberNames={memberNames}
                     selfUsername={selfUsername}
                     mentionables={mentionables}
+                    customEmojiMap={customEmojiMap}
+                    customEmojis={customEmojis}
                 />
             ))}
 
@@ -101,6 +107,7 @@ export function CommentThread({
                     onClearReply={() => {}}
                     onSent={commitSent}
                     mentionables={mentionables}
+                    customEmojis={customEmojis}
                 />
             )}
         </div>
@@ -116,6 +123,8 @@ function CommentRow({
     memberNames,
     selfUsername,
     mentionables,
+    customEmojiMap,
+    customEmojis,
 }: {
     comment: Message
     broadcastScope: BroadcastScope
@@ -125,6 +134,8 @@ function CommentRow({
     memberNames?: Record<string, string>
     selfUsername?: string
     mentionables?: { username: string; displayName: string }[]
+    customEmojiMap?: Map<string, string>
+    customEmojis?: CustomEmoji[]
 }) {
     const [expanded, setExpanded] = useState(false)
     const [childInitial, setChildInitial] = useState<PaginatedMessages | null>(null)
@@ -173,7 +184,7 @@ function CommentRow({
                     <div className="text-sm text-text-secondary leading-relaxed break-words whitespace-pre-wrap">
                         {comment.is_tombstoned
                             ? <DeletedPlaceholder />
-                            : <MessageContent content={comment.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} />}
+                            : <MessageContent content={comment.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} customEmojis={customEmojiMap} />}
                     </div>
                     {canNestFurther && !(comment.is_tombstoned && !comment.comment_count) && (
                         <button
@@ -201,6 +212,8 @@ function CommentRow({
                     memberNames={memberNames}
                     selfUsername={selfUsername}
                     mentionables={mentionables}
+                    customEmojiMap={customEmojiMap}
+                    customEmojis={customEmojis}
                 />
             )}
         </div>

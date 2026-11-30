@@ -8,7 +8,7 @@ import { CommentThread } from '@/components/chat/CommentThread'
 import { MessageAttachments } from '@/components/chat/MessageAttachments'
 import { ReplyPreviewContent } from '@/components/chat/ReplyPreviewContent'
 import { removeMessage, saveEdit, toggleReaction } from '@/services/messageActions'
-import type { Message, PaginatedMessages, User } from '@/types'
+import type { CustomEmoji, Message, PaginatedMessages, User } from '@/types'
 import { MessageContent } from '@/components/chat/MessageContent'
 import { DeletedPlaceholder } from '@/components/chat/DeletedPlaceholder'
 
@@ -34,6 +34,10 @@ interface Props {
     memberNames?: Record<string, string>
     /** The viewer's own username — see MessageContent. */
     selfUsername?: string
+    /** name → image_url, threaded to MessageContent for `:name:` rendering and used to render custom-emoji reaction pills. */
+    customEmojiMap?: Map<string, string>
+    /** The room's raw custom emoji list — threaded to EmojiPicker's reaction trigger. */
+    customEmojis?: CustomEmoji[]
     /** Forwarded to MessageContent — see its doc on `showLinkPreviews`. */
     showLinkPreviews?: boolean
     /**
@@ -47,6 +51,8 @@ interface Props {
     canManageMessages?: boolean
 }
 
+const CUSTOM_EMOJI_RE = /^:([a-z0-9_]{1,32}):$/
+
 const time = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -58,7 +64,7 @@ const fullTime = (iso: string) =>
 export function MessageRow({
     message, scopeId, grouped, currentUser, onReply, onJumpToMessage, highlighted,
     commentsEnabled, maxCommentDepth = null, broadcastScope, memberNames, selfUsername, showLinkPreviews,
-    canManageMessages,
+    canManageMessages, customEmojiMap, customEmojis,
 }: Props) {
     const [editing, setEditing] = useState(false)
     const [draft, setDraft] = useState(message.content ?? '')
@@ -174,7 +180,7 @@ export function MessageRow({
                         </div>
                     ) : (
                         <div className="text-text-primary leading-relaxed break-words whitespace-pre-wrap">
-                            <MessageContent content={message.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} showLinkPreviews={showLinkPreviews} />
+                            <MessageContent content={message.content ?? ''} memberNames={memberNames} selfUsername={selfUsername} showLinkPreviews={showLinkPreviews} customEmojis={customEmojiMap} />
                             {message.is_edited && (
                                 <span className="text-[10px] text-text-muted ml-1">(edited)</span>
                             )}
@@ -188,21 +194,29 @@ export function MessageRow({
                     {/* Reactions */}
                     {!tombstoned && !!message.reactions?.length && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
-                            {message.reactions.map((r) => (
-                                <button
-                                    key={r.emoji}
-                                    onClick={() => react(r.emoji)}
-                                    className={clsx(
-                                        'flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition-colors',
-                                        r.reacted
-                                            ? 'bg-accent-primary/20 border-accent-primary text-text-primary'
-                                            : 'bg-fifth border-sixth text-text-secondary hover:border-accent-primary',
-                                    )}
-                                >
-                                    <span>{r.emoji}</span>
-                                    <span>{r.count}</span>
-                                </button>
-                            ))}
+                            {message.reactions.map((r) => {
+                                const customName = r.emoji.match(CUSTOM_EMOJI_RE)?.[1]
+                                const customUrl = customName ? customEmojiMap?.get(customName) : undefined
+                                return (
+                                    <button
+                                        key={r.emoji}
+                                        onClick={() => react(r.emoji)}
+                                        className={clsx(
+                                            'flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition-colors',
+                                            r.reacted
+                                                ? 'bg-accent-primary/20 border-accent-primary text-text-primary'
+                                                : 'bg-fifth border-sixth text-text-secondary hover:border-accent-primary',
+                                        )}
+                                    >
+                                        {customUrl ? (
+                                            <img src={customUrl} alt={r.emoji} title={r.emoji} className="inline-block w-5 h-5 align-text-bottom object-contain" />
+                                        ) : (
+                                            <span>{r.emoji}</span>
+                                        )}
+                                        <span>{r.count}</span>
+                                    </button>
+                                )
+                            })}
                         </div>
                     )}
 
@@ -235,6 +249,8 @@ export function MessageRow({
                                         parentTombstoned={tombstoned}
                                         memberNames={memberNames}
                                         selfUsername={selfUsername}
+                                        customEmojiMap={customEmojiMap}
+                                        customEmojis={customEmojis}
                                     />
                                 </div>
                             )}
@@ -245,7 +261,7 @@ export function MessageRow({
                 {/* Hover actions */}
                 {!tombstoned && (
                     <div className="opacity-0 group-hover:opacity-100 flex items-start gap-0.5 transition-opacity">
-                        <EmojiPicker onSelect={react}>
+                        <EmojiPicker onSelect={react} customEmojis={customEmojis}>
                             <button className="p-1 rounded hover:bg-sixth text-text-muted hover:text-text-primary">
                                 <SmilePlus className="w-4 h-4" />
                             </button>

@@ -10,12 +10,14 @@ string, the edit box shows and saves that source, and nothing on the backend kno
   returning a `MessageToken[]`. No DOM, no dependencies.
 - `resources/js/components/chat/MessageContent.tsx` — maps tokens to React elements. Used
   for `MessageRow`'s body, `CommentThread`'s comment body (not the `[deleted]` tombstone),
-  and `ForumChannelContent`'s post detail body. Takes two optional props, `memberNames`
+  and `ForumChannelContent`'s post detail body. Takes `memberNames`
   (username → display name) and `selfUsername`, used to resolve `mention` tokens — see
-  "Mentions" below. Every call site threads these down from the page (`Channels/Show`
-  builds `memberNames` from its `members` prop, `DM/Show` from the conversation's
-  `participants`), through `TextChannelContent`/`MessageList`/`MessageRow`/`CommentThread`/
-  `ForumChannelContent`.
+  "Mentions" below — plus `customEmojis` (name → image_url), used to resolve
+  `customEmoji` tokens — see "Custom emojis" below. Every call site threads these down
+  from the page (`Channels/Show` builds `memberNames` from its `members` prop and
+  `customEmojis` from its `custom_emojis` prop, `DM/Show` from the conversation's
+  `participants` and has no custom-emoji data at all), through
+  `TextChannelContent`/`MessageList`/`MessageRow`/`CommentThread`/`ForumChannelContent`.
 
 Compact previews stay plain text: the line-clamped post-list preview in
 `ForumChannelContent` and `ReplyPreviewContent` render `content` as a raw string, because
@@ -37,6 +39,7 @@ render as they did before formatting existed.
 | `~~strike~~` | `<del>` |
 | line starting `> ` | `<blockquote>`; consecutive quote lines form one quote; inline formatting applies inside |
 | `@username` (1-32 of `[a-z0-9_.]`, not preceded by a letter/digit) | a display-name chip when `username` resolves in `memberNames`; otherwise the raw `@username` text |
+| `:name:` (1-32 of `[a-z0-9_]`) | the room's custom emoji image when `name` resolves in `customEmojis`; otherwise the raw `:name:` text |
 
 Emphasis may nest (`***both***`, `**bold *and italic***`) and may contain links and inline
 code. There are no headings, lists, tables, images, `[text](url)` links or HTML; `<`/`>` are
@@ -71,6 +74,16 @@ ordinary text.
   the registration username charset). A run longer than 32 characters is left as
   literal text rather than truncated. `@` inside a URL, inline code, or a fenced block
   is never a mention — those are consumed before the mention check runs.
+- **Custom emojis.** `:name:` requires an immediate closing `:` — the name run is 1-32
+  characters of `[a-z0-9_]` (matching `custom_emojis.name`'s own regex/max), with no
+  surrounding-character restriction (unlike mentions, `:` doesn't collide with ordinary
+  word characters the way `@` can). `https://` never opens one: the URL branch runs
+  first and consumes the whole `https://host/...` span before the tokenizer would ever
+  revisit its `:`, and even on a bare `:` not preceded by `h`, the character right after
+  it (`/`) isn't in `[a-z0-9_]`, so the name run is empty and the colon falls through to
+  text. A `:` with no name run, an unterminated `:name` (no closing colon before 32
+  characters or before another non-name character), or a name over 32 characters all
+  stay literal text.
 
 ## Mentions
 
@@ -83,6 +96,26 @@ selfUsername`); unresolved renders the mention's raw `@username` text unchanged,
 indistinguishable from plain text. This means a mention of someone outside the current
 member/participant list (e.g. a removed member) silently falls back to text rather than
 erroring.
+
+## Custom emojis
+
+The tokenizer always emits a `customEmoji` token for a syntactically valid `:name:`,
+independent of whether a custom emoji by that name actually exists — `formatMessage`
+has no access to room data. `MessageContent`'s `customEmojis` prop (name → image_url)
+is what turns a token into an `<img>`: resolved renders the image
+(`inline-block w-5 h-5 align-text-bottom object-contain`, `alt`/`title` both the raw
+`:name:`); unresolved — including every page with no `customEmojis` map at all, which
+is every conversation/DM page today, since resolution is deliberately room-scoped —
+renders the raw `:name:` text unchanged, indistinguishable from plain text.
+
+A custom emoji is inserted into a message and stored in a reaction the same way: the
+literal string `:name:`. `MessageRow`'s reaction pills resolve a `:name:`-shaped
+reaction against the same map and render the image in place of the emoji glyph;
+an unresolved one (wrong room, deleted since, or no map at all) renders the raw string
+as the pill's "emoji". The emoji picker's custom section (backed by `emoji-picker-react`'s
+own `customEmojis` prop) inserts/reacts with `:name:` for exactly this reason — no
+special-casing needed on the send/react path, since a reaction is validated server-side
+only as `string, max:64`.
 
 ## Safety model
 

@@ -8,6 +8,7 @@ const bold = (...children: any[]): MessageToken => ({ type: 'bold', children })
 const italic = (...children: any[]): MessageToken => ({ type: 'italic', children })
 const strike = (...children: any[]): MessageToken => ({ type: 'strike', children })
 const mention = (username: string): MessageToken => ({ type: 'mention', username, raw: `@${username}` })
+const emoji = (name: string): MessageToken => ({ type: 'customEmoji', name, raw: `:${name}:` })
 
 describe('formatMessage plain text', () => {
     it('returns nothing for empty content', () => {
@@ -278,6 +279,57 @@ describe('formatMessage mentions', () => {
     })
 })
 
+describe('formatMessage custom emojis', () => {
+    it('tokenizes a :name: custom emoji', () => {
+        expect(formatMessage('hi :party_parrot: ok')).toEqual([t('hi '), emoji('party_parrot'), t(' ok')])
+    })
+
+    it('allows a run of exactly 32 characters', () => {
+        const max = 'a'.repeat(32)
+        expect(formatMessage(`:${max}:`)).toEqual([emoji(max)])
+    })
+
+    it('leaves a name over 32 characters as literal text', () => {
+        const long = 'a'.repeat(33)
+        expect(formatMessage(`:${long}:`)).toEqual([t(`:${long}:`)])
+    })
+
+    it('rejects a disallowed character (uppercase, hyphen) and stays text', () => {
+        expect(formatMessage(':Bad-Name:')).toEqual([t(':Bad-Name:')])
+    })
+
+    it('leaves an unterminated :name as literal text', () => {
+        expect(formatMessage('hi :party_parrot ok')).toEqual([t('hi :party_parrot ok')])
+    })
+
+    it('leaves a bare : with nothing after it as literal text', () => {
+        expect(formatMessage('hi : there')).toEqual([t('hi : there')])
+    })
+
+    it('does not treat a bare https:// URL as a custom emoji', () => {
+        expect(formatMessage('https://example.com')).toEqual([link('https://example.com')])
+    })
+
+    it('does not treat a : inside a URL path as a custom emoji', () => {
+        expect(formatMessage('see https://example.com/a:b for more')).toEqual([
+            t('see '), link('https://example.com/a:b'), t(' for more'),
+        ])
+    })
+
+    it('tokenizes an emoji adjacent to text and a mention', () => {
+        expect(formatMessage(':wave:@dave:wave:')).toEqual([emoji('wave'), mention('dave'), emoji('wave')])
+    })
+
+    it('tokenizes an emoji inside bold', () => {
+        expect(formatMessage('**:wave: hi**')).toEqual([bold(emoji('wave'), t(' hi'))])
+    })
+
+    it('does not resolve inside inline code or a fenced block', () => {
+        expect(formatMessage('`:wave:`')).toEqual([code(':wave:')])
+        expect(formatMessage('```\n:wave:\n```')).toEqual([{ type: 'codeBlock', value: ':wave:' }])
+    })
+})
+
 describe('formatMessage block quotes', () => {
     it('renders a line starting with "> " as a quote', () => {
         expect(formatMessage('> hello')).toEqual([{ type: 'quote', children: [t('hello')] }])
@@ -335,6 +387,9 @@ describe('formatMessage on hostile input', () => {
         ['mixed delimiters', '*_~`'.repeat(12_500)],
         ['mentions', '@a'.repeat(25_000)],
         ['long mention runs', '@' + 'a'.repeat(50_000)],
+        ['colons', ':'.repeat(50_000)],
+        ['custom emoji repeats', ':a:'.repeat(16_000)],
+        ['long custom emoji runs', ':' + 'a'.repeat(50_000)],
     ])('stays fast on %s', (_name, src) => {
         expect(time(src).ms).toBeLessThan(1000)
     })
