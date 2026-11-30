@@ -57,7 +57,7 @@ class NotificationPreferenceLayersTest extends TestCase
         $recipient = $this->member($room);
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => false, 'in_app' => true,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => true,
         ]);
 
         $this->actingAs($sender)
@@ -73,7 +73,7 @@ class NotificationPreferenceLayersTest extends TestCase
         $recipient = $this->member($room);
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => false, 'in_app' => false,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => false,
         ]);
 
         $this->actingAs($sender)
@@ -89,7 +89,7 @@ class NotificationPreferenceLayersTest extends TestCase
         $recipient = $this->member($room);
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => false, 'in_app' => false,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => false,
         ]);
         NotificationPreference::factory()->for($recipient)->create([
             'category' => 'room_message', 'email' => false, 'in_app' => true,
@@ -112,7 +112,7 @@ class NotificationPreferenceLayersTest extends TestCase
         ]);
         ChannelNotificationPreference::factory()->create([
             'user_id' => $recipient->id, 'channel_id' => $channel->id, 'category' => 'room_message',
-            'email' => null, 'in_app' => false,
+            'in_app' => false,
         ]);
 
         $this->actingAs($sender)
@@ -128,11 +128,11 @@ class NotificationPreferenceLayersTest extends TestCase
         $recipient = $this->member($room);
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => false, 'in_app' => false,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => false,
         ]);
         ChannelNotificationPreference::factory()->create([
             'user_id' => $recipient->id, 'channel_id' => $channel->id, 'category' => 'room_message',
-            'email' => null, 'in_app' => true,
+            'in_app' => true,
         ]);
 
         $this->actingAs($sender)
@@ -149,7 +149,7 @@ class NotificationPreferenceLayersTest extends TestCase
 
         ChannelNotificationPreference::factory()->create([
             'user_id' => $recipient->id, 'channel_id' => $channel->id, 'category' => 'mention',
-            'email' => null, 'in_app' => false,
+            'in_app' => false,
         ]);
 
         $this->actingAs($sender)

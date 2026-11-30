@@ -356,8 +356,8 @@ describe('RoomSettingsPanel', () => {
 
         it('offers a Notifications tab with canManageNotificationDefaults, fetching only once it is opened', async () => {
             vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
-                { category: 'room_message', email: null, in_app: null, push: null },
-                { category: 'mention', email: null, in_app: null, push: null },
+                { category: 'room_message', in_app: null, push: null },
+                { category: 'mention', in_app: null, push: null },
             ])
             render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
 
@@ -372,10 +372,10 @@ describe('RoomSettingsPanel', () => {
 
         it('saves a room default through the API', async () => {
             vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
-                { category: 'room_message', email: null, in_app: null, push: null },
-                { category: 'mention', email: null, in_app: null, push: null },
+                { category: 'room_message', in_app: null, push: null },
+                { category: 'mention', in_app: null, push: null },
             ])
-            vi.mocked(api.updateRoomNotificationDefault).mockResolvedValue({ category: 'room_message', email: null, in_app: true, push: null })
+            vi.mocked(api.updateRoomNotificationDefault).mockResolvedValue({ category: 'room_message', in_app: true, push: null })
             render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
 
             await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
@@ -385,16 +385,16 @@ describe('RoomSettingsPanel', () => {
             await userEvent.click(within(group).getByRole('radio', { name: 'On' }))
 
             await waitFor(() => expect(api.updateRoomNotificationDefault).toHaveBeenCalledWith('room-1', {
-                category: 'room_message', email: null, in_app: true, push: null,
+                category: 'room_message', in_app: true, push: null,
             }))
         })
 
         it('saves a room push default through the API', async () => {
             vi.mocked(api.fetchRoomNotificationDefaults).mockResolvedValue([
-                { category: 'room_message', email: null, in_app: null, push: null },
-                { category: 'mention', email: null, in_app: null, push: null },
+                { category: 'room_message', in_app: null, push: null },
+                { category: 'mention', in_app: null, push: null },
             ])
-            vi.mocked(api.updateRoomNotificationDefault).mockResolvedValue({ category: 'room_message', email: null, in_app: null, push: true })
+            vi.mocked(api.updateRoomNotificationDefault).mockResolvedValue({ category: 'room_message', in_app: null, push: true })
             render(<RoomSettingsPanel room={room} {...owner} canManageNotificationDefaults />)
 
             await userEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
@@ -404,7 +404,7 @@ describe('RoomSettingsPanel', () => {
             await userEvent.click(within(group).getByRole('radio', { name: 'On' }))
 
             await waitFor(() => expect(api.updateRoomNotificationDefault).toHaveBeenCalledWith('room-1', {
-                category: 'room_message', email: null, in_app: null, push: true,
+                category: 'room_message', in_app: null, push: true,
             }))
         })
     })

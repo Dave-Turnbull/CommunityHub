@@ -109,7 +109,7 @@ class PushDeliveryTest extends TestCase
         // recipient has no global override — the room default is the only
         // thing turning push on here.
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => false, 'in_app' => false, 'push' => true,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => false, 'push' => true,
         ]);
 
         $this->actingAs($sender)
@@ -128,11 +128,11 @@ class PushDeliveryTest extends TestCase
         $recipient = $this->member($room);
 
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => false, 'in_app' => false, 'push' => true,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => false, 'push' => true,
         ]);
         ChannelNotificationPreference::factory()->create([
             'user_id' => $recipient->id, 'channel_id' => $channel->id, 'category' => 'room_message',
-            'email' => null, 'in_app' => null, 'push' => false,
+            'in_app' => null, 'push' => false,
         ]);
 
         $this->actingAs($sender)

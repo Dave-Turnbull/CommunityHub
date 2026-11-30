@@ -36,6 +36,15 @@ class NotificationPreference extends Model
     ];
 
     /**
+     * Categories email may actually be sent for — every other category's
+     * `email` is a stored intent with no mailer behind it (only occasional
+     * events get mail). Enforced both here (clamped to false in the read
+     * path) and in UserSettingsService::updateNotificationPreference
+     * (rejects the write outright), same pattern as IN_APP_LOCKED.
+     */
+    public const EMAIL_SUPPORTED = ['room_invite'];
+
+    /**
      * Categories whose `in_app` can never be turned off — direct messages
      * are the app's inbox now that notifications live on the Messages page
      * (see NotificationFeed), so hiding them entirely isn't an option.
@@ -62,6 +71,10 @@ class NotificationPreference extends Model
             $preference['in_app'] = true;
         }
 
+        if (! in_array($category, static::EMAIL_SUPPORTED, true)) {
+            $preference['email'] = false;
+        }
+
         return $preference;
     }
 
@@ -72,10 +85,12 @@ class NotificationPreference extends Model
      * the user's own global NotificationPreference row → the room's
      * default for this category → DEFAULTS. A global row or a room default
      * row is all-or-nothing per category, same as for(); only the channel
-     * override layer is a true per-delivery tri-state — a null email/in_app
+     * override layer is a true per-delivery tri-state — a null in_app/push
      * on that row falls through to whatever the layers below resolved,
-     * rather than replacing it. See docs/notifications.md's
-     * "Preference layers".
+     * rather than replacing it. `email` is never resolved here — neither
+     * channel-scoped category is in EMAIL_SUPPORTED, so it is hard-set
+     * false regardless of what any layer has stored. See
+     * docs/notifications.md's "Preference layers".
      */
     public static function forChannel(string $userId, string $category, \App\Models\Channel $channel): array
     {
@@ -108,7 +123,6 @@ class NotificationPreference extends Model
 
         $base = $roomDefault
             ? array_merge(static::DEFAULTS[$category], [
-                'email' => $roomDefault->email,
                 'in_app' => $roomDefault->in_app,
                 'push' => $roomDefault->push,
             ])
@@ -135,7 +149,6 @@ class NotificationPreference extends Model
             $userOverride = $userOverrides->get($userId);
             if ($userOverride) {
                 $resolved = array_merge($resolved, [
-                    'email'  => $userOverride->email,
                     'in_app' => $userOverride->in_app,
                     'push'   => $userOverride->push,
                 ]);
@@ -143,9 +156,6 @@ class NotificationPreference extends Model
 
             $channelOverride = $channelOverrides->get($userId);
             if ($channelOverride) {
-                if (! is_null($channelOverride->email)) {
-                    $resolved['email'] = $channelOverride->email;
-                }
                 if (! is_null($channelOverride->in_app)) {
                     $resolved['in_app'] = $channelOverride->in_app;
                 }
@@ -157,6 +167,8 @@ class NotificationPreference extends Model
             if ($inAppLocked) {
                 $resolved['in_app'] = true;
             }
+
+            $resolved['email'] = false;
 
             $results[$userId] = $resolved;
         }

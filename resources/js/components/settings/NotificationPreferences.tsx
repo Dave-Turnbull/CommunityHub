@@ -8,7 +8,7 @@ import {
     isPushEnabledOnThisDevice,
     isPushSupported,
 } from '@/services/push'
-import { NOTIFICATION_CATEGORY_LABELS, NOTIFICATION_IN_APP_LOCKED } from '@/types'
+import { NOTIFICATION_CATEGORY_LABELS, NOTIFICATION_EMAIL_SUPPORTED, NOTIFICATION_IN_APP_LOCKED } from '@/types'
 import type { NotificationCategory, NotificationPreference, SharedProps } from '@/types'
 
 const DESCRIPTIONS: Record<NotificationCategory, string> = {
@@ -66,6 +66,7 @@ export function NotificationPreferences() {
                     const pref = preferenceFor(category)
                     const label = NOTIFICATION_CATEGORY_LABELS[category]
                     const inAppLocked = NOTIFICATION_IN_APP_LOCKED.includes(category)
+                    const emailSupported = NOTIFICATION_EMAIL_SUPPORTED.includes(category)
 
                     return (
                         <div key={category} className="grid grid-cols-[1fr,auto,auto,auto] gap-4 items-center px-6 py-4">
@@ -75,11 +76,15 @@ export function NotificationPreferences() {
                             </div>
 
                             <div className="w-12 flex justify-center">
-                                <Toggle
-                                    checked={pref.email}
-                                    onChange={(checked) => toggle(category, 'email', checked)}
-                                    label={`Email notifications for ${label}`}
-                                />
+                                {emailSupported ? (
+                                    <Toggle
+                                        checked={pref.email}
+                                        onChange={(checked) => toggle(category, 'email', checked)}
+                                        label={`Email notifications for ${label}`}
+                                    />
+                                ) : (
+                                    <span className="text-text-muted" aria-hidden="true">—</span>
+                                )}
                             </div>
 
                             <div className="w-12 flex justify-center">

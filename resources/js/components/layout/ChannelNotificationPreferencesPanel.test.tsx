@@ -19,8 +19,8 @@ describe('ChannelNotificationPreferencesPanel', () => {
 
     it('self-fetches on mount and renders both categories', async () => {
         vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
-            { category: 'room_message', email: null, in_app: false, push: null },
-            { category: 'mention', email: null, in_app: null, push: null },
+            { category: 'room_message', in_app: false, push: null },
+            { category: 'mention', in_app: null, push: null },
         ])
 
         render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
@@ -32,8 +32,8 @@ describe('ChannelNotificationPreferencesPanel', () => {
 
     it('reflects a stored tri-state value and defaults the rest', async () => {
         vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
-            { category: 'room_message', email: null, in_app: false, push: null },
-            { category: 'mention', email: null, in_app: null, push: null },
+            { category: 'room_message', in_app: false, push: null },
+            { category: 'mention', in_app: null, push: null },
         ])
 
         render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
@@ -49,11 +49,11 @@ describe('ChannelNotificationPreferencesPanel', () => {
     it('saves a delivery override through the API, carrying the other delivery along unchanged', async () => {
         const user = userEvent.setup()
         vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
-            { category: 'room_message', email: null, in_app: null, push: null },
-            { category: 'mention', email: null, in_app: null, push: null },
+            { category: 'room_message', in_app: null, push: null },
+            { category: 'mention', in_app: null, push: null },
         ])
         vi.mocked(api.updateChannelNotificationPreference).mockResolvedValue({
-            category: 'room_message', email: null, in_app: true, push: null,
+            category: 'room_message', in_app: true, push: null,
         })
 
         render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
@@ -63,18 +63,18 @@ describe('ChannelNotificationPreferencesPanel', () => {
         await user.click(within(group).getByRole('radio', { name: 'On' }))
 
         await waitFor(() => expect(api.updateChannelNotificationPreference).toHaveBeenCalledWith('chan-1', {
-            category: 'room_message', email: null, in_app: true, push: null,
+            category: 'room_message', in_app: true, push: null,
         }))
     })
 
     it('saves a push override through the API', async () => {
         const user = userEvent.setup()
         vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
-            { category: 'room_message', email: null, in_app: null, push: null },
-            { category: 'mention', email: null, in_app: null, push: null },
+            { category: 'room_message', in_app: null, push: null },
+            { category: 'mention', in_app: null, push: null },
         ])
         vi.mocked(api.updateChannelNotificationPreference).mockResolvedValue({
-            category: 'room_message', email: null, in_app: null, push: true,
+            category: 'room_message', in_app: null, push: true,
         })
 
         render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={vi.fn()} />)
@@ -84,7 +84,7 @@ describe('ChannelNotificationPreferencesPanel', () => {
         await user.click(within(group).getByRole('radio', { name: 'On' }))
 
         await waitFor(() => expect(api.updateChannelNotificationPreference).toHaveBeenCalledWith('chan-1', {
-            category: 'room_message', email: null, in_app: null, push: true,
+            category: 'room_message', in_app: null, push: true,
         }))
     })
 
@@ -100,8 +100,8 @@ describe('ChannelNotificationPreferencesPanel', () => {
         const user = userEvent.setup()
         const onClose = vi.fn()
         vi.mocked(api.fetchChannelNotificationPreferences).mockResolvedValue([
-            { category: 'room_message', email: null, in_app: null, push: null },
-            { category: 'mention', email: null, in_app: null, push: null },
+            { category: 'room_message', in_app: null, push: null },
+            { category: 'mention', in_app: null, push: null },
         ])
 
         render(<ChannelNotificationPreferencesPanel channelId="chan-1" onClose={onClose} />)

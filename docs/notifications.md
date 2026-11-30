@@ -75,8 +75,18 @@ for every category; a row only exists once they have changed something.
 `NotificationPreference::for($userId, $category)` resolves the effective `{email,
 in_app, push}` triple (override-or-default) and is what `Notification::notify()`
 (gates the `in_app` row+broadcast and the push dispatch — see "Push delivery" below)
-and `RoomInviteController::store` (gates the `Mail::send`) consult. There is no
-separate "send the email" pathway for other categories yet.
+and `RoomInviteController::store` (gates the `Mail::send`) consult.
+
+**Email is `room_invite`-only.** `NotificationPreference::EMAIL_SUPPORTED` (currently
+`['room_invite']`) is the one category that actually sends mail — occasional events
+only, by product decision. Every other category's `email` is a stored intent with no
+mailer behind it, and is actively clamped rather than just unused: `for()` forces
+`email` to `false` in the read path for any category not in `EMAIL_SUPPORTED`
+regardless of what's stored, and `UserSettingsService::updateNotificationPreference`
+rejects (422) a write that tries to turn `email` on for one — the same
+enforce-both-ends shape as `IN_APP_LOCKED` below. The two channel-scoped categories
+(`room_message`/`mention`) don't resolve `email` through their layer chain at all —
+see "Preference layers" below.
 
 API: `GET/PUT /api/notification-preferences` (`NotificationPreferenceController`,
 delegating to `UserSettingsService` — see `docs/service-layer.md`). Frontend panel:
@@ -91,8 +101,9 @@ twice: `NotificationPreferenceController::update` (via `UserSettingsService`) re
 `in_app` to `true` in the read path regardless of what is stored, so a pre-existing bad
 row cannot slip through either. The frontend mirrors the list as
 `NOTIFICATION_IN_APP_LOCKED` (`types/index.ts`) purely to grey out the toggle — cosmetic
-only; the backend rule is the actual enforcement. `email` for `direct_message` is
-unaffected and freely toggleable.
+only; the backend rule is the actual enforcement. `push` for `direct_message` is
+unaffected and freely toggleable; `email` is not — `direct_message` isn't in
+`EMAIL_SUPPORTED` (see above), so its `email` stays clamped `false` regardless.
 
 ## Delivery surface
 
@@ -121,26 +132,29 @@ lookup every other category uses. Highest precedence first:
 
 1. **The user's own per-channel override** (`ChannelNotificationPreference`,
    `user_id` + `channel_id` + `category`). The one layer with a true
-   per-delivery tri-state: `email`/`in_app`/`push` are independently
-   nullable — a stored `null` on any of the three columns means "inherit
-   from the layer below", distinct from an explicit `true`/`false`. A row
-   here is never a full category default; it only ever overrides the
-   specific deliveries it has non-null values for.
+   per-delivery tri-state: `in_app`/`push` are independently nullable — a
+   stored `null` on either column means "inherit from the layer below",
+   distinct from an explicit `true`/`false`. A row here is never a full
+   category default; it only ever overrides the specific deliveries it has
+   non-null values for.
 2. **The user's own global `NotificationPreference` row** — the same row
    `for()` already reads for every other category.
 3. **The room's default for this category** (`RoomNotificationDefault`,
    `room_id` + `category`). All-or-nothing per category, same shape as
-   `NotificationPreference` — a row sets `email`, `in_app`, and `push`
-   together.
+   `NotificationPreference` — a row sets `in_app` and `push` together.
 4. **`NotificationPreference::DEFAULTS`** — the hardcoded floor, same as
    always.
 
 `NotificationPreference::forChannel(userId, category, Channel $channel)`
-implements the chain: it starts from `DEFAULTS`, replaces the whole triple
-with the room default if one exists, replaces the whole triple again with the
-user's global row if one exists, then fills in only the non-null fields from
-the channel override. `IN_APP_LOCKED` is reapplied at the end, though in
-practice no channel-scoped category is in that list today.
+implements the chain: it starts from `DEFAULTS`, replaces the whole
+`in_app`/`push` pair with the room default if one exists, replaces it again
+with the user's global row if one exists, then fills in only the non-null
+fields from the channel override. `IN_APP_LOCKED` is reapplied at the end,
+though in practice no channel-scoped category is in that list today. `email`
+is never resolved through this chain at all — it's hard-set `false` on every
+result, since neither `room_message` nor `mention` is in `EMAIL_SUPPORTED`
+(see "Preferences" above). Neither `RoomNotificationDefault` nor
+`ChannelNotificationPreference` even has an `email` column.
 
 Both producers that notify for these categories —
 `TextMessageService::notifyOtherRoomMembers` (`room_message`) and
@@ -154,19 +168,11 @@ call site passes nothing and keeps the original behavior. Focus suppression
 (see "Producers" above) are both checked first, unchanged — the chain only
 decides preference, not suppression.
 
-**Email is resolved but not delivered.** `forChannel()` returns a real
-`email` value worked out through the same four layers, but there is still no
-mailer wired up for `room_message`/`mention` (see "Preferences" above — only
-`room_invite` sends mail today). The resolved `email` value exists so the
-stored *intent* is correct and ready for whenever email delivery is added for
-these categories; today only the resolved `in_app` value has any observable
-effect.
-
 **Room defaults and channel overrides are both sparse**, same convention as
 `NotificationPreference` — no row for a `(room, category)` or
 `(user, channel, category)` means "nothing set here, fall through". Setting
-all three deliveries of a room default back to "Default" deletes the row;
-the same is true for a channel override. `RoomNotificationDefaultsService`
+both deliveries of a room default back to "Default" deletes the row; the
+same is true for a channel override. `RoomNotificationDefaultsService`
 and `ChannelNotificationPreferenceService` (`app/Services/`) own all
 reads/writes — `RoomPolicy::manageNotificationDefaults` (same `ManageRoom`
 check as `RoomPolicy::update`) gates the room-default write;

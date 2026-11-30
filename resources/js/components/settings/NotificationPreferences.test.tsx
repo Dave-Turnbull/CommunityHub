@@ -61,20 +61,31 @@ describe('NotificationPreferences', () => {
     it('flips a toggle and persists it via the API', async () => {
         vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
         vi.mocked(api.updateNotificationPreference).mockResolvedValue({
-            category: 'direct_message', email: true, in_app: true, push: false,
+            category: 'room_invite', email: false, in_app: true, push: false,
         })
         const user = userEvent.setup()
 
         render(<NotificationPreferences />)
-        await screen.findByText('Messages')
+        await screen.findByText('Room Invites')
 
-        await user.click(screen.getByRole('switch', { name: 'Email notifications for Messages' }))
+        await user.click(screen.getByRole('switch', { name: 'Email notifications for Room Invites' }))
 
         expect(api.updateNotificationPreference).toHaveBeenCalledWith({
-            category: 'direct_message', email: true, in_app: true, push: false,
+            category: 'room_invite', email: false, in_app: true, push: false,
         })
-        expect(screen.getByRole('switch', { name: 'Email notifications for Messages' }))
-            .toHaveAttribute('aria-checked', 'true')
+        expect(screen.getByRole('switch', { name: 'Email notifications for Room Invites' }))
+            .toHaveAttribute('aria-checked', 'false')
+    })
+
+    it('does not render an Email toggle for a category email is not supported for', async () => {
+        vi.mocked(api.fetchNotificationPreferences).mockResolvedValue(defaults)
+
+        render(<NotificationPreferences />)
+        await screen.findByText('Messages')
+
+        expect(screen.queryByRole('switch', { name: 'Email notifications for Messages' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('switch', { name: 'Email notifications for Room Messages' })).not.toBeInTheDocument()
+        expect(screen.getByRole('switch', { name: 'Email notifications for Room Invites' })).toBeInTheDocument()
     })
 
     it('flips the push toggle for a category', async () => {

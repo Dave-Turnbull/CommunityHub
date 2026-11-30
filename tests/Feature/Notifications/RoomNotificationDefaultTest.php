@@ -49,8 +49,8 @@ class RoomNotificationDefaultTest extends TestCase
         $response = $this->actingAs($owner)->getJson("/api/rooms/{$room->id}/notification-defaults");
 
         $response->assertOk();
-        $response->assertJsonFragment(['category' => 'room_message', 'email' => null, 'in_app' => null, 'push' => null]);
-        $response->assertJsonFragment(['category' => 'mention', 'email' => null, 'in_app' => null, 'push' => null]);
+        $response->assertJsonFragment(['category' => 'room_message', 'in_app' => null, 'push' => null]);
+        $response->assertJsonFragment(['category' => 'mention', 'in_app' => null, 'push' => null]);
     }
 
     public function test_manage_room_holder_can_set_a_room_defaults_push(): void
@@ -59,7 +59,6 @@ class RoomNotificationDefaultTest extends TestCase
 
         $response = $this->actingAs($owner)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
             'push'     => true,
         ]);
@@ -68,7 +67,6 @@ class RoomNotificationDefaultTest extends TestCase
         $this->assertDatabaseHas('room_notification_defaults', [
             'room_id'  => $room->id,
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
             'push'     => true,
         ]);
@@ -88,7 +86,6 @@ class RoomNotificationDefaultTest extends TestCase
 
         $response = $this->actingAs($owner)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ]);
 
@@ -96,7 +93,6 @@ class RoomNotificationDefaultTest extends TestCase
         $this->assertDatabaseHas('room_notification_defaults', [
             'room_id'  => $room->id,
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ]);
     }
@@ -108,7 +104,6 @@ class RoomNotificationDefaultTest extends TestCase
 
         $this->actingAs($member)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
         ])->assertForbidden();
     }
@@ -120,12 +115,11 @@ class RoomNotificationDefaultTest extends TestCase
 
         $this->actingAs($manager)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'mention',
-            'email'    => false,
             'in_app'   => true,
         ])->assertOk();
 
         $this->assertDatabaseHas('room_notification_defaults', [
-            'room_id' => $room->id, 'category' => 'mention', 'email' => false, 'in_app' => true,
+            'room_id' => $room->id, 'category' => 'mention', 'in_app' => true,
         ]);
     }
 
@@ -135,26 +129,24 @@ class RoomNotificationDefaultTest extends TestCase
 
         $this->actingAs($owner)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'mention',
-            'email'    => null,
             'in_app'   => false,
         ])->assertOk();
 
         $this->assertDatabaseHas('room_notification_defaults', [
             'room_id'  => $room->id,
             'category' => 'mention',
-            'email'    => false, // mention's DEFAULTS email is false
             'in_app'   => false,
+            'push'     => false, // mention's DEFAULTS push is false
         ]);
     }
 
-    public function test_setting_all_three_deliveries_to_default_clears_the_row(): void
+    public function test_setting_both_deliveries_to_default_clears_the_row(): void
     {
         [$room, $owner] = $this->roomWithOwner();
         RoomNotificationDefault::factory()->create(['room_id' => $room->id, 'category' => 'room_message']);
 
         $this->actingAs($owner)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'room_message',
-            'email'    => null,
             'in_app'   => null,
             'push'     => null,
         ])->assertOk();
@@ -166,18 +158,17 @@ class RoomNotificationDefaultTest extends TestCase
     {
         [$room, $owner] = $this->roomWithOwner();
         RoomNotificationDefault::factory()->create([
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => true, 'in_app' => true, 'push' => true,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => true, 'push' => true,
         ]);
 
         $this->actingAs($owner)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'room_message',
-            'email'    => true,
             'in_app'   => true,
             'push'     => null,
         ])->assertOk();
 
         $this->assertDatabaseHas('room_notification_defaults', [
-            'room_id' => $room->id, 'category' => 'room_message', 'email' => true, 'in_app' => true,
+            'room_id' => $room->id, 'category' => 'room_message', 'in_app' => true,
         ]);
     }
 
@@ -187,7 +178,6 @@ class RoomNotificationDefaultTest extends TestCase
 
         $this->actingAs($owner)->putJson("/api/rooms/{$room->id}/notification-defaults", [
             'category' => 'direct_message',
-            'email'    => true,
             'in_app'   => true,
         ])->assertUnprocessable();
     }
@@ -198,7 +188,7 @@ class RoomNotificationDefaultTest extends TestCase
 
         $this->getJson("/api/rooms/{$room->id}/notification-defaults")->assertUnauthorized();
         $this->putJson("/api/rooms/{$room->id}/notification-defaults", [
-            'category' => 'room_message', 'email' => true, 'in_app' => true,
+            'category' => 'room_message', 'in_app' => true,
         ])->assertUnauthorized();
     }
 }

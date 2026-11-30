@@ -105,12 +105,13 @@ function RoomBansSection({ roomId }: { roomId: string }) {
 }
 
 /**
- * The room's default {email, in_app} per room-relevant category — a middle
+ * The room's default {in_app, push} per room-relevant category — a middle
  * layer between NotificationPreference::DEFAULTS and a member's own global
  * override (see docs/notifications.md's "Preference layers"). Self-fetching
  * on mount, same shape as RoomBansSection above. Default/On/Off per
  * delivery; a member's own channel override or global preference still
- * wins over whatever is set here.
+ * wins over whatever is set here. No email column — neither room_message
+ * nor mention is email-supported (see NOTIFICATION_EMAIL_SUPPORTED).
  */
 function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
     const [defaults, setDefaults] = useState<RoomNotificationDefault[] | null>(null)
@@ -134,9 +135,9 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
     }, [roomId])
 
     const defaultFor = (category: ChannelScopedNotificationCategory): RoomNotificationDefault =>
-        defaults?.find((d) => d.category === category) ?? { category, email: null, in_app: null, push: null }
+        defaults?.find((d) => d.category === category) ?? { category, in_app: null, push: null }
 
-    const setDelivery = async (category: ChannelScopedNotificationCategory, field: 'email' | 'in_app' | 'push', value: boolean | null) => {
+    const setDelivery = async (category: ChannelScopedNotificationCategory, field: 'in_app' | 'push', value: boolean | null) => {
         const next = { ...defaultFor(category), [field]: value }
         const key = `${category}:${field}`
 
@@ -146,7 +147,7 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
             const saved = await updateRoomNotificationDefault(roomId, next)
             setDefaults((current) => {
                 const others = (current ?? []).filter((d) => d.category !== category)
-                return [...others, { category, email: saved.email, in_app: saved.in_app, push: saved.push }]
+                return [...others, { category, in_app: saved.in_app, push: saved.push }]
             })
         } catch (e) {
             setError(describeApiError(e, 'Updating the room notification default'))
@@ -171,9 +172,8 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
             {error && <p className="text-xs text-danger mb-3">{error}</p>}
 
             <div className="bg-second rounded-lg divide-y divide-fifth">
-                <div className="grid grid-cols-[1fr,auto,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                <div className="grid grid-cols-[1fr,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
                     <span>Category</span>
-                    <span>Email</span>
                     <span>In-app</span>
                     <span>Push</span>
                 </div>
@@ -183,15 +183,9 @@ function RoomNotificationDefaultsSection({ roomId }: { roomId: string }) {
                     const label = NOTIFICATION_CATEGORY_LABELS[category]
 
                     return (
-                        <div key={category} className="grid grid-cols-[1fr,auto,auto,auto] gap-4 items-center px-4 py-3">
+                        <div key={category} className="grid grid-cols-[1fr,auto,auto] gap-4 items-center px-4 py-3">
                             <p className="text-sm font-medium text-text-primary">{label}</p>
 
-                            <TriStateToggle
-                                label={`${label} — Email default`}
-                                value={current.email}
-                                disabled={savingKey === `${category}:email`}
-                                onChange={(value) => void setDelivery(category, 'email', value)}
-                            />
                             <TriStateToggle
                                 label={`${label} — In-app default`}
                                 value={current.in_app}

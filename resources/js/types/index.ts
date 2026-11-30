@@ -624,6 +624,12 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> 
 // toggle looks locked instead of just failing silently on click.
 export const NOTIFICATION_IN_APP_LOCKED: NotificationCategory[] = ['direct_message']
 
+// Mirrors NotificationPreference::EMAIL_SUPPORTED on the backend, which is
+// the actual source of truth (clamps the read, rejects the write) — email
+// delivery only exists for occasional events. Every other category's
+// `email` is a stored intent with no mailer behind it.
+export const NOTIFICATION_EMAIL_SUPPORTED: NotificationCategory[] = ['room_invite']
+
 export interface NotificationPreference {
     category: NotificationCategory
     email: boolean
@@ -641,21 +647,21 @@ export const CHANNEL_SCOPED_NOTIFICATION_CATEGORIES: ChannelScopedNotificationCa
 // A room's default for one category — null per delivery means "Default"
 // (no row; falls through to NotificationPreference::DEFAULTS, or a member's
 // own global override, which outranks this layer). See
-// docs/notifications.md's "Preference layers".
+// docs/notifications.md's "Preference layers". No `email` field — neither
+// channel-scoped category is in NOTIFICATION_EMAIL_SUPPORTED.
 export interface RoomNotificationDefault {
     category: ChannelScopedNotificationCategory
-    email: boolean | null
     in_app: boolean | null
     push: boolean | null
 }
 
 // A user's own per-channel override for one category — null per delivery
 // means "inherit from the layer below" (their own global row, then the
-// room default, then DEFAULTS). Unlike RoomNotificationDefault, email and
-// in_app are independently nullable here — a real per-delivery tri-state.
+// room default, then DEFAULTS). in_app/push are independently nullable
+// here — a real per-delivery tri-state. No `email` field, same reason as
+// RoomNotificationDefault above.
 export interface ChannelNotificationPreference {
     category: ChannelScopedNotificationCategory
-    email: boolean | null
     in_app: boolean | null
     push: boolean | null
 }

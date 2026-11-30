@@ -39,8 +39,10 @@ class NotificationPreferenceTest extends TestCase
         // not that they co-occur on one element — not strict enough here, since
         // the untouched categories' defaults could coincidentally supply the same
         // values. Pull the one entry out and compare it directly instead.
+        // email is force-clamped false on read — room_message isn't email-supported,
+        // even though the stored row above has it true.
         $entry = collect($response->json())->firstWhere('category', 'room_message');
-        $this->assertSame(['category' => 'room_message', 'email' => true, 'in_app' => true, 'push' => true], $entry);
+        $this->assertSame(['category' => 'room_message', 'email' => false, 'in_app' => true, 'push' => true], $entry);
     }
 
     public function test_a_user_can_update_a_preference(): void
@@ -49,7 +51,7 @@ class NotificationPreferenceTest extends TestCase
 
         $response = $this->actingAs($user)->putJson('/api/notification-preferences', [
             'category' => 'room_message',
-            'email'    => true,
+            'email'    => false,
             'in_app'   => true,
             'push'     => true,
         ]);
@@ -58,7 +60,7 @@ class NotificationPreferenceTest extends TestCase
         $this->assertDatabaseHas('notification_preferences', [
             'user_id'  => $user->id,
             'category' => 'room_message',
-            'email'    => true,
+            'email'    => false,
             'in_app'   => true,
             'push'     => true,
         ]);
@@ -96,7 +98,7 @@ class NotificationPreferenceTest extends TestCase
         $this->assertDatabaseMissing('notification_preferences', ['user_id' => $user->id, 'category' => 'direct_message']);
     }
 
-    public function test_direct_message_email_can_still_be_toggled(): void
+    public function test_email_cannot_be_turned_on_for_a_category_email_is_not_supported_for(): void
     {
         $user = User::factory()->create();
 
@@ -107,9 +109,55 @@ class NotificationPreferenceTest extends TestCase
             'push'     => false,
         ]);
 
+        $response->assertUnprocessable();
+        $this->assertDatabaseMissing('notification_preferences', ['user_id' => $user->id, 'category' => 'direct_message']);
+    }
+
+    public function test_room_message_email_cannot_be_turned_on_either(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->putJson('/api/notification-preferences', [
+            'category' => 'room_message',
+            'email'    => true,
+            'in_app'   => true,
+            'push'     => false,
+        ]);
+
+        $response->assertUnprocessable();
+    }
+
+    public function test_email_false_is_still_accepted_for_a_category_email_is_not_supported_for(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->putJson('/api/notification-preferences', [
+            'category' => 'direct_message',
+            'email'    => false,
+            'in_app'   => true,
+            'push'     => false,
+        ]);
+
         $response->assertOk();
         $this->assertDatabaseHas('notification_preferences', [
-            'user_id' => $user->id, 'category' => 'direct_message', 'email' => true, 'in_app' => true,
+            'user_id' => $user->id, 'category' => 'direct_message', 'email' => false, 'in_app' => true,
+        ]);
+    }
+
+    public function test_room_invite_email_can_still_be_turned_on(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->putJson('/api/notification-preferences', [
+            'category' => 'room_invite',
+            'email'    => true,
+            'in_app'   => true,
+            'push'     => false,
+        ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('notification_preferences', [
+            'user_id' => $user->id, 'category' => 'room_invite', 'email' => true, 'in_app' => true,
         ]);
     }
 
