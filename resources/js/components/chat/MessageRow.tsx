@@ -36,6 +36,15 @@ interface Props {
     selfUsername?: string
     /** Forwarded to MessageContent — see its doc on `showLinkPreviews`. */
     showLinkPreviews?: boolean
+    /**
+     * Whether the viewer holds ManageMessages in this channel's room — see
+     * Channel.can_manage_messages. Offers Delete on another member's
+     * message too; Edit stays author-only regardless. The server
+     * (TextMessageService::destroyMessage) re-checks this plus
+     * Role.effectiveModerationRank against the specific author — this only
+     * drives whether the affordance appears.
+     */
+    canManageMessages?: boolean
 }
 
 const time = (iso: string) =>
@@ -49,6 +58,7 @@ const fullTime = (iso: string) =>
 export function MessageRow({
     message, scopeId, grouped, currentUser, onReply, onJumpToMessage, highlighted,
     commentsEnabled, maxCommentDepth = null, broadcastScope, memberNames, selfUsername, showLinkPreviews,
+    canManageMessages,
 }: Props) {
     const [editing, setEditing] = useState(false)
     const [draft, setDraft] = useState(message.content ?? '')
@@ -249,7 +259,7 @@ export function MessageRow({
                             <Reply className="w-4 h-4" />
                         </button>
 
-                        {isMine && (
+                        {(isMine || canManageMessages) && (
                             <DropdownMenu
                                 trigger={
                                     <button className="p-1 rounded hover:bg-sixth text-text-muted hover:text-text-primary">
@@ -260,7 +270,7 @@ export function MessageRow({
                                 sideOffset={4}
                                 className="min-w-[160px] p-1 rounded-md bg-fourth border border-sixth shadow-xl text-sm"
                             >
-                                <DropdownMenu.Item onSelect={() => setEditing(true)}>Edit</DropdownMenu.Item>
+                                {isMine && <DropdownMenu.Item onSelect={() => setEditing(true)}>Edit</DropdownMenu.Item>}
                                 <DropdownMenu.Item
                                     onSelect={() => { removeMessage(scopeId, message).catch(() => {}) }}
                                     danger

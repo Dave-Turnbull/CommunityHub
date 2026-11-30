@@ -54,6 +54,8 @@ interface Props {
     mentionables?: { username: string; displayName: string }[]
     /** Forwarded to MessageInput — see its own doc on `canSendImages`. */
     canSendImages?: boolean
+    /** Forwarded to MessageList/MessageRow — see MessageRow's own doc on `canManageMessages`. */
+    canManageMessages?: boolean
 }
 
 /**
@@ -67,6 +69,7 @@ interface Props {
 export function TextChannelContent({
     scopeId, scopeType, currentUser, initialMessages, placeholder, emptyState, initialHighlightMessageId, canPost = true,
     commentsEnabled = false, maxCommentDepth = null, memberNames, selfUsername, mentionables, canSendImages,
+    canManageMessages,
 }: Props) {
     const [replyTo, setReplyTo] = useState<Message | null>(null)
     // Bumped per jump so MessageList re-pins to the bottom even when two jumps
@@ -153,6 +156,7 @@ export function TextChannelContent({
                 memberNames={memberNames}
                 selfUsername={selfUsername}
                 showLinkPreviews={canSendImages ?? true}
+                canManageMessages={canManageMessages}
             />
 
             <TypingIndicator scopeId={scopeId} currentUserId={currentUser.id} resolveName={resolveTypingName} />
