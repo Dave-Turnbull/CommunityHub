@@ -160,10 +160,21 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                         className="flex items-start gap-3 p-4 rounded-lg bg-second hover:bg-third
                                    border-panel border-panel-border transition-colors text-left"
                     >
-                        <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
+                        <div onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-2 pt-0.5">
                             {!post.is_tombstoned && (
                                 <VoteControl message={post} onChange={(next) => onPostVoteChange(post.id, next)} />
                             )}
+                            {(() => {
+                                const firstImage = post.attachments?.find((a) => a.mime_type.startsWith('image/'))
+                                return firstImage ? (
+                                    <img
+                                        src={firstImage.url}
+                                        alt={firstImage.filename}
+                                        loading="lazy"
+                                        className="w-16 h-16 rounded object-cover flex-shrink-0"
+                                    />
+                                ) : null
+                            })()}
                         </div>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
@@ -174,7 +185,12 @@ export function ForumChannelContent({ channel, currentUser, memberNames, selfUse
                             {post.is_tombstoned ? (
                                 <p><DeletedPlaceholder /></p>
                             ) : post.title ? (
-                                <p className="font-semibold text-text-primary">{post.title}</p>
+                                <>
+                                    <p className="font-semibold text-text-primary">{post.title}</p>
+                                    {post.content && (
+                                        <p className="text-text-muted line-clamp-2">{post.content}</p>
+                                    )}
+                                </>
                             ) : (
                                 <p className="text-text-primary line-clamp-2">{post.content}</p>
                             )}
