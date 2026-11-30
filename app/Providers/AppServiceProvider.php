@@ -11,12 +11,27 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Minishlink\WebPush\WebPush;
 use SocialiteProviders\Authentik\Provider as AuthentikProvider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // Bound even when push isn't configured — SendPushNotification only
+        // ever runs when Notification::notify() already checked
+        // config('push.enabled'), so this constructor never has to handle
+        // empty VAPID keys in practice. Tests swap this binding for a mock
+        // via app()->instance(WebPush::class, ...).
+        $this->app->singleton(WebPush::class, fn () => new WebPush([
+            'VAPID' => [
+                'subject'    => config('push.vapid_subject'),
+                'publicKey'  => config('push.vapid_public_key'),
+                'privateKey' => config('push.vapid_private_key'),
+            ],
+        ]));
+    }
 
     public function boot(): void
     {
