@@ -202,10 +202,10 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     },
     text: {
         key: 'text',
-        label: 'Text Channels',
+        label: 'Message & Reply',
         icon: Hash,
         order: 1,
-        category: 'standard',
+        category: 'chat',
         description: 'Send messages, images, and files.',
         capabilities: ['text.all'],
         isTextCapable: true,
@@ -251,7 +251,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
         label: 'Message & Comment',
         icon: MessageSquare,
         order: 4,
-        category: 'standard',
+        category: 'chat',
         description: 'A normal chat where every message can also collect comments.',
         capabilities: ['text.all'],
         isTextCapable: true,
@@ -283,12 +283,13 @@ export const KNOWN_CHANNEL_TYPES: ChannelTypeDescriptor[] = Object.values(REGIST
 
 /** Display label per category — shared by CreateChannelPanel's grouping and RoleCard's category checklist. An unrecognized future category falls back to the raw string. */
 export const CHANNEL_CATEGORY_LABELS: Record<string, string> = {
+    chat: 'Chat',
     standard: 'Standard',
     forum: 'Forums',
     mod: 'Moderation',
 }
 
-const CHANNEL_CATEGORY_ORDER = ['standard', 'forum', 'mod']
+const CHANNEL_CATEGORY_ORDER = ['chat', 'standard', 'forum', 'mod']
 
 /** Every distinct category among the user-creatable known types, in CHANNEL_CATEGORY_ORDER then alphabetically — mirrors ChannelTypeRegistry::knownCategories() on the backend. */
 export const KNOWN_CHANNEL_CATEGORIES: string[] = Array.from(

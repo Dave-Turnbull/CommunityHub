@@ -382,3 +382,22 @@ Three distinct things can be added here — pick the narrowest one that fits:
 Capability keys are effectively permanent once shipped — `FeatureRegistryTest`
 documents the boot-time failure (`InvalidArgumentException`) an unknown key produces.
 Don't rename one casually.
+
+## Planned
+
+**Not yet built — a plan, not a task in progress.** Don't start on this without an
+explicit go-ahead.
+
+- **`feed` channel type.** Like `forum` (`['text.all', 'vote.all']` — votes + comments)
+  but rendered as a social-media-style feed: full post cards in a single column instead
+  of `forum`'s compact row list. A post has no title/description split — just a message
+  body (like a tweet) with optional attachments, so its composer is a plain
+  `MessageInput` with no `showTitleField`. Comments are flat, message-and-reply style —
+  reuse `CommentThread` with `max_comment_depth = 1`, the same depth
+  `message_and_comment` uses, not `forum`'s unlimited nesting. Mostly a new presentation
+  layer: a `FeedChannelContent.tsx` component plus a `FeedChannelType` descriptor (see
+  `docs/build-a-channel-type.md`), reusing `VoteControl`, `MessageAttachments`,
+  `CommentThread`, and the existing fetch/sort endpoints as-is — no new capability, no
+  new backend enforcement site. `category()` is undecided: lumping it under `forum`'s
+  existing category, or introducing a new `'social'` category, both need deciding before
+  any code.

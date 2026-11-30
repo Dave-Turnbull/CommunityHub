@@ -230,12 +230,12 @@ class ChannelCrudTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_a_role_with_only_a_standard_category_grant_can_create_text_but_not_announcement(): void
+    public function test_a_role_with_only_a_chat_category_grant_can_create_text_but_not_announcement(): void
     {
         Event::fake([ChannelCreated::class]);
 
         $room = Room::factory()->create();
-        $user = $this->memberWithCategoryGrant($room, 'standard');
+        $user = $this->memberWithCategoryGrant($room, 'chat');
 
         $this->actingAs($user)->postJson("/api/rooms/{$room->id}/channels", [
             'name' => 'general',

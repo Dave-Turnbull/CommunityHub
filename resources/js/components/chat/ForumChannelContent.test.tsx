@@ -78,6 +78,37 @@ describe('ForumChannelContent', () => {
         expect(within(link.closest('div')!).queryByText('**Read this**')).toBeNull()
     })
 
+    it('shows a truncated content preview beneath the title when a post has both', async () => {
+        const titledPost = { ...post, title: 'My post title', content: 'Some body text for the preview' } as unknown as Message
+        vi.mocked(api.fetchChannelMessages).mockResolvedValue({
+            data: [titledPost], has_older: false, older_cursor: null, has_newer: false, newer_cursor: null,
+        } as any)
+
+        render(<ForumChannelContent channel={channel} currentUser={viewer} />)
+
+        expect(await screen.findByText('My post title')).toBeInTheDocument()
+        expect(screen.getByText('Some body text for the preview')).toBeInTheDocument()
+    })
+
+    it('renders the first image attachment as a thumbnail in the list', async () => {
+        const withImage = {
+            ...post,
+            attachments: [
+                { id: 'a1', url: 'https://example.com/a1.png', filename: 'a1.png', mime_type: 'image/png', size_bytes: 1, width: 10, height: 10 },
+                { id: 'a2', url: 'https://example.com/a2.pdf', filename: 'a2.pdf', mime_type: 'application/pdf', size_bytes: 1, width: null, height: null },
+            ],
+        } as unknown as Message
+        vi.mocked(api.fetchChannelMessages).mockResolvedValue({
+            data: [withImage], has_older: false, older_cursor: null, has_newer: false, newer_cursor: null,
+        } as any)
+
+        render(<ForumChannelContent channel={channel} currentUser={viewer} />)
+
+        const thumb = await screen.findByAltText('a1.png')
+        expect(thumb).toHaveAttribute('src', 'https://example.com/a1.png')
+        expect(screen.getByText('2 attachments')).toBeInTheDocument()
+    })
+
     describe('a tombstoned post', () => {
         const tombstone = {
             ...post, content: null, title: null, is_tombstoned: true, comment_count: 2,

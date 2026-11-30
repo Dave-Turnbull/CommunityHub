@@ -28,6 +28,6 @@ class MessageAndCommentChannelType implements ChannelType
         ];
     }
 
-    public function category(): string { return 'standard'; }
+    public function category(): string { return 'chat'; }
     public function description(): string { return 'A normal chat where every message can also collect comments.'; }
 }

@@ -42,8 +42,8 @@ vi.mock('@/services/echo', () => ({
 
 vi.mock('@/services/channelTypes', () => ({
     channelTypeDescriptor: () => ({
-        key: 'text', label: 'Text Channels', icon: () => <span data-testid="channel-type-icon" />,
-        order: 0, category: 'standard', description: '',
+        key: 'text', label: 'Message & Reply', icon: () => <span data-testid="channel-type-icon" />,
+        order: 0, category: 'chat', description: '',
         isTextCapable: true, Content: () => <div data-testid="channel-content" />,
     }),
     isTextCapableChannelType: () => true,

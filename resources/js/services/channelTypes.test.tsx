@@ -21,9 +21,9 @@ describe('channelTypeDescriptor', () => {
         expect(descriptor.SidebarItem).toBeDefined()
     })
 
-    it('categorizes announcement as mod and text/voice as standard', () => {
+    it('categorizes announcement as mod, text as chat, and voice as standard', () => {
         expect(channelTypeDescriptor('announcement').category).toBe('mod')
-        expect(channelTypeDescriptor('text').category).toBe('standard')
+        expect(channelTypeDescriptor('text').category).toBe('chat')
         expect(channelTypeDescriptor('voice').category).toBe('standard')
     })
 
