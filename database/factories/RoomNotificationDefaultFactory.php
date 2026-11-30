@@ -15,6 +15,7 @@ class RoomNotificationDefaultFactory extends Factory
             'category' => 'room_message',
             'email'    => false,
             'in_app'   => true,
+            'push'     => false,
         ];
     }
 

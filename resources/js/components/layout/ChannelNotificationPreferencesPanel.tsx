@@ -42,9 +42,9 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
     }, [channelId])
 
     const preferenceFor = (category: ChannelScopedNotificationCategory): ChannelNotificationPreference =>
-        preferences?.find((p) => p.category === category) ?? { category, email: null, in_app: null }
+        preferences?.find((p) => p.category === category) ?? { category, email: null, in_app: null, push: null }
 
-    const setDelivery = async (category: ChannelScopedNotificationCategory, field: 'email' | 'in_app', value: boolean | null) => {
+    const setDelivery = async (category: ChannelScopedNotificationCategory, field: 'email' | 'in_app' | 'push', value: boolean | null) => {
         const next = { ...preferenceFor(category), [field]: value }
         const key = `${category}:${field}`
 
@@ -54,7 +54,7 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
             const saved = await updateChannelNotificationPreference(channelId, next)
             setPreferences((current) => {
                 const others = (current ?? []).filter((p) => p.category !== category)
-                return [...others, { category, email: saved.email, in_app: saved.in_app }]
+                return [...others, { category, email: saved.email, in_app: saved.in_app, push: saved.push }]
             })
         } catch (e) {
             setError(describeApiError(e, 'Updating your notification preference'))
@@ -77,10 +77,11 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
                 <p className="text-sm text-text-muted">Loading…</p>
             ) : (
                 <div className="bg-third rounded-lg divide-y divide-fifth mb-4">
-                    <div className="grid grid-cols-[1fr,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
+                    <div className="grid grid-cols-[1fr,auto,auto,auto] gap-4 px-4 py-2.5 text-xxs font-semibold uppercase tracking-wide text-text-muted">
                         <span>Category</span>
                         <span>Email</span>
                         <span>In-app</span>
+                        <span>Push</span>
                     </div>
 
                     {CHANNEL_SCOPED_NOTIFICATION_CATEGORIES.map((category) => {
@@ -88,7 +89,7 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
                         const label = NOTIFICATION_CATEGORY_LABELS[category]
 
                         return (
-                            <div key={category} className="grid grid-cols-[1fr,auto,auto] gap-4 items-center px-4 py-3">
+                            <div key={category} className="grid grid-cols-[1fr,auto,auto,auto] gap-4 items-center px-4 py-3">
                                 <p className="text-sm font-medium text-text-primary">{label}</p>
 
                                 <TriStateToggle
@@ -102,6 +103,12 @@ export function ChannelNotificationPreferencesPanel({ channelId, onClose }: Prop
                                     value={current.in_app}
                                     disabled={savingKey === `${category}:in_app`}
                                     onChange={(value) => void setDelivery(category, 'in_app', value)}
+                                />
+                                <TriStateToggle
+                                    label={`${label} — Push`}
+                                    value={current.push}
+                                    disabled={savingKey === `${category}:push`}
+                                    onChange={(value) => void setDelivery(category, 'push', value)}
                                 />
                             </div>
                         )

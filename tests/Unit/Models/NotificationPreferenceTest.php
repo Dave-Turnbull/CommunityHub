@@ -167,6 +167,102 @@ class NotificationPreferenceTest extends TestCase
         );
     }
 
+    public function test_for_channel_room_default_push_flows_through(): void
+    {
+        $user = User::factory()->create();
+        $channel = $this->channel();
+
+        RoomNotificationDefault::factory()->create([
+            'room_id'  => $channel->room_id,
+            'category' => 'room_message',
+            'email'    => false,
+            'in_app'   => false,
+            'push'     => true,
+        ]);
+
+        $this->assertSame(
+            ['email' => false, 'in_app' => false, 'push' => true],
+            NotificationPreference::forChannel($user->id, 'room_message', $channel)
+        );
+    }
+
+    public function test_for_channel_users_global_push_overrides_room_default_push(): void
+    {
+        $user = User::factory()->create();
+        $channel = $this->channel();
+
+        RoomNotificationDefault::factory()->create([
+            'room_id'  => $channel->room_id,
+            'category' => 'room_message',
+            'email'    => false,
+            'in_app'   => false,
+            'push'     => true,
+        ]);
+        NotificationPreference::factory()->for($user)->create([
+            'category' => 'room_message',
+            'email'    => false,
+            'in_app'   => false,
+            'push'     => false,
+        ]);
+
+        $this->assertSame(
+            ['email' => false, 'in_app' => false, 'push' => false],
+            NotificationPreference::forChannel($user->id, 'room_message', $channel)
+        );
+    }
+
+    public function test_for_channel_non_null_channel_override_push_wins(): void
+    {
+        $user = User::factory()->create();
+        $channel = $this->channel();
+
+        NotificationPreference::factory()->for($user)->create([
+            'category' => 'room_message',
+            'email'    => false,
+            'in_app'   => false,
+            'push'     => false,
+        ]);
+        ChannelNotificationPreference::factory()->create([
+            'user_id'    => $user->id,
+            'channel_id' => $channel->id,
+            'category'   => 'room_message',
+            'email'      => null,
+            'in_app'     => null,
+            'push'       => true,
+        ]);
+
+        $this->assertSame(
+            ['email' => false, 'in_app' => false, 'push' => true],
+            NotificationPreference::forChannel($user->id, 'room_message', $channel)
+        );
+    }
+
+    public function test_for_channel_null_channel_override_push_falls_through(): void
+    {
+        $user = User::factory()->create();
+        $channel = $this->channel();
+
+        NotificationPreference::factory()->for($user)->create([
+            'category' => 'room_message',
+            'email'    => false,
+            'in_app'   => false,
+            'push'     => true,
+        ]);
+        ChannelNotificationPreference::factory()->create([
+            'user_id'    => $user->id,
+            'channel_id' => $channel->id,
+            'category'   => 'room_message',
+            'email'      => true,
+            'in_app'     => true,
+            'push'       => null,
+        ]);
+
+        $this->assertSame(
+            ['email' => true, 'in_app' => true, 'push' => true],
+            NotificationPreference::forChannel($user->id, 'room_message', $channel)
+        );
+    }
+
     public function test_for_channel_channel_override_for_a_different_channel_does_not_apply(): void
     {
         $user = User::factory()->create();

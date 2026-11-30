@@ -11,13 +11,14 @@ class RoomNotificationDefault extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['room_id', 'category', 'email', 'in_app'];
+    protected $fillable = ['room_id', 'category', 'email', 'in_app', 'push'];
 
     protected function casts(): array
     {
         return [
             'email'  => 'boolean',
             'in_app' => 'boolean',
+            'push'   => 'boolean',
         ];
     }
 

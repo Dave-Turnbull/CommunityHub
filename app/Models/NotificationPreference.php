@@ -94,7 +94,7 @@ class NotificationPreference extends Model
      * callers that resolve their whole recipient list up front this way.
      *
      * @param  array<int, string>  $userIds
-     * @return array<string, array{email: bool, in_app: bool}> keyed by user id
+     * @return array<string, array{email: bool, in_app: bool, push: bool}> keyed by user id
      */
     public static function forChannelMany(array $userIds, string $category, \App\Models\Channel $channel): array
     {
@@ -106,11 +106,12 @@ class NotificationPreference extends Model
             ->where('category', $category)
             ->first();
 
-        // Overlay rather than replace: the room/channel layers only carry
-        // email/in_app, so DEFAULTS' push value must survive to keep the
-        // returned shape consistent with for()'s.
         $base = $roomDefault
-            ? array_merge(static::DEFAULTS[$category], ['email' => $roomDefault->email, 'in_app' => $roomDefault->in_app])
+            ? array_merge(static::DEFAULTS[$category], [
+                'email' => $roomDefault->email,
+                'in_app' => $roomDefault->in_app,
+                'push' => $roomDefault->push,
+            ])
             : static::DEFAULTS[$category];
 
         $userOverrides = static::whereIn('user_id', $userIds)
@@ -147,6 +148,9 @@ class NotificationPreference extends Model
                 }
                 if (! is_null($channelOverride->in_app)) {
                     $resolved['in_app'] = $channelOverride->in_app;
+                }
+                if (! is_null($channelOverride->push)) {
+                    $resolved['push'] = $channelOverride->push;
                 }
             }
 
