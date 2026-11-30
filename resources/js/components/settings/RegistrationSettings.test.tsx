@@ -19,6 +19,7 @@ const settings = {
     signup_email_invite_enabled: true,
     signup_oauth_enabled: true,
     default_room_id: null,
+    max_gif_favorites: 50,
 }
 
 const invite = (id: string, email: string | null) => ({

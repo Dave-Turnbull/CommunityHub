@@ -114,10 +114,11 @@ crashing the channel view, and also calls the optional `onError` prop so
 
 `GifPickerPanel`:
 
-- Fetches `/api/gifs/providers` on mount and defaults to the first available one.
-  Renders a small tab row only when more than one provider is available — a single
-  available provider (the common case, since only one key is usually configured)
-  shows no switcher at all.
+- Fetches `/api/gifs/providers` on mount and defaults to the first available one (or
+  the Favorites tab if none are available/configured). The tab row always renders —
+  one tab per available provider plus the Favorites/Custom tabs described below — so
+  it no longer collapses to nothing with a single provider configured, the common
+  case.
 - A debounced (300 ms) search box; an empty query loads trending instead. Switching
   providers or the (debounced) query re-fetches from scratch.
 - A two-column grid of `preview_url` thumbnails, paged via an `IntersectionObserver`
@@ -137,14 +138,93 @@ rendered as a thumbnail alongside pending file previews (removable the same way)
 hitting Send, matching how a picked file already works. `send()` merges
 `gifAttachments`' ids into the same `attachment_ids` array as uploaded files.
 
-Both the file-attach button and the GIF-picker button are gated by a new
-`canSendImages` prop on `MessageInput` (default `true`, so every existing caller is
-unaffected) — threaded from `Channel.can_send_images`/`Conversation.can_send_images`
-(computed server-side as `hasCapability('text.send_images')`, mirroring the existing
-`can_post` attribute) through `TextChannelContent` → `MessageInput`. A channel/
-conversation whose `ChannelType` never grants `text.send_images` (today, none of the
-built-in types restrict it that way, but a future custom type could) shows neither
-affordance.
+The file-attach button stays gated purely by `canSendImages` (default `true`, so
+every existing caller is unaffected) — threaded from `Channel.can_send_images`/
+`Conversation.can_send_images` (computed server-side as
+`hasCapability('text.send_images')`, mirroring the existing `can_post` attribute)
+through `TextChannelContent` → `MessageInput`. The GIF-picker button renders on
+`canSendImages || hasGifLibrary` instead — `hasGifLibrary` is a one-shot
+`fetchGifFavorites()`/`fetchGifCustomUrls()` check `MessageInput` makes on mount only
+when `canSendImages` is false, so a scope that can't send image attachments can still
+open the picker to insert a raw custom-list URL as text (see "Custom lists" below) as
+long as the user has something saved in either list. A channel/conversation whose
+`ChannelType` never grants `text.send_images` and whose user has no favorites/custom
+URLs shows neither affordance.
+
+## Favorites
+
+`App\Models\GifFavorite` is a permanent, per-user, server-stored copy of a GIF/clip's
+bytes (private `local` disk, under `gif-favorites/`) — unlike a provider result, a
+favorite keeps working even if its original source URL goes dead later, since sending
+it (`POST /api/gif-favorites/{favorite}/send`) copies the favorite's own stored bytes
+into a fresh `Attachment` via `AttachmentUploadService::storeContents()`, the same
+shared path `GifController::send` uses.
+
+`App\Services\GifFavoriteService::add(User, sourceUrl, provider, title)` is the one
+write path (`POST /api/gif-favorites`), and checks the per-user cap
+(`InstanceSetting::max_gif_favorites`, default 50, 0 = favorites disabled instance-wide)
+*before* ever downloading anything. Two trust levels for `sourceUrl`, mirroring the
+send-a-GIF validation above but applied to a *stored* copy instead of a passthrough
+fetch:
+
+- A known provider's result (`provider` non-null) is checked against that provider's
+  own `allowedHosts()` — exactly `GifSearchService::fetchForSend`'s rule.
+- Anything else (today: a custom-list URL, or any other arbitrary URL) goes through
+  `App\Support\Gifs\SafeUrlFetcher::fetch()`, a full SSRF-guarded downloader: only
+  `http`/`https`; redirects are followed manually (`allow_redirects` disabled) with
+  every hop's host re-validated, capped at 3 hops; the response's `Content-Type` must
+  be one of `SafeUrlFetcher::ALLOWED_CONTENT_TYPES` (`image/gif|webp|png|jpeg`,
+  `video/mp4|webm`); the body is streamed in chunks and aborted the instant it crosses
+  `config('uploads.max_size_kb')` rather than buffered first. The actual IP-range
+  classification lives in `App\Support\Gifs\PrivateNetworkGuard` — a small, pure,
+  network-free class (`ipIsPrivate()`/`hostIsPrivate()`/`normalizeIpLiteral()`) so it's
+  unit-testable without `Http::fake`. It rejects IPv4 private/loopback/link-local/
+  CGNAT/multicast/documentation ranges and the IPv6 equivalents (`::1`, `fe80::/10`,
+  `fc00::/7`, `ff00::/8`), unwraps an IPv4-mapped IPv6 literal (`::ffff:10.0.0.1`) to
+  its embedded address first, and accepts the same non-dotted-decimal IP literal forms
+  curl/a browser would (`2130706433`, `0x7f.0x0.0x0.0x1`, `0177.0.0.1`) rather than
+  only the canonical form — the classic tricks used to smuggle a private address past a
+  naive string check. An unresolvable hostname fails closed (treated as private).
+
+`GifFavoriteService::remove()` is owner-only, enforced inside the service itself (see
+`docs/service-layer.md`), and deletes the stored file alongside the row. Fetching a
+favorite's bytes (`GET /gif-favorites/{favorite}`, `Web\GifFavoriteController::show`,
+mirroring `Web\AttachmentController`) is gated by `GifFavoritePolicy`, which allows
+*any* authenticated user — the same loose rule avatar serving uses — since a favorite
+is headed for a message attachment, which then carries its own real visibility rule;
+sending one (turning it into an attachment) stays owner-only.
+
+## Custom lists
+
+`App\Models\GifCustomUrl` is deliberately the opposite of a favorite: just a URL and a
+`position`, nothing ever fetched or stored server-side. CRUD is under
+`/api/gif-custom-urls` (`Api\GifCustomUrlController`/`GifCustomUrlService`), capped at
+200 per user, `POST` validated as an `http`/`https` URL and throttled by the `gifs`
+limiter. The browser renders each saved URL directly in an `<img>`/`<video>` — a
+broken one shows a quiet "Unavailable" placeholder via the element's own `onError`
+rather than anything server-checked.
+
+## Frontend tabs
+
+`GifPickerPanel` adds two tabs alongside the provider tab(s) (now always shown, even
+with only one enabled provider, since the tab row never collapses to nothing while
+Favorites/Custom exist): **Favorites** (a grid of the user's own `GifFavorite`s via
+their `url`; clicking one calls `sendGifFavorite()` then `onPicked`; a hover star
+removes it) and **Custom** (a grid of the user's `GifCustomUrl` entries rendered
+directly; an add-URL input + per-item remove button; clicking a tile calls the new
+`onInsertText` prop instead of attaching — passed through `GifPicker` →
+`GifPickerPanel`, and wired in `MessageInput` to append the raw URL into the composer
+text, since a custom-list entry has no stored copy to attach and relies on the
+existing link auto-preview to render once sent).
+
+Every tile in every tab — provider search/trending results, and Custom's raw
+URLs — gets the same hover star affordance toggling a favorite, matched by
+`source_url` against the user's already-fetched favorites list (so a provider result
+or custom URL already saved shows a filled star immediately, no round trip needed).
+`GifFavoriteService`/`GifCustomUrlService` validation errors (cap reached, SSRF
+rejection, bad content-type) surface as a small inline message inside the picker
+panel itself, not the composer's error stack — those are reserved for a failed
+*send*, not a failed *library edit*.
 
 ## Link auto-preview
 

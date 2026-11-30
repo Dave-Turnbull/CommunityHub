@@ -35,10 +35,14 @@ export function RegistrationSettings() {
     const [revokingId, setRevokingId] = useState<string | null>(null)
     const [inviteError, setInviteError] = useState<string | null>(null)
 
+    const [maxGifFavorites, setMaxGifFavorites] = useState('')
+    const [savingGifCap, setSavingGifCap] = useState(false)
+
     useEffect(() => {
         fetchInstanceSettings().then((loaded) => {
             setSettings(loaded)
             setSelectedRoomId(loaded.default_room_id ?? '')
+            setMaxGifFavorites(String(loaded.max_gif_favorites))
         })
         fetchDefaultRoomOptions().then(setRooms)
         fetchServerInvites().then(setInvites)
@@ -74,6 +78,20 @@ export function RegistrationSettings() {
         const next = { ...settings, [field]: value }
         setSettings(next)
         await updateInstanceSettings(next)
+    }
+
+    const saveGifCap = async () => {
+        if (!settings) return
+        const value = Math.max(0, parseInt(maxGifFavorites, 10) || 0)
+        setSavingGifCap(true)
+        try {
+            const next = { ...settings, max_gif_favorites: value }
+            const saved = await updateInstanceSettings(next)
+            setSettings(saved)
+            setMaxGifFavorites(String(saved.max_gif_favorites))
+        } finally {
+            setSavingGifCap(false)
+        }
     }
 
     const generateInvite = async () => {
@@ -221,6 +239,31 @@ export function RegistrationSettings() {
                 {roomNotice && (
                     <p className="text-xs text-text-secondary mt-3">{roomNotice}</p>
                 )}
+            </div>
+
+            <div className="bg-second rounded-lg p-6">
+                <p className="text-sm font-medium text-text-primary mb-1">GIF favorites</p>
+                <p className="text-xs text-text-muted mb-4">
+                    Maximum number of GIFs/clips each user may save as a favorite. 0 disables favorites entirely.
+                </p>
+                <div className="flex gap-2">
+                    <input
+                        type="number"
+                        min={0}
+                        max={1000}
+                        value={maxGifFavorites}
+                        onChange={(e) => setMaxGifFavorites(e.target.value)}
+                        aria-label="Max GIF favorites per user"
+                        className="w-32 bg-third border border-sixth rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors duration-100"
+                    />
+                    <button
+                        onClick={saveGifCap}
+                        disabled={savingGifCap || maxGifFavorites === String(settings.max_gif_favorites)}
+                        className="px-4 py-2 rounded bg-accent-primary hover:bg-accent-secondary text-inverse text-sm font-medium transition-colors duration-100 disabled:opacity-50"
+                    >
+                        {savingGifCap ? 'Saving…' : 'Save limit'}
+                    </button>
+                </div>
             </div>
 
             <div className="bg-second rounded-lg p-6">
