@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\UserFacingException;
 use App\Http\Controllers\Controller;
 use App\Services\AttachmentUploadService;
 use App\Services\GifSearchService;
@@ -55,7 +56,7 @@ class GifController extends Controller
             $fetched = $this->gifs->fetchForSend($provider, $validated['url'], config('uploads.max_size_kb') * 1024);
         } catch (ProviderUnavailableException $e) {
             return response()->json(['message' => $e->getMessage()], 503);
-        } catch (\InvalidArgumentException $e) {
+        } catch (UserFacingException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 

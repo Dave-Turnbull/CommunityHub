@@ -2,6 +2,8 @@
 
 namespace App\Support\Gifs;
 
+use App\Exceptions\UserFacingException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -25,7 +27,7 @@ class SafeUrlFetcher
     /**
      * @return array{contents: string, mime_type: string}
      *
-     * @throws \InvalidArgumentException on an unsafe scheme/host, too many
+     * @throws UserFacingException on an unsafe scheme/host, too many
      *         redirects, a disallowed content-type, or a response over
      *         $maxBytes — streaming stops as soon as the cap is crossed
      *         rather than buffering the full body first.
@@ -37,37 +39,48 @@ class SafeUrlFetcher
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             $pinnedIp = self::assertSafeUrl($current);
 
-            // CURLOPT_RESOLVE pins the connection to the exact IP that was
-            // just validated — without it curl re-resolves the hostname,
-            // and a DNS-rebinding attacker can answer with a public address
-            // for the validation lookup and a private one for the fetch.
-            // 'stream' keeps the body out of memory so readWithCap's
-            // mid-download abort is real rather than after-the-fact.
+            // The connection is pinned to the exact IP that was just
+            // validated by requesting the IP directly (with the original
+            // hostname restored via the Host header and TLS peer_name) —
+            // without pinning, the fetch re-resolves the hostname and a
+            // DNS-rebinding attacker can answer with a public address for
+            // the validation lookup and a private one for the fetch.
+            // CURLOPT_RESOLVE can't be used for this: 'stream' => true makes
+            // Guzzle route the request to its PHP stream handler (which is
+            // what keeps the body out of memory so readWithCap's
+            // mid-download abort is real), and the stream handler rejects
+            // the 'curl' option outright.
             $parts = parse_url($current);
-            $port = $parts['port'] ?? (strtolower($parts['scheme'] ?? 'http') === 'https' ? 443 : 80);
+            $host = $parts['host'];
+            $hostHeader = $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
+            $ipUrl = self::replaceHostWithIp($parts, $pinnedIp);
 
-            $response = Http::withOptions([
-                'allow_redirects' => false,
-                'stream'          => true,
-                'curl'            => [CURLOPT_RESOLVE => [sprintf('%s:%d:%s', $parts['host'], $port, $pinnedIp)]],
-            ])->get($current);
+            try {
+                $response = Http::withOptions([
+                    'allow_redirects' => false,
+                    'stream'          => true,
+                    'stream_context'  => ['ssl' => ['peer_name' => $host]],
+                ])->withHeaders(['Host' => $hostHeader])->get($ipUrl);
+            } catch (ConnectionException) {
+                throw new UserFacingException('Could not fetch that URL.');
+            }
 
             if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
                 $location = $response->header('Location');
                 if (! $location) {
-                    throw new \InvalidArgumentException('Redirect with no Location header.');
+                    throw new UserFacingException('Redirect with no Location header.');
                 }
                 $current = self::resolveRedirectUrl($current, $location);
                 continue;
             }
 
             if (! $response->successful()) {
-                throw new \InvalidArgumentException('Could not fetch that URL.');
+                throw new UserFacingException('Could not fetch that URL.');
             }
 
             $contentType = self::normalizeContentType($response->header('Content-Type'));
             if (! in_array($contentType, self::ALLOWED_CONTENT_TYPES, true)) {
-                throw new \InvalidArgumentException('That URL is not an image or video CommunityHub can save.');
+                throw new UserFacingException('That URL is not an image or video CommunityHub can save.');
             }
 
             $contents = self::readWithCap($response, $maxBytes);
@@ -75,7 +88,7 @@ class SafeUrlFetcher
             return ['contents' => $contents, 'mime_type' => $contentType];
         }
 
-        throw new \InvalidArgumentException('Too many redirects.');
+        throw new UserFacingException('Too many redirects.');
     }
 
     /** @return string the validated public IP the connection must be pinned to */
@@ -86,18 +99,18 @@ class SafeUrlFetcher
         $host = $parts['host'] ?? null;
 
         if (! in_array($scheme, ['http', 'https'], true) || ! $host) {
-            throw new \InvalidArgumentException('Only http/https URLs are allowed.');
+            throw new UserFacingException('Only http/https URLs are allowed.');
         }
 
         $ips = PrivateNetworkGuard::resolveToIps(trim($host, '[]'));
 
         if ($ips === []) {
-            throw new \InvalidArgumentException('That URL points at a disallowed address.');
+            throw new UserFacingException('That URL points at a disallowed address.');
         }
 
         foreach ($ips as $ip) {
             if (PrivateNetworkGuard::ipIsPrivate($ip)) {
-                throw new \InvalidArgumentException('That URL points at a disallowed address.');
+                throw new UserFacingException('That URL points at a disallowed address.');
             }
         }
 
@@ -113,7 +126,7 @@ class SafeUrlFetcher
             while (! $stream->eof()) {
                 $contents .= $stream->read(self::CHUNK_SIZE);
                 if (strlen($contents) > $maxBytes) {
-                    throw new \InvalidArgumentException('That file is larger than the upload size limit.');
+                    throw new UserFacingException('That file is larger than the upload size limit.');
                 }
             }
         } finally {
@@ -123,6 +136,20 @@ class SafeUrlFetcher
         }
 
         return $contents;
+    }
+
+    /** @param array<string, string|int> $parts parse_url() of the URL being rebuilt */
+    private static function replaceHostWithIp(array $parts, string $ip): string
+    {
+        $literal = str_contains($ip, ':') ? '[' . $ip . ']' : $ip;
+        $userInfo = isset($parts['user'])
+            ? $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '') . '@'
+            : '';
+
+        return strtolower($parts['scheme']) . '://' . $userInfo . $literal
+            . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            . ($parts['path'] ?? '/')
+            . (isset($parts['query']) ? '?' . $parts['query'] : '');
     }
 
     private static function resolveRedirectUrl(string $base, string $location): string

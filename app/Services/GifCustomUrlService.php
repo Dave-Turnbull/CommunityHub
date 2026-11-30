@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\UserFacingException;
 use App\Models\GifCustomUrl;
 use App\Models\User;
 
@@ -19,7 +20,7 @@ class GifCustomUrlService
     {
         $count = GifCustomUrl::where('user_id', $user->id)->count();
         if ($count >= self::MAX_PER_USER) {
-            throw new \InvalidArgumentException('You have reached the limit of saved GIF URLs.');
+            throw new UserFacingException('You have reached the limit of saved GIF URLs.');
         }
 
         $position = (int) GifCustomUrl::where('user_id', $user->id)->max('position');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\UserFacingException;
 use App\Http\Controllers\Controller;
 use App\Models\GifFavorite;
 use App\Services\AttachmentUploadService;
@@ -39,7 +40,7 @@ class GifFavoriteController extends Controller
                 $validated['provider'] ?? null,
                 $validated['title'] ?? null,
             );
-        } catch (\InvalidArgumentException $e) {
+        } catch (UserFacingException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 

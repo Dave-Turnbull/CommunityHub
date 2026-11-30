@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\UserFacingException;
 use App\Http\Controllers\Controller;
 use App\Models\GifCustomUrl;
 use App\Services\GifCustomUrlService;
@@ -30,7 +31,7 @@ class GifCustomUrlController extends Controller
 
         try {
             $entry = $service->add($request->user(), $validated['url']);
-        } catch (\InvalidArgumentException $e) {
+        } catch (UserFacingException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
