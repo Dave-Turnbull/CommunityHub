@@ -880,6 +880,15 @@ assuming something is undocumented.
   catch knows not to re-describe it and lose the filename context. The whole stack
   clears at the start of the next send attempt (not on unmount, not on scope switch —
   same as the draft text/file list, which also don't reset on a channel switch today).
+- **Error messages shown to users come only from `App\Exceptions\UserFacingException`
+  (→ 422) — never from a broader catch.** A Service rejecting an operation with a
+  sentence the user should read throws `UserFacingException`; Api controllers catch
+  exactly that type and return its message as a 422. Anything else bubbles to
+  Laravel's handler (logged, generic 500), and the frontend only displays a 422's
+  `message` — other failures get a hand-written fallback plus `console.error` of the
+  raw error. Catching `\InvalidArgumentException`-or-wider to build a 422 message is
+  how a Guzzle internals message once reached the GIF picker. See
+  `docs/service-layer.md`'s "User-facing errors".
 - **Every color, corner radius, border width, and typography value is a themed CSS
   variable, not a literal.** `tailwind.config.js` points its `colors`/`borderRadius`/
   `borderWidth`/`fontSize`/`fontWeight`/`fontFamily` theme keys at CSS custom

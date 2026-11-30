@@ -29,9 +29,17 @@ interface Props {
 
 type Tab = string | 'favorites' | 'custom'
 
+// Only a 422's message is user-authored by the backend (UserFacingException
+// → see docs/service-layer.md's "User-facing errors"); any other failure's
+// detail is developer-aimed, so it goes to the console and the user sees
+// the fallback sentence.
 function errorMessage(error: unknown, fallback: string): string {
-    const response = (error as { response?: { data?: { message?: string } } })?.response
-    return response?.data?.message ?? fallback
+    const response = (error as { response?: { status?: number; data?: { message?: string } } })?.response
+    if (response?.status === 422 && response.data?.message) {
+        return response.data.message
+    }
+    console.error(error)
+    return fallback
 }
 
 function isVideoUrl(url: string): boolean {

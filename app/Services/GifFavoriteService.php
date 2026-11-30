@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\UserFacingException;
 use App\Models\GifFavorite;
 use App\Models\InstanceSetting;
 use App\Models\User;
@@ -28,7 +29,7 @@ class GifFavoriteService
     }
 
     /**
-     * @throws \InvalidArgumentException on a disallowed/unsafe source, or
+     * @throws UserFacingException on a disallowed/unsafe source, or
      *         the per-user cap being reached — the caller turns this into a
      *         422 inline in the picker, not the composer error stack.
      */
@@ -36,12 +37,12 @@ class GifFavoriteService
     {
         $cap = (int) InstanceSetting::current()->max_gif_favorites;
         if ($cap === 0) {
-            throw new \InvalidArgumentException('GIF favorites are disabled on this server.');
+            throw new UserFacingException('GIF favorites are disabled on this server.');
         }
 
         $count = GifFavorite::where('user_id', $user->id)->count();
         if ($count >= $cap) {
-            throw new \InvalidArgumentException('You have reached the limit of saved GIF favorites.');
+            throw new UserFacingException('You have reached the limit of saved GIF favorites.');
         }
 
         $maxBytes = config('uploads.max_size_kb') * 1024;
@@ -82,12 +83,12 @@ class GifFavoriteService
     {
         $provider = $this->registry->find($providerKey);
         if (! $provider || ! $provider->enabled()) {
-            throw new \InvalidArgumentException('Unknown GIF provider.');
+            throw new UserFacingException('Unknown GIF provider.');
         }
 
         $host = parse_url($url, PHP_URL_HOST);
         if (! $host || ! in_array($host, $provider->allowedHosts(), true)) {
-            throw new \InvalidArgumentException('That GIF URL is not from an allowed host.');
+            throw new UserFacingException('That GIF URL is not from an allowed host.');
         }
 
         $response = Http::get($url);
@@ -95,7 +96,7 @@ class GifFavoriteService
 
         $contents = $response->body();
         if (strlen($contents) > $maxBytes) {
-            throw new \InvalidArgumentException('That GIF is larger than the upload size limit.');
+            throw new UserFacingException('That GIF is larger than the upload size limit.');
         }
 
         return [

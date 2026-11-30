@@ -82,7 +82,12 @@ class GifFavoritesTest extends TestCase
 
     public function test_adding_a_favorite_from_a_disallowed_content_type_is_rejected(): void
     {
-        Http::fake(['example.com/*' => Http::response('<html></html>', 200, ['Content-Type' => 'text/html'])]);
+        // Fakes for SafeUrlFetcher paths match on the Host header, not the
+        // URL — the fetcher requests the resolved IP directly (DNS-rebinding
+        // pin) and carries the hostname in the Host header.
+        Http::fake(fn (ClientRequest $request) => $request->hasHeader('Host', 'example.com')
+            ? Http::response('<html></html>', 200, ['Content-Type' => 'text/html'])
+            : Http::response('', 500));
 
         $user = User::factory()->create();
 
@@ -97,7 +102,9 @@ class GifFavoritesTest extends TestCase
     public function test_adding_an_oversize_favorite_aborts(): void
     {
         Config::set('uploads.max_size_kb', 1); // 1KB cap
-        Http::fake(['example.com/*' => Http::response(str_repeat('x', 5000), 200, ['Content-Type' => 'image/gif'])]);
+        Http::fake(fn (ClientRequest $request) => $request->hasHeader('Host', 'example.com')
+            ? Http::response(str_repeat('x', 5000), 200, ['Content-Type' => 'image/gif'])
+            : Http::response('', 500));
 
         $user = User::factory()->create();
 
@@ -109,10 +116,50 @@ class GifFavoritesTest extends TestCase
         $this->assertDatabaseCount('gif_favorites', 0);
     }
 
+    public function test_a_custom_url_fetch_is_pinned_to_the_validated_ip(): void
+    {
+        Http::fake(fn (ClientRequest $request) => $request->hasHeader('Host', 'example.com')
+            ? Http::response(str_repeat('a', 10), 200, ['Content-Type' => 'image/gif'])
+            : Http::response('', 500));
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->postJson('/api/gif-favorites', [
+            'source_url' => 'https://example.com/thing.gif',
+        ]);
+
+        $response->assertCreated();
+        Http::assertSent(function (ClientRequest $request) {
+            $host = parse_url($request->url(), PHP_URL_HOST);
+
+            return filter_var(trim((string) $host, '[]'), FILTER_VALIDATE_IP) !== false
+                && $request->hasHeader('Host', 'example.com')
+                && str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/thing.gif');
+        });
+    }
+
+    public function test_an_unreachable_custom_url_returns_a_user_facing_422(): void
+    {
+        Http::fake(function () {
+            throw new \Illuminate\Http\Client\ConnectionException('cURL error 7: Failed to connect to 93.184.216.34');
+        });
+
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->postJson('/api/gif-favorites', [
+            'source_url' => 'https://example.com/thing.gif',
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJson(['message' => 'Could not fetch that URL.']);
+        $this->assertDatabaseCount('gif_favorites', 0);
+    }
+
     public function test_a_redirect_to_a_private_host_is_rejected(): void
     {
         Http::fake(function (ClientRequest $request) {
-            if (str_contains($request->url(), 'example.com')) {
+            if ($request->hasHeader('Host', 'example.com')) {
                 return Http::response('', 302, ['Location' => 'http://127.0.0.1/secret']);
             }
 

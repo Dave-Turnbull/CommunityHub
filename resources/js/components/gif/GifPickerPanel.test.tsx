@@ -208,7 +208,7 @@ describe('GifPickerPanel', () => {
     })
 
     it('surfaces a save error inline rather than via onError', async () => {
-        mockedApi.addGifFavorite.mockRejectedValue({ response: { data: { message: 'You have reached the limit of saved GIF favorites.' } } })
+        mockedApi.addGifFavorite.mockRejectedValue({ response: { status: 422, data: { message: 'You have reached the limit of saved GIF favorites.' } } })
         const onError = vi.fn()
 
         render(<GifPickerPanel onPicked={vi.fn()} onError={onError} />)
@@ -218,5 +218,21 @@ describe('GifPickerPanel', () => {
 
         expect(await screen.findByText('You have reached the limit of saved GIF favorites.')).toBeInTheDocument()
         expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('shows the generic fallback and console-errors the detail for a non-422 failure', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const serverError = { response: { status: 500, data: { message: 'Passing the "curl" request option to the stream handler is not supported.' } } }
+        mockedApi.addGifFavorite.mockRejectedValue(serverError)
+
+        render(<GifPickerPanel onPicked={vi.fn()} />)
+        await screen.findByAltText('A gif')
+
+        await userEvent.click(screen.getByLabelText('Add favorite'))
+
+        expect(await screen.findByText("Couldn't save that favorite.")).toBeInTheDocument()
+        expect(screen.queryByText(/stream handler/)).not.toBeInTheDocument()
+        expect(consoleError).toHaveBeenCalledWith(serverError)
+        consoleError.mockRestore()
     })
 })

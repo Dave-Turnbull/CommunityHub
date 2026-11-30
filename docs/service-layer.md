@@ -32,6 +32,34 @@ does not do anything. A Service is where the operation actually happens.
   `$request->user()`). "Service" means "this operation's logic and its authorization
   rule live together in one class," whatever that rule is.
 
+## User-facing errors
+
+A Service that needs to reject an operation with a sentence the user should
+read throws `App\Exceptions\UserFacingException` — the **only** exception type
+whose message may be shown to an end user. The contract has three parts:
+
+- **Services throw `UserFacingException`** with a plain-language message and no
+  internals (no URLs, class names, or library wording). Any other exception
+  escaping a Service is by definition a developer-aimed failure: it bubbles to
+  Laravel's handler, which logs the detail and returns a generic 500.
+- **Api controllers catch exactly `UserFacingException`** and return
+  `response()->json(['message' => $e->getMessage()], 422)`. Never catch a
+  broader type (`\InvalidArgumentException`, `\RuntimeException`, `\Exception`)
+  for this — libraries throw those too, and relaying their messages is how a
+  Guzzle internals message once reached the GIF picker verbatim.
+- **The frontend only trusts a 422's `message`** as display text. Any other
+  status gets a hand-written fallback sentence, with the raw error sent to
+  `console.error` for the developer — see `GifPickerPanel`'s `errorMessage()`
+  and `services/errorMessages.ts`'s `describeApiError()`.
+
+The GIF subsystem (`GifFavoriteService`, `GifCustomUrlService`,
+`GifSearchService`, `SafeUrlFetcher`) follows this today.
+`ProviderUnavailableException` (→ 503) is a narrower sibling: a dedicated type
+with user-safe messages, caught before the `UserFacingException` arm. A
+Service still using bare `abort()`/`ValidationException` for simple cases is
+fine — this convention is for domain rejections raised deep in a Service,
+where a generic exception class would be indistinguishable from a library's.
+
 ## Current services
 
 ### `TextMessageService`

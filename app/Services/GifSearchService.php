@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\UserFacingException;
 use App\Support\Gifs\GifProvider;
 use App\Support\Gifs\GifProviderRegistry;
 use App\Support\Gifs\GifRateLimitedException;
@@ -69,7 +70,7 @@ class GifSearchService
      * @return array{contents: string, mime_type: ?string} the raw bytes plus the response's content-type
      *
      * @throws ProviderUnavailableException
-     * @throws \InvalidArgumentException when the host isn't allowlisted or the response exceeds the size cap
+     * @throws UserFacingException when the host isn't allowlisted or the response exceeds the size cap
      */
     public function fetchForSend(string $providerKey, string $url, int $maxBytes): array
     {
@@ -77,7 +78,7 @@ class GifSearchService
 
         $host = parse_url($url, PHP_URL_HOST);
         if (! $host || ! in_array($host, $provider->allowedHosts(), true)) {
-            throw new \InvalidArgumentException('That GIF URL is not from an allowed host.');
+            throw new UserFacingException('That GIF URL is not from an allowed host.');
         }
 
         $response = Http::get($url);
@@ -91,7 +92,7 @@ class GifSearchService
 
         $contents = $response->body();
         if (strlen($contents) > $maxBytes) {
-            throw new \InvalidArgumentException('That GIF is larger than the upload size limit.');
+            throw new UserFacingException('That GIF is larger than the upload size limit.');
         }
 
         return [
