@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\InstanceSettingsController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\NotificationPreferenceController;
+use App\Http\Controllers\Api\PushSubscriptionController;
 use App\Http\Controllers\Api\ReactionController;
 use App\Http\Controllers\Api\ReadMarkerController;
 use App\Http\Controllers\Api\RoleController;
@@ -151,6 +152,10 @@ Route::middleware('auth')->group(function () {
     // Notification preferences
     Route::get('/notification-preferences', [NotificationPreferenceController::class, 'index']);
     Route::put('/notification-preferences', [NotificationPreferenceController::class, 'update']);
+
+    // Web push subscriptions — see docs/notifications.md's "Push delivery"
+    Route::post('/push-subscriptions',   [PushSubscriptionController::class, 'store']);
+    Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy']);
 
     // Theme preference — Settings' Appearance panel, see App\Support\Theme\ThemeTokens
     Route::get('/theme-preference', [ThemePreferenceController::class, 'show']);

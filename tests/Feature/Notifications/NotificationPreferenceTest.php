@@ -18,9 +18,9 @@ class NotificationPreferenceTest extends TestCase
         $response = $this->actingAs($user)->getJson('/api/notification-preferences');
 
         $response->assertOk();
-        $response->assertJsonFragment(['category' => 'room_invite', 'email' => true, 'in_app' => true]);
-        $response->assertJsonFragment(['category' => 'room_message', 'email' => false, 'in_app' => false]);
-        $response->assertJsonFragment(['category' => 'direct_message', 'email' => false, 'in_app' => true]);
+        $response->assertJsonFragment(['category' => 'room_invite', 'email' => true, 'in_app' => true, 'push' => false]);
+        $response->assertJsonFragment(['category' => 'room_message', 'email' => false, 'in_app' => false, 'push' => false]);
+        $response->assertJsonFragment(['category' => 'direct_message', 'email' => false, 'in_app' => true, 'push' => false]);
     }
 
     public function test_listing_reflects_a_stored_override(): void
@@ -30,6 +30,7 @@ class NotificationPreferenceTest extends TestCase
             'category' => 'room_message',
             'email'    => true,
             'in_app'   => true,
+            'push'     => true,
         ]);
 
         $response = $this->actingAs($user)->getJson('/api/notification-preferences');
@@ -39,7 +40,7 @@ class NotificationPreferenceTest extends TestCase
         // the untouched categories' defaults could coincidentally supply the same
         // values. Pull the one entry out and compare it directly instead.
         $entry = collect($response->json())->firstWhere('category', 'room_message');
-        $this->assertSame(['category' => 'room_message', 'email' => true, 'in_app' => true], $entry);
+        $this->assertSame(['category' => 'room_message', 'email' => true, 'in_app' => true, 'push' => true], $entry);
     }
 
     public function test_a_user_can_update_a_preference(): void
@@ -50,6 +51,7 @@ class NotificationPreferenceTest extends TestCase
             'category' => 'room_message',
             'email'    => true,
             'in_app'   => true,
+            'push'     => true,
         ]);
 
         $response->assertOk();
@@ -58,6 +60,24 @@ class NotificationPreferenceTest extends TestCase
             'category' => 'room_message',
             'email'    => true,
             'in_app'   => true,
+            'push'     => true,
+        ]);
+    }
+
+    public function test_a_user_can_enable_push_for_a_category(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->putJson('/api/notification-preferences', [
+            'category' => 'direct_message',
+            'email'    => false,
+            'in_app'   => true,
+            'push'     => true,
+        ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('notification_preferences', [
+            'user_id' => $user->id, 'category' => 'direct_message', 'push' => true,
         ]);
     }
 
@@ -69,6 +89,7 @@ class NotificationPreferenceTest extends TestCase
             'category' => 'direct_message',
             'email'    => false,
             'in_app'   => false,
+            'push'     => false,
         ]);
 
         $response->assertUnprocessable();
@@ -83,6 +104,7 @@ class NotificationPreferenceTest extends TestCase
             'category' => 'direct_message',
             'email'    => true,
             'in_app'   => true,
+            'push'     => false,
         ]);
 
         $response->assertOk();
@@ -96,10 +118,10 @@ class NotificationPreferenceTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->putJson('/api/notification-preferences', [
-            'category' => 'room_invite', 'email' => false, 'in_app' => true,
+            'category' => 'room_invite', 'email' => false, 'in_app' => true, 'push' => false,
         ]);
         $this->actingAs($user)->putJson('/api/notification-preferences', [
-            'category' => 'room_invite', 'email' => true, 'in_app' => true,
+            'category' => 'room_invite', 'email' => true, 'in_app' => true, 'push' => false,
         ]);
 
         $this->assertSame(1, NotificationPreference::where('user_id', $user->id)->where('category', 'room_invite')->count());
@@ -114,6 +136,7 @@ class NotificationPreferenceTest extends TestCase
             'category' => 'not-a-real-category',
             'email'    => true,
             'in_app'   => true,
+            'push'     => false,
         ]);
 
         $response->assertUnprocessable();
@@ -124,7 +147,7 @@ class NotificationPreferenceTest extends TestCase
     {
         $this->getJson('/api/notification-preferences')->assertUnauthorized();
         $this->putJson('/api/notification-preferences', [
-            'category' => 'room_invite', 'email' => true, 'in_app' => true,
+            'category' => 'room_invite', 'email' => true, 'in_app' => true, 'push' => false,
         ])->assertUnauthorized();
     }
 }

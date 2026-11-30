@@ -31,7 +31,7 @@ class NotificationPreferenceTest extends TestCase
         ]);
 
         $this->assertSame(
-            ['email' => false, 'in_app' => false],
+            ['email' => false, 'in_app' => false, 'push' => false],
             NotificationPreference::for($user->id, 'room_invite')
         );
     }

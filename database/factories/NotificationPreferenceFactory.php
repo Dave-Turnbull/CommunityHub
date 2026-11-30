@@ -15,6 +15,7 @@ class NotificationPreferenceFactory extends Factory
             'category' => 'direct_message',
             'email'    => false,
             'in_app'   => true,
+            'push'     => false,
         ];
     }
 

@@ -11,13 +11,14 @@ class NotificationPreference extends Model
 {
     use HasFactory, HasUuids;
 
-    protected $fillable = ['user_id', 'category', 'email', 'in_app'];
+    protected $fillable = ['user_id', 'category', 'email', 'in_app', 'push'];
 
     protected function casts(): array
     {
         return [
             'email'  => 'boolean',
             'in_app' => 'boolean',
+            'push'   => 'boolean',
         ];
     }
 
@@ -27,11 +28,11 @@ class NotificationPreference extends Model
      * but not implemented — see CLAUDE.md "## Planned work".
      */
     public const DEFAULTS = [
-        'room_invite'    => ['email' => true,  'in_app' => true],
-        'room_message'   => ['email' => false, 'in_app' => false],
-        'direct_message' => ['email' => false, 'in_app' => true],
-        'comment_reply'  => ['email' => false, 'in_app' => true],
-        'mention'        => ['email' => false, 'in_app' => true],
+        'room_invite'    => ['email' => true,  'in_app' => true,  'push' => false],
+        'room_message'   => ['email' => false, 'in_app' => false, 'push' => false],
+        'direct_message' => ['email' => false, 'in_app' => true,  'push' => false],
+        'comment_reply'  => ['email' => false, 'in_app' => true,  'push' => false],
+        'mention'        => ['email' => false, 'in_app' => true,  'push' => false],
     ];
 
     /**
@@ -54,7 +55,7 @@ class NotificationPreference extends Model
         $override = static::where('user_id', $userId)->where('category', $category)->first();
 
         $preference = $override
-            ? ['email' => $override->email, 'in_app' => $override->in_app]
+            ? ['email' => $override->email, 'in_app' => $override->in_app, 'push' => $override->push]
             : static::DEFAULTS[$category];
 
         if (in_array($category, static::IN_APP_LOCKED, true)) {
