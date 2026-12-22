@@ -325,13 +325,32 @@ moves), toggled independently of whichever `mainView` is showing.
 
 ### Realtime propagation
 
-Channel create/update/delete broadcast to the whole room via `room.{roomId}`, a private
-channel distinct from `channel.{id}` (per-channel presence) and `voice.channel.{id}`
-(per-channel voice roster). `routes/channels.php` gates it on `Room::hasMember`; it
-carries no roster payload, just the three CRUD events. Known gap: that gate does not
-consult `Channel::isVisibleTo()`, so a role-restricted channel's create/update/delete
-still broadcasts to every room member's sidebar store (see
-[roles-and-permissions.md](roles-and-permissions.md)'s "Channel visibility").
+Channel events reach only members who can see the channel:
+
+| Event | Unrestricted channel | Role-restricted channel |
+|---|---|---|
+| `ChannelCreated`, `ChannelUpdated` (carry the channel) | `room.{roomId}` | each viewer's `App.Models.User.{id}` |
+| `ChannelDeleted` (ids only), `ChannelsReordered` (ids and positions) | `room.{roomId}` | `room.{roomId}` |
+
+`room.{roomId}` is a private channel distinct from `channel.{id}` (per-channel presence)
+and `voice.channel.{id}` (per-channel voice roster). `routes/channels.php` gates it on
+`Room::hasMember`, so only id-only events may carry anything about a restricted channel
+there; the store ignores an id it doesn't hold.
+
+`Channel::broadcastAudience()` chooses the destination, and `Channel::viewerIds()` is
+the set-based form of `Channel::isVisibleTo()` it uses for restricted channels. Both are
+evaluated when the queued broadcast runs.
+
+When an update changes `visibility_role_ids`, `Api\ChannelController::update` compares
+the viewers before and after. Members who gain access receive `ChannelCreated`; members
+who lose it receive `ChannelDeleted`; both are addressed to their own user channel. That
+`ChannelDeleted` is sent without `->toOthers()`, because an actor who locks themselves
+out gets no removal from the HTTP response.
+
+The visibility of an already-open subscription is not revoked: a tab viewing a channel
+keeps its `channel.{id}` presence subscription until it navigates away. Changes to role
+assignments, role permissions, or deleted roles do not push sidebar updates; the next
+page load reflects them.
 
 `Api\ChannelController::store`/`update`/`destroy` each dispatch
 `ChannelCreated`/`ChannelUpdated`/`ChannelDeleted` (`app/Events/`) with `->toOthers()`.
@@ -350,12 +369,12 @@ the single chokepoint under kick/ban/leave) with just `room_id`/`user_id`; `Room
 its cascades are removed) carrying only the scalar `room_id` — never the model itself,
 since by the time a queued listener processes it the row may already be gone.
 
-Frontend: `services/echo.ts`'s `subscribeRoomChannels(roomId)` joins `room.{roomId}` and
-dispatches all three channel events into `useChannels` (`stores/index.ts`, keyed by
-`roomId`, same reducer-style shape as `useMessages`, with the same id-based dup-guard on
-`addChannel`). `ChannelSidebar` seeds `useChannels` from its `channels` prop on
-mount/room-change and calls `subscribeRoomChannels()` alongside it, then reads its
-channel list from the store instead of local component state.
+Frontend: `services/echo.ts`'s `subscribeRooms()` (every `room.{roomId}`) and
+`subscribeUserChannels()` (the viewer's `App.Models.User.{id}`) dispatch the channel
+events into `useChannels` (`stores/index.ts`, keyed by `roomId`, same reducer-style
+shape as `useMessages`, with the same id-based dup-guard on `addChannel`). `app.tsx`
+owns both subscriptions. `ChannelSidebar` seeds `useChannels` from its `channels` prop on
+mount/room-change and reads its channel list from the store.
 
 ## Extending this system
 

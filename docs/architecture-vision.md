@@ -157,10 +157,6 @@ before extending, and each a reasonable contribution:
   room's member list, custom emojis, roles, and several permission booleans to
   every channel page regardless of type — a "channel types only receive what
   they're granted" model would scope these.
-- **`ChannelCreated` ignores visibility.** Channel CRUD broadcasts go to
-  `room.{roomId}` gated only on membership, so a role-restricted channel's
-  creation still reaches every member's sidebar store (see
-  [capabilities-and-channel-types.md](capabilities-and-channel-types.md)).
 - **The two channel-type registries are hand-mirrored.** Backend
   `ChannelTypeRegistry` and frontend `REGISTRY` agree by convention; no test
   compares them, so they can drift silently.

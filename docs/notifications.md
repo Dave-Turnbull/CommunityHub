@@ -11,6 +11,10 @@ matching the naming Laravel's own `Notifiable::receivesBroadcastNotificationsOn(
 defaults to — the foundation for anything targeted at a specific user rather than a
 room/DM scope.
 
+`subscribeUserChannels()` (`services/echo.ts`, called from `app.tsx`) owns the tab's
+subscription to it and is the only thing that leaves it. Every other consumer adds its
+own listener and removes only that listener on cleanup.
+
 `Notification::notify(userId, category, data)` (`app/Models/Notification.php`) creates
 a row and broadcasts `NotificationCreated` on it in one call — this is the pattern for
 any notification-worthy event, not a bare `broadcast(new NotificationCreated(...))` at

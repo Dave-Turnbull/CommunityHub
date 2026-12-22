@@ -161,7 +161,7 @@ enforced entirely client-side and best-effort.
   deterministic, no signaling needed.
 - **Cross tab**: needs a signal to reach the other tab. Every open tab already
   subscribes to its own private `App.Models.User.{id}` channel (via
-  `subscribeNotifications()`), so `joinVoice()` also whispers a `voice-join`
+  `subscribeUserChannels()`), so `joinVoice()` also whispers a `voice-join`
   announcement there (`services/voiceCallGuard.ts`'s `announceJoin()`, backed by
   `services/echo.ts`'s `announceVoiceJoin()`/`subscribeVoiceCallGuard()`) — any other
   tab currently in a different call hears it and calls its own `leaveVoice()`.
@@ -173,8 +173,8 @@ risk tolerance already accepted for `.leaving()`'s role as a presence safety net
 
 `subscribeVoiceCallGuard()`'s cleanup removes only its own whisper listener
 (`channel.stopListeningForWhisper(...)`), never `echo.leave()` — that private channel is
-independently, permanently subscribed by `subscribeNotifications()` for the whole
-session, and leaving it out from under that subscription would break notifications.
+owned by `subscribeUserChannels()` for the whole session, and leaving it out from under
+that subscription would break channel updates and notifications.
 
 `services/webrtc.ts` and `services/voiceCallGuard.ts` deliberately do not import each
 other. `joinVoice()`/`leaveVoice()` pass `leaveVoice` itself into
