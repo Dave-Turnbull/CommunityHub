@@ -87,7 +87,7 @@ class RolePolicy
      * meaningful for a global role. Gated by the same ManageRoles + strict
      * outranking pair as manage() (ceiling-authoring is just another way of
      * changing a role's abilities, not a separate privilege — see
-     * CLAUDE.md's "Adding things" recipe and docs/roles-and-permissions.md);
+     * docs/recipes.md and docs/roles-and-permissions.md);
      * the additional "does the actor's own ceiling capacity allow this
      * specific permission" check lives in PermissionCeiling::
      * actorCeilingCapacity(), applied where the ceiling is actually written

@@ -177,8 +177,8 @@ has to be a real full-page browser navigation to Authentik's own domain.
 ## Env vars
 
 `AUTHENTIK_ENABLED`, `AUTHENTIK_CLIENT_ID`, `AUTHENTIK_CLIENT_SECRET`,
-`AUTHENTIK_BASE_URL`, `AUTHENTIK_REDIRECT_URI` (optional override) — see CLAUDE.md's
-"Env vars that matter". None of these have a working default; Authentik login simply
+`AUTHENTIK_BASE_URL`, `AUTHENTIK_REDIRECT_URI` (optional override) — see
+[deployment.md](deployment.md)'s "Env vars that matter". None of these have a working default; Authentik login simply
 404s (via the `abort_unless` calls above) until `AUTHENTIK_ENABLED=true` and the
 client id/secret/base URL are set to a real Authentik application's OAuth2 provider
 config.

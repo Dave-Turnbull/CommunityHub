@@ -5,7 +5,7 @@ files describe how the code currently works — they are not changelogs or narra
 histories of how a feature was built. The one deliberate exception is
 [architecture-vision.md](architecture-vision.md), which states design *intent* rather
 than current mechanics, and is clearly marked as such. For repo-wide orientation
-(stack, directory map, run commands, testing conventions), see `CLAUDE.md` at the
+(stack, run commands, hard rules, the short form of each convention), see `CLAUDE.md` at the
 project root.
 
 This page is the hub every doc links back to. Every file here (plus `CLAUDE.md`) starts
@@ -22,6 +22,19 @@ encode the actual dependency graph between subsystems.
 - [traps.md](traps.md) — every non-obvious gotcha already hit in this codebase,
   grouped by subsystem, so it doesn't get hit twice. `CLAUDE.md`'s own traps section
   is now just a short index into this file.
+- [conventions.md](conventions.md) — the full reasoning and mechanics behind each
+  cross-cutting rule `CLAUDE.md`'s `## Conventions` states in a line or two.
+- [directory-map.md](directory-map.md) — the annotated per-file map of the repo:
+  what each directory and notable file is for, with a pointer to its doc.
+- [recipes.md](recipes.md) — one recipe per kind of change (new model, page,
+  endpoint, realtime action, permission, capability, channel type, email,
+  notification category, voice-adjacent feature).
+- [testing.md](testing.md) — the backend and frontend suite setup, test
+  conventions, and HTTP-level verification against the live dev stack.
+- [deployment.md](deployment.md) — the dev and production compose files, the rules
+  for running behind a reverse proxy, and every environment variable.
+- [planned-work.md](planned-work.md) — **plans, not approved tasks.** Features that
+  are scoped but deliberately unbuilt, each needing an explicit go-ahead.
 - [architecture-vision.md](architecture-vision.md) — the design philosophy: base
   communication primitives (Features) composed into user-facing surfaces
   (ChannelTypes), the principles that keep that composition coherent, where the

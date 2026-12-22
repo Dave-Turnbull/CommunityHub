@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Schema;
  * and irrelevant. false = those tables are the binding cap on every role in
  * this room, snapshotted once at creation time — see
  * Room::snapshotPermissionCeiling. Never recomputed live; reapplying a
- * server role's *current* ceiling to an already-created room is explicitly
- * out of scope — see CLAUDE.md's `## Planned work`.
+ * server role's *current* ceiling to an already-created room is a separate,
+ * explicit action — see docs/roles-and-permissions.md's "Reapplying a room's
+ * ceiling".
  */
 return new class extends Migration
 {

@@ -10,8 +10,8 @@ actually view it, and what happens to it when its message is deleted.
 
 `POST /api/upload` (`App\Http\Controllers\Api\UploadController`) is the one upload
 endpoint every attachment goes through (see `services/api.ts`'s `uploadFile` —
-compressed client-side first for images, see `CLAUDE.md`'s "Images are compressed
-client-side" convention). It stores the file on the **private** `local` disk
+compressed client-side first for images, see [conventions.md](conventions.md)'s "Images are compressed
+client-side" entry). It stores the file on the **private** `local` disk
 (`storage_path('app/private')`, `config/filesystems.php`) — not the `public` disk, and
 never symlinked into `public/storage`. `Attachment::path` (hidden from JSON, an
 internal implementation detail) records where it landed; `Attachment::uploader_id`

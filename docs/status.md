@@ -221,7 +221,7 @@ is the only place status is edited.
 around `@radix-ui/react-popover`/`@radix-ui/react-dropdown-menu`, extracted so the
 Radix usage pattern (Root/Trigger/Portal/Content, `z-50 animate-fade-in` stacking) is
 written once. `EmojiPicker` and `MessageRow`'s edit/delete menu are built on these
-too, not just `UserStatusPopover` — see CLAUDE.md's directory map. Both wrappers keep
+too, not just `UserStatusPopover` — see [directory-map.md](directory-map.md). Both wrappers keep
 visual chrome (rounding, border, shadow) out of the shared component and
 caller-supplied via `className`, so no one consumer's styling opinion becomes "the"
 look for every future popover/dropdown.

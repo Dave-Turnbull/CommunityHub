@@ -107,8 +107,8 @@ registry with an interface, following the two that exist.
 
 ## Direction
 
-These are directions, not commitments — the same rule as `CLAUDE.md`'s
-`## Planned work` applies: nothing below is pre-approved, and each item needs its
+These are directions, not commitments — the same rule as
+[planned-work.md](planned-work.md) applies: nothing below is pre-approved, and each item needs its
 own explicit go-ahead before code. They are recorded so contributors know which
 way the architecture intends to grow.
 
@@ -136,13 +136,13 @@ frontend one is informal — `Content` is typed `ComponentType<any>`, the
 descriptor's `capabilities` array is informational, and nothing gates a hook to
 the capability it serves. The intended shape: a TypeScript interface for what a
 Feature's frontend module exports (its hook + component pair), and the planned
-`ChannelCapabilityContext` (see `CLAUDE.md ## Planned work`) so a Feature's hook
+`ChannelCapabilityContext` (see [planned-work.md](planned-work.md)) so a Feature's hook
 fails loudly when used in a surface that wasn't granted its capability — a
 programmer-error catcher, not a security control. This becomes the enabling
 investment as the ChannelType count grows.
 
 **Plugins consume these seams; they don't replace them.** The long-term
-runtime-installable plugin idea (see `CLAUDE.md ## Planned work` for its scope
+runtime-installable plugin idea (see [planned-work.md](planned-work.md) for its scope
 and security constraints) is not a different architecture — a plugin would
 *register* Features and ChannelTypes through exactly these registries. Every
 improvement to the Feature/ChannelType contract is groundwork for plugins; nothing

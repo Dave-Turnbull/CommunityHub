@@ -50,7 +50,7 @@ worker container: php artisan queue:work   (processes broadcast jobs)
   server — `resources/js/services/echo.ts` is the one place the frontend
   talks to it.
 
-Full directory map: [CLAUDE.md](../CLAUDE.md#directory-map).
+Full directory map: [directory-map.md](directory-map.md).
 
 ## 4. Make one change and see it live
 
@@ -77,14 +77,13 @@ docker compose exec vite npm run test         # frontend, Vitest, ~2s
 ```
 
 Every new or changed feature needs a test in the same change — see
-[CLAUDE.md](../CLAUDE.md#testing) for the conventions (what `RefreshDatabase`
+[testing.md](testing.md) for the conventions (what `RefreshDatabase`
 buys you, how broadcasts are asserted, how to mock `echo`/`api` on the
 frontend).
 
 ## 6. Next, read...
 
-- **Adding a feature?** [CLAUDE.md's "Adding things — quick
-  recipes"](../CLAUDE.md#adding-things--quick-recipes) — one recipe per kind
+- **Adding a feature?** [recipes.md](recipes.md) — one recipe per kind
   of change (new model, new realtime action, new permission-gated action,
   new channel type, ...).
 - **Something behaving strangely?** [traps.md](traps.md) — every

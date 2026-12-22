@@ -602,9 +602,8 @@ export type AppNotification =
     | (NotificationBase & { type: 'comment_reply'; data: CommentReplyNotificationData })
     | (NotificationBase & { type: 'mention'; data: MentionNotificationData })
 
-// User-level notification preference categories. Room-by-room and
-// channel-by-channel categories/overrides are planned but not implemented —
-// see CLAUDE.md "## Planned work".
+// User-level notification preference categories. Room defaults and per-channel
+// overrides layer on top of these — see docs/notifications.md's "Preference layers".
 export type NotificationCategory = 'room_invite' | 'room_message' | 'direct_message' | 'comment_reply' | 'mention'
 
 // Shared between Settings' NotificationPreferences panel and the Messages

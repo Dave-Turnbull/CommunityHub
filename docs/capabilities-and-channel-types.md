@@ -170,8 +170,8 @@ channel-scoped equivalents do — conversations have no special-cased bypass.
 `Content` and `SidebarItem` components.
 
 - `capabilities` mirrors the backend registration but is informational only today —
-  there is no JS-side `FeatureRegistry`/group-expansion port (see "Planned work" in
-  `CLAUDE.md`).
+  there is no JS-side `FeatureRegistry`/group-expansion port (see
+  [planned-work.md](planned-work.md)).
 - `isTextCapable` is hand-set per type and is what actually drives
   `useChannelFocus`/`useChat` gating.
 - `Channels/Show.tsx` and `DM/Show.tsx` both look up `channelTypeDescriptor(type).Content`

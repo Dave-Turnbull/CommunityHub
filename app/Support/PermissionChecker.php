@@ -15,8 +15,8 @@ use App\Models\User;
  * A global role's grant always applies; a room-scoped role's grant only
  * applies when checking that same room. RoomPolicy::invite/ChannelPolicy/
  * RolePolicy all route through here rather than duplicating this union
- * themselves — see the "New action that should eventually be role-gated"
- * recipe in CLAUDE.md.
+ * themselves — see the "New permission-gated action"
+ * recipe in docs/recipes.md.
  */
 final class PermissionChecker
 {
