@@ -135,7 +135,10 @@ gallery: {
 - `capabilities` hand-mirrors the backend registration (informational today —
   the backend is the enforcement boundary).
 - `isTextCapable: true` because the type grants `text.read` — this is what lets
-  `useChannelFocus`/`useChat` run on its pages.
+  `useChannelFocus`/`useMarkRead` run on its pages.
+- A Feature hook inside `Content` checks the backend's resolved capabilities, not
+  this descriptor: `useChat` throws unless the type is granted `text.read`, and
+  `useVoiceChannel` unless it is granted `voice.join`.
 - `Content` replaces the channel's entire main pane. The cheapest correct
   version is an adapter around `TextChannelContent`, exactly like the existing
   `TextChannelTypeContent` in the same file — pass a gallery-appropriate
