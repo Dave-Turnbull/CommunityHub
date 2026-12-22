@@ -347,9 +347,15 @@ who lose it receive `ChannelDeleted`; both are addressed to their own user chann
 `ChannelDeleted` is sent without `->toOthers()`, because an actor who locks themselves
 out gets no removal from the HTTP response.
 
-The visibility of an already-open subscription is not revoked: a tab viewing a channel
-keeps its `channel.{id}` presence subscription until it navigates away. Changes to role
-assignments, role permissions, or deleted roles do not push sidebar updates; the next
+A `ChannelDeleted` from either source also reaches `handleChannelRemoved()`
+(`services/roomSync.ts`), so deletion and lost access behave the same: a tab with the
+channel open visits `/rooms/{roomId}` (the first visible text channel, else `/`), which
+unmounts the page and leaves its subscriptions, and a tab in a voice call on the channel
+leaves the call whichever page it shows.
+
+This is a cooperative client-side leave. Reverb authorizes a subscription when it is
+made, so a client that ignores the event keeps an already-authorized `channel.{id}` or
+`voice.channel.{id}` subscription until it reconnects. Changes to role assignments, role permissions, or deleted roles do not push sidebar updates; the next
 page load reflects them.
 
 `Api\ChannelController::store`/`update`/`destroy` each dispatch

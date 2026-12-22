@@ -325,8 +325,9 @@ resources/
                                the shared `rooms` prop, resubscribed only when that id
                                set changes), and subscribeUserChannels() (the signed-in
                                user's own channel) — all keyed off router's 'navigate'
-                               event, not any page; also tracks the currently-open room id for
-                               services/roomSync.ts; mounts VoiceAudioHost beside <App>
+                               event, not any page; also tracks the currently-open room and
+                               channel ids for services/roomSync.ts and hands it
+                               webrtc's leaveVoice; mounts VoiceAudioHost beside <App>
                                so call playback is page-independent (see docs/voice.md)
     pages/                    one file per Inertia page (Auth — Login, Register,
                                ForgotPassword, ResetPassword, ..., Channels, DM, Rooms,
@@ -571,8 +572,9 @@ resources/
                                room/member broadcasts with no client store into a
                                partial `router.reload({ only: [...] })`, or a full
                                `router.visit('/')` when the room deleted is the one
-                               currently open; tracks the open room id for app.tsx to
-                               set), voicePresence.ts,
+                               currently open; tracks the open room and channel ids for
+                               app.tsx to set, and leaves a removed channel's page and
+                               voice call), voicePresence.ts,
                                webrtc.ts, voiceCallGuard.ts, voiceActivation.ts,
                                connectionQuality.ts (getStats()-based per-peer quality
                                polling, no signaling involved — see docs/voice.md),
