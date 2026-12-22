@@ -2,7 +2,7 @@ import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { useChannels, useMessages, useNotifications, usePresence, useTyping } from '@/stores'
 import * as cache from '@/services/messageCache'
-import { handleRoomDeleted, scheduleRoomSync } from '@/services/roomSync'
+import { handleChannelRemoved, handleRoomDeleted, scheduleRoomSync } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
 
 declare global {
@@ -185,7 +185,7 @@ export function joinVoiceChannel(scopeType: 'channel' | 'conversation', scopeId:
 /**
  * Announce that this tab just joined a voice call, over the current user's
  * own private channel (already subscribed everywhere via
- * subscribeNotifications() — no dedicated channel needed). Every other open
+ * subscribeUserChannels() — no dedicated channel needed). Every other open
  * tab for the same user hears this and can decide to leave whatever call it
  * was in — see services/voiceCallGuard.ts, which is what actually acts on
  * it. Fire-and-forget, like every other whisper in this app; never reaches
@@ -199,9 +199,8 @@ export function announceVoiceJoin(userId: string, scopeType: 'channel' | 'conver
 /**
  * Listen for another of this user's own tabs announcing a voice-call join.
  * Returns a cleanup function that removes only this listener — NOT
- * `e.leave(name)` — this channel is shared with subscribeNotifications()'s
- * own, independent, whole-session subscription to the same
- * `App.Models.User.{id}` channel; leaving it here would tear that down too
+ * `e.leave(name)` — this channel is owned by subscribeUserChannels() and
+ * shared with subscribeNotifications(); leaving it here would tear those down too
  * (the same class of bug as trap #32: two independent subscribers to one
  * channel need independent teardown, not a shared "last one out" leave).
  * See services/voiceCallGuard.ts for how this is used.
@@ -241,7 +240,10 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
         e.private(name)
             .listen('.ChannelCreated', (ev: { channel: Channel }) => store.addChannel(roomId, ev.channel))
             .listen('.ChannelUpdated', (ev: { channel: Channel }) => store.updateChannel(roomId, ev.channel))
-            .listen('.ChannelDeleted', (ev: { channel_id: string }) => store.removeChannel(roomId, ev.channel_id))
+            .listen('.ChannelDeleted', (ev: { channel_id: string }) => {
+                store.removeChannel(roomId, ev.channel_id)
+                handleChannelRemoved(roomId, ev.channel_id)
+            })
             .listen('.ChannelsReordered', (ev: { room_id: string; order: { id: string; position: number }[] }) =>
                 store.reorderChannels(ev.room_id, ev.order))
             .listen('.RoomMemberJoined', () => scheduleRoomSync(roomId))
@@ -259,18 +261,37 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
 }
 
 /**
- * Subscribe to the current user's private channel — notifications today,
- * a foundation for any future user-targeted push. Returns a cleanup function.
+ * Owns the tab's subscription to the current user's private channel, and
+ * receives the channel events addressed to individual users (role-restricted
+ * channels, visibility changes). Only this cleanup leaves the channel —
+ * every other consumer of it removes just its own listeners.
  */
-export function subscribeNotifications(userId: string): () => void {
+export function subscribeUserChannels(userId: string): () => void {
     const e = getEcho()
-    const store = useNotifications.getState()
+    const store = useChannels.getState()
     const name = `App.Models.User.${userId}`
 
-    e.private(name).listen(
-        '.NotificationCreated',
-        (ev: { notification: AppNotification }) => store.add(ev.notification)
-    )
+    e.private(name)
+        .listen('.ChannelCreated', (ev: { channel: Channel }) => store.addChannel(ev.channel.room_id, ev.channel))
+        .listen('.ChannelUpdated', (ev: { channel: Channel }) => store.updateChannel(ev.channel.room_id, ev.channel))
+        .listen('.ChannelDeleted', (ev: { room_id: string; channel_id: string }) => {
+            store.removeChannel(ev.room_id, ev.channel_id)
+            handleChannelRemoved(ev.room_id, ev.channel_id)
+        })
 
     return () => e.leave(name)
+}
+
+/**
+ * Listen for the current user's notifications on their private channel.
+ * Returns a cleanup function that removes only this listener.
+ */
+export function subscribeNotifications(userId: string): () => void {
+    const store = useNotifications.getState()
+    const listener = (ev: { notification: AppNotification }) => store.add(ev.notification)
+    const channel = getEcho().private(`App.Models.User.${userId}`)
+
+    channel.listen('.NotificationCreated', listener)
+
+    return () => channel.stopListening('.NotificationCreated', listener)
 }

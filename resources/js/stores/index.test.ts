@@ -636,6 +636,15 @@ describe('useChannels', () => {
         expect(list.map((c) => c.position)).toEqual([0, 1])
     })
 
+    it('ignores update, delete and reorder for a channel id the room list does not hold', () => {
+        useChannels.getState().setChannels('room-1', [makeChannel({ id: 'chan-1' })])
+        useChannels.getState().updateChannel('room-1', makeChannel({ id: 'hidden', name: 'staff' }))
+        useChannels.getState().removeChannel('room-1', 'hidden')
+        useChannels.getState().reorderChannels('room-1', [{ id: 'hidden', position: 0 }])
+
+        expect(useChannels.getState().channels['room-1']).toEqual([makeChannel({ id: 'chan-1' })])
+    })
+
     it('reorderChannels leaves other rooms untouched', () => {
         useChannels.getState().setChannels('room-9', [makeChannel({ id: 'other', position: 0 })])
         useChannels.getState().reorderChannels('room-1', [{ id: 'chan-1', position: 0 }])

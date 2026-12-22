@@ -4,6 +4,7 @@ import { useChannels, useMessages, useNotifications, usePresence, useTyping } fr
 const roomSync = vi.hoisted(() => ({
     scheduleRoomSync: vi.fn(),
     handleRoomDeleted: vi.fn(),
+    handleChannelRemoved: vi.fn(),
 }))
 
 vi.mock('@/services/roomSync', () => roomSync)
@@ -45,6 +46,7 @@ const channel = {
         return channel
     }),
     stopListeningForWhisper: vi.fn(),
+    stopListening: vi.fn(),
 }
 
 const echoInstance = {
@@ -256,11 +258,39 @@ describe('echo service', () => {
         expect(useNotifications.getState().notifications).toEqual([notification])
     })
 
-    it('subscribeNotifications returns a cleanup function that leaves the channel', async () => {
+    it('subscribeNotifications cleanup removes only its own listener, not the shared channel', async () => {
         const { subscribeNotifications } = await import('@/services/echo')
 
         const cleanup = subscribeNotifications('user-1')
+        const listener = listeners['.NotificationCreated']
         cleanup()
+
+        expect(channel.stopListening).toHaveBeenCalledWith('.NotificationCreated', listener)
+        expect(echoInstance.leave).not.toHaveBeenCalled()
+    })
+
+    it('subscribeUserChannels applies per-user channel events to the right room', async () => {
+        const { subscribeUserChannels } = await import('@/services/echo')
+        subscribeUserChannels('user-1')
+
+        expect(echoInstance.private).toHaveBeenCalledWith('App.Models.User.user-1')
+
+        const added = { id: 'chan-1', room_id: 'room-1', name: 'staff', position: 0 }
+        listeners['.ChannelCreated']({ channel: added })
+        expect(useChannels.getState().channels['room-1']).toEqual([added])
+
+        listeners['.ChannelUpdated']({ channel: { ...added, name: 'renamed' } })
+        expect(useChannels.getState().channels['room-1']).toEqual([{ ...added, name: 'renamed' }])
+
+        listeners['.ChannelDeleted']({ room_id: 'room-1', channel_id: 'chan-1' })
+        expect(useChannels.getState().channels['room-1']).toEqual([])
+        expect(roomSync.handleChannelRemoved).toHaveBeenCalledWith('room-1', 'chan-1')
+    })
+
+    it('subscribeUserChannels cleanup leaves the per-user channel', async () => {
+        const { subscribeUserChannels } = await import('@/services/echo')
+
+        subscribeUserChannels('user-1')()
 
         expect(echoInstance.leave).toHaveBeenCalledWith('App.Models.User.user-1')
     })
@@ -302,6 +332,7 @@ describe('echo service', () => {
         listeners['.ChannelDeleted']({ channel_id: 'chan-1' })
 
         expect(useChannels.getState().channels['room-1']).toEqual([])
+        expect(roomSync.handleChannelRemoved).toHaveBeenCalledWith('room-1', 'chan-1')
     })
 
     it('dispatches ChannelsReordered by applying the new positions', async () => {

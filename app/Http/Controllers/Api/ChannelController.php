@@ -17,6 +17,7 @@ use App\Support\Permission;
 use App\Support\PermissionChecker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -78,6 +79,8 @@ class ChannelController extends Controller
             Gate::authorize('manageVisibility', $channel);
         }
 
+        $viewersBefore = $hasVisibility ? $channel->viewerIds() : null;
+
         // Also transactional — updateVisibility()/updatePermissionOverrides()
         // can still abort partway through (422, a role that outranks the
         // actor, or a force-grant the actor doesn't hold themselves) after
@@ -106,7 +109,27 @@ class ChannelController extends Controller
 
         broadcast(new ChannelUpdated($channel))->toOthers();
 
+        if ($viewersBefore !== null) {
+            $this->broadcastVisibilityChange($channel, $viewersBefore, $channel->viewerIds());
+        }
+
         return response()->json($channel->fresh()->load(['visibilityRoles', 'permissionOverrides']));
+    }
+
+    private function broadcastVisibilityChange(Channel $channel, Collection $before, Collection $after): void
+    {
+        $gained = $after->diff($before)->values()->all();
+        $lost = $before->diff($after)->values()->all();
+
+        if ($gained) {
+            broadcast(new ChannelCreated($channel, $gained))->toOthers();
+        }
+
+        // Not toOthers(): an actor who locks themselves out gets no removal
+        // from the HTTP response.
+        if ($lost) {
+            broadcast(new ChannelDeleted($channel->id, $channel->room_id, $lost));
+        }
     }
 
     /**

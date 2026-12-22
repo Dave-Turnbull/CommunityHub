@@ -108,4 +108,45 @@ describe('roomSync', () => {
 
         expect(router.reload).not.toHaveBeenCalled()
     })
+
+    describe('handleChannelRemoved', () => {
+        const setup = async (openChannelId: string | null, callChannelId: string | null) => {
+            const roomSync = await import('@/services/roomSync')
+            const { useVoice } = await import('@/stores')
+            const leaveCall = vi.fn()
+            roomSync.setCallEnder(leaveCall)
+            roomSync.setOpenChannelId(openChannelId)
+            useVoice.setState({ scopeType: callChannelId ? 'channel' : null, scopeId: callChannelId })
+            return { ...roomSync, leaveCall }
+        }
+
+        it('navigates to the room once when the open channel is removed', async () => {
+            const { handleChannelRemoved, leaveCall } = await setup('chan-1', null)
+
+            handleChannelRemoved('room-1', 'chan-1')
+            handleChannelRemoved('room-1', 'chan-1')
+
+            expect(router.visit).toHaveBeenCalledTimes(1)
+            expect(router.visit).toHaveBeenCalledWith('/rooms/room-1')
+            expect(leaveCall).not.toHaveBeenCalled()
+        })
+
+        it('stays put when another channel is removed, leaving its call alone', async () => {
+            const { handleChannelRemoved, leaveCall } = await setup('chan-1', 'chan-1')
+
+            handleChannelRemoved('room-1', 'chan-2')
+
+            expect(router.visit).not.toHaveBeenCalled()
+            expect(leaveCall).not.toHaveBeenCalled()
+        })
+
+        it('ends a call on the removed channel even while another page is open', async () => {
+            const { handleChannelRemoved, leaveCall } = await setup(null, 'chan-2')
+
+            handleChannelRemoved('room-1', 'chan-2')
+
+            expect(leaveCall).toHaveBeenCalledTimes(1)
+            expect(router.visit).not.toHaveBeenCalled()
+        })
+    })
 })

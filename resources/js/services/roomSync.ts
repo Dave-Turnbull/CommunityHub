@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react'
+import { useVoice } from '@/stores'
 
 const DEBOUNCE_MS = 1000
 
@@ -6,6 +7,8 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let pendingOnly = new Set<string>()
 let pendingVisit = false
 let currentRoomId: string | null = null
+let currentChannelId: string | null = null
+let endCall: (() => void) | null = null
 
 function flush() {
     timer = null
@@ -36,6 +39,29 @@ export function setOpenRoomId(roomId: string | null): void {
 
 export function getOpenRoomId(): string | null {
     return currentRoomId
+}
+
+export function setOpenChannelId(channelId: string | null): void {
+    currentChannelId = channelId
+}
+
+/** Injected by app.tsx: importing services/webrtc.ts here would be circular. */
+export function setCallEnder(leaveCall: () => void): void {
+    endCall = leaveCall
+}
+
+/**
+ * A channel this user can no longer reach, deleted or hidden from them. Ends a
+ * call on it, and leaves its page if it is open — unmounting is what releases
+ * the page's channel subscriptions. `/rooms/{room}` picks the destination.
+ */
+export function handleChannelRemoved(roomId: string, channelId: string): void {
+    const voice = useVoice.getState()
+    if (voice.scopeType === 'channel' && voice.scopeId === channelId) endCall?.()
+
+    if (channelId !== currentChannelId) return
+    currentChannelId = null
+    router.visit(`/rooms/${roomId}`)
 }
 
 /**

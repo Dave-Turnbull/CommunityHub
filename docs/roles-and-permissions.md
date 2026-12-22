@@ -614,6 +614,11 @@ are unaffected until someone deliberately restricts one).
   straight through `/api/channels/{channel}/messages`, bypassing everything else on
   this list (a real gap this milestone closed; see
   `tests/Feature/Messages/MessageVisibilityTest.php`).
+- Live sidebar updates respect the same rule: channel events carrying a restricted
+  channel go only to its viewers, and a change to the visibility list adds or removes
+  the channel for the affected members (see
+  [capabilities-and-channel-types.md](capabilities-and-channel-types.md)'s "Realtime
+  propagation").
 - Two permissions, deliberately separate: `SeeAllChannels` (bypass when *viewing*) and
   `ManageChannelVisibility` (required to *set* the list) — kept apart from
   `ManageChannels` so "who can restrict a channel" is delegable independently of full
