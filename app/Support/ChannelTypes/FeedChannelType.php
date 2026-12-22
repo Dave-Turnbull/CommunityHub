@@ -17,7 +17,7 @@ class FeedChannelType implements ChannelType
     public function key(): string { return 'feed'; }
     public function label(): string { return 'Feed'; }
     public function icon(): string { return '📰'; }
-    public function order(): int { return 5; }
+    public function order(): int { return 4; }
     public function capabilities(): array { return ['text.all', 'vote.all']; }
 
     public function defaultSettings(): array
@@ -31,5 +31,5 @@ class FeedChannelType implements ChannelType
     }
 
     public function category(): string { return 'forum'; }
-    public function description(): string { return 'A social-media-style feed of posts with votes and flat replies.'; }
+    public function description(): string { return 'A social-media-style feed of short posts with comments and voting.'; }
 }

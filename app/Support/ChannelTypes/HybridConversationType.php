@@ -19,7 +19,7 @@ class HybridConversationType implements ChannelType
     public function key(): string { return 'conversation'; }
     public function label(): string { return 'Conversations'; }
     public function icon(): string { return '💬'; }
-    public function order(): int { return 3; }
+    public function order(): int { return 6; }
     public function capabilities(): array { return ['text.all', 'voice.all']; }
     public function defaultSettings(): array { return []; }
 
