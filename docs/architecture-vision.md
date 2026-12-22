@@ -133,12 +133,12 @@ loaded relations — the discipline every public surface must keep.
 
 **A real frontend Feature contract.** The backend composition story is solid; the
 frontend one is informal — `Content` is typed `ComponentType<any>`, the
-descriptor's `capabilities` array is informational, and nothing gates a hook to
-the capability it serves. The intended shape: a TypeScript interface for what a
-Feature's frontend module exports (its hook + component pair), and the planned
-`ChannelCapabilityContext` (see [planned-work.md](planned-work.md)) so a Feature's hook
-fails loudly when used in a surface that wasn't granted its capability — a
-programmer-error catcher, not a security control. This becomes the enabling
+descriptor's `capabilities` array is informational. A Feature's hook does fail loudly
+when used in a surface that wasn't granted its capability (the capability context, see
+[capabilities-and-channel-types.md](capabilities-and-channel-types.md)) — a
+programmer-error catcher, not a security control. The intended further shape: a
+TypeScript interface for what a Feature's frontend module exports (its hook +
+component pair). This becomes the enabling
 investment as the ChannelType count grows.
 
 **Plugins consume these seams; they don't replace them.** The long-term

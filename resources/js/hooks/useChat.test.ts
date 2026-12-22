@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import type { ReactNode } from 'react'
 import { renderHook, waitFor, act } from '@testing-library/react'
+import { ChannelCapabilityProvider } from '@/hooks/useRequireCapability'
 import { useChat } from '@/hooks/useChat'
 import { useMessages } from '@/stores'
 import * as api from '@/services/api'
@@ -40,6 +43,9 @@ const page = (
     newer_cursor: null,
     ...overrides,
 })
+
+const granting = (capabilities: string[]) =>
+    ({ children }: { children: ReactNode }) => createElement(ChannelCapabilityProvider, { capabilities, children })
 
 describe('useChat', () => {
     beforeEach(() => {
@@ -271,5 +277,38 @@ describe('useChat', () => {
 
         expect(api.fetchConversationMessages).toHaveBeenCalledWith('conv-1', { before: '1' })
         expect(api.fetchChannelMessages).not.toHaveBeenCalled()
+    })
+})
+
+describe('useChat capability gating', () => {
+    const options = { scopeId: 'chan-1', scopeType: 'channel' as const, initial: page([]) }
+
+    beforeEach(() => {
+        useMessages.setState({ messages: {}, windows: {}, typing: {} })
+        setMessageCacheDriver(createMemoryDriver())
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+        vi.restoreAllMocks()
+        vi.clearAllMocks()
+    })
+
+    it('runs where text.read is granted', () => {
+        expect(() => renderHook(() => useChat(options), { wrapper: granting(['text.read']) })).not.toThrow()
+        expect(echo.subscribe).toHaveBeenCalledWith('chan-1', 'channel')
+    })
+
+    it('throws where text.read is not granted', () => {
+        expect(() => renderHook(() => useChat(options), { wrapper: granting(['voice.join']) })).toThrow(
+            'useChat() requires the "text.read" capability',
+        )
+        expect(echo.subscribe).not.toHaveBeenCalled()
+    })
+
+    it('requires nothing when disabled', () => {
+        expect(() =>
+            renderHook(() => useChat({ ...options, enabled: false }), { wrapper: granting([]) }),
+        ).not.toThrow()
     })
 })

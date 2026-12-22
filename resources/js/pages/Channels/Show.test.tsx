@@ -5,6 +5,7 @@ import { forwardRef } from 'react'
 import type { ReactNode } from 'react'
 import ChannelShow from '@/pages/Channels/Show'
 import { useUI } from '@/stores'
+import { useRequireCapability } from '@/hooks/useRequireCapability'
 import type { Channel, ChannelPageProps, Room, User } from '@/types'
 
 vi.mock('@inertiajs/react', () => ({
@@ -44,7 +45,11 @@ vi.mock('@/services/channelTypes', () => ({
     channelTypeDescriptor: () => ({
         key: 'text', label: 'Message & Reply', icon: () => <span data-testid="channel-type-icon" />,
         order: 0, category: 'chat', description: '',
-        isTextCapable: true, Content: () => <div data-testid="channel-content" />,
+        isTextCapable: true,
+        Content: () => {
+            useRequireCapability('text.read', 'useTestContent')
+            return <div data-testid="channel-content" />
+        },
     }),
     isTextCapableChannelType: () => true,
     orderedTypesIn: (types: string[]) => [...new Set(types)],
@@ -86,6 +91,7 @@ function baseProps(): ChannelPageProps {
         flash: {},
         room,
         channel,
+        capabilities: ['text.read'],
         members: [],
         custom_emojis: [],
         messages: null,
@@ -183,5 +189,17 @@ describe('Channels/Show — notification bell', () => {
 
         await user.click(screen.getByTitle('Channel settings'))
         expect(screen.queryByTestId('channel-notification-preferences-panel')).not.toBeInTheDocument()
+    })
+})
+
+describe('Channels/Show — capability provider', () => {
+    it('grants Content the capabilities from the page props', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        expect(() => render(<ChannelShow {...baseProps()} capabilities={['voice.join']} />)).toThrow(
+            'useTestContent() requires the "text.read" capability',
+        )
+
+        vi.restoreAllMocks()
     })
 })

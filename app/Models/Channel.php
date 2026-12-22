@@ -80,6 +80,12 @@ class Channel extends Model
      * silently gets a message endpoint just because nobody thought to add a
      * guard for it — see MessageController/ChannelController.
      */
+    /** @return string[] */
+    public function grantedCapabilities(): array
+    {
+        return ChannelTypeRegistry::capabilitiesFor($this->type);
+    }
+
     public function hasCapability(string $capability): bool
     {
         return ChannelTypeRegistry::hasCapability($this->type, $capability);

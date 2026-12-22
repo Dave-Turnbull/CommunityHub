@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useMessages } from '@/stores'
+import { useRequireCapability } from '@/hooks/useRequireCapability'
 import { subscribe } from '@/services/echo'
 import { fetchChannelMessages, fetchComments, fetchConversationMessages } from '@/services/api'
 import * as cache from '@/services/messageCache'
@@ -40,6 +41,8 @@ const PAGE_SIZE = 50
  * jump-to-present affordance. See docs/messages-and-pagination.md.
  */
 export function useChat({ scopeId, scopeType, initial, enabled = true, broadcastScope }: Options) {
+    useRequireCapability(enabled ? 'text.read' : null, 'useChat')
+
     const messages     = useMessages((s) => s.messages[scopeId] ?? EMPTY_MESSAGES)
     const windowState  = useMessages((s) => s.windows[scopeId])
     const setWindow    = useMessages((s) => s.setWindow)

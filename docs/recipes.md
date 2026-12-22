@@ -91,7 +91,9 @@ existing path to reuse instead of building a parallel one.
   a permission with no enforcement site is a real trap, same shape as trap #24). On the
   frontend, build the Feature's own component (own hook or state, own UI) the way
   `TextChannelContent`/`VoiceChannelPanel` are built, then reference it from whichever
-  `ChannelType`'s `Content` wants it. Both of the above are the code-level
+  `ChannelType`'s `Content` wants it. The Feature's entry-point hook calls
+  `useRequireCapability('feature.suffix', 'useThing')` (`hooks/useRequireCapability.tsx`),
+  so using it in a type that isn't granted the capability throws. Both of the above are the code-level
   extensibility mechanism available today — see [planned-work.md](planned-work.md) for the larger,
   not-yet-built runtime-installable plugin version of this same idea, and don't start
   building that without an explicit go-ahead.

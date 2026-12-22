@@ -169,11 +169,11 @@ channel-scoped equivalents do — conversations have no special-cased bypass.
 `key/label/icon/order/category/description/capabilities/isTextCapable`, plus optional
 `Content` and `SidebarItem` components.
 
-- `capabilities` mirrors the backend registration but is informational only today —
-  there is no JS-side `FeatureRegistry`/group-expansion port (see
-  [planned-work.md](planned-work.md)).
-- `isTextCapable` is hand-set per type and is what actually drives
-  `useChannelFocus`/`useChat` gating.
+- `capabilities` mirrors the backend registration but is informational only —
+  there is no JS-side `FeatureRegistry`/group-expansion port. Hook gating reads the
+  backend's resolved list instead (see "Capability context" below).
+- `isTextCapable` is hand-set per type and is what decides whether `Channels/Show`
+  runs `useChannelFocus`/`useMarkRead` and offers the notification button.
 - `Channels/Show.tsx` and `DM/Show.tsx` both look up `channelTypeDescriptor(type).Content`
   to render a type's *entire* main-pane content. There is no default/fallback UI — a
   type with no `Content` renders an explicit "this channel type has no features enabled"
@@ -200,12 +200,35 @@ directly), so any registered type can drop it in without the page needing to kno
 there. `text`/`announcement` wrap it in a small `TextChannelTypeContent` adapter;
 `HybridConversationContent` reuses it directly alongside `VoiceBar`.
 
+### Capability context
+
+`Web\ChannelController::show` and `Web\ConversationController::show` send a
+`capabilities` page prop: the entity's resolved atomic keys, from
+`Channel::grantedCapabilities()` / `Conversation::grantedCapabilities()` (empty for an
+unregistered type). It is a page prop rather than a `Channel` attribute so that
+replacing the page's channel from an API response cannot drop it. `Channels/Show` and
+`DM/Show` wrap the type's `Content` in `ChannelCapabilityProvider`
+(`hooks/useRequireCapability.tsx`), and a Feature's entry-point hook calls
+`useRequireCapability(capability, hookName)`, which throws during render — naming the
+hook, the missing capability and the granted list — when the capability isn't there.
+
+| Hook | Requires |
+|---|---|
+| `useChat` | `text.read` (nothing when called with `enabled: false`) |
+| `useVoiceChannel` | `voice.join` |
+
+With no provider above it, the check is a no-op: `VoiceChannelSidebarItem` calls
+`useVoiceChannel` from the sidebar, outside any one channel's content. Hooks the page
+itself calls (`useChannelFocus`, `useMarkRead`) sit above the provider and are not
+gated. Voting has no hook, so nothing on the frontend checks `vote.cast`.
+
 ### What frontend capability-checking can't do
 
-The backend is the only real enforcement boundary. There is no frontend equivalent of
-`FeatureRegistry` that gates which hooks a `Content` component is allowed to call —
-React's Rules of Hooks means a component cannot be handed a dynamic subset of hooks to
-call conditionally. Every capability that exposes *data* must be enforced on the
+The backend is the only real enforcement boundary. The capability context catches a
+programmer's mistake — a Feature's hook used by a type that isn't granted it — and is
+not a security control: it neither withholds data nor stops a request. It also cannot
+hand a `Content` component a dynamic subset of hooks to call, since React's Rules of
+Hooks forbid calling them conditionally. Every capability that exposes *data* must be enforced on the
 specific endpoint/query returning that data. `Web\ChannelController::show` currently
 sends the room's member list, custom emojis, roles, and several `can_*` permission
 booleans to every channel page regardless of type — a known gap relative to a

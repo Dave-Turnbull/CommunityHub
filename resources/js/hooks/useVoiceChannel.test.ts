@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import type { ReactNode } from 'react'
 import { renderHook, act } from '@testing-library/react'
+import { ChannelCapabilityProvider } from '@/hooks/useRequireCapability'
 import { useVoiceChannel } from '@/hooks/useVoiceChannel'
 import { useVoice, useVoiceRoster, useSpeaking, useConnectionQuality, useMicSensitivity } from '@/stores'
 import * as api from '@/services/api'
@@ -28,6 +31,9 @@ vi.mock('@/services/voicePresence', () => ({
 const currentUser: User = {
     id: 'user-1', username: 'alice', display_name: 'Alice', avatar_url: null, status: 'online',
 }
+
+const granting = (capabilities: string[]) =>
+    ({ children }: { children: ReactNode }) => createElement(ChannelCapabilityProvider, { capabilities, children })
 
 describe('useVoiceChannel', () => {
     beforeEach(() => {
@@ -201,5 +207,30 @@ describe('useVoiceChannel', () => {
         unmount()
 
         expect(webrtc.leaveVoice).not.toHaveBeenCalled()
+    })
+})
+
+describe('useVoiceChannel capability gating', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+        vi.clearAllMocks()
+    })
+
+    it('runs where voice.join is granted', () => {
+        expect(() =>
+            renderHook(() => useVoiceChannel('channel', 'chan-1', currentUser, 'auto'), {
+                wrapper: granting(['voice.join']),
+            }),
+        ).not.toThrow()
+    })
+
+    it('throws where voice.join is not granted', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        expect(() =>
+            renderHook(() => useVoiceChannel('channel', 'chan-1', currentUser, 'auto'), {
+                wrapper: granting(['text.read']),
+            }),
+        ).toThrow('useVoiceChannel() requires the "voice.join" capability')
     })
 })

@@ -552,7 +552,9 @@ resources/
                                useChannelFocus (see docs/notifications.md), useMarkRead
                                (best-effort mark-read while a page is open — see docs/
                                unread-counts.md),
-                               useVoiceChannel (see docs/voice.md)
+                               useVoiceChannel (see docs/voice.md), useRequireCapability
+                               (ChannelCapabilityProvider + the check Feature hooks call —
+                               see docs/capabilities-and-channel-types.md)
     services/                 api.ts (axios — the only place a component may call axios
                                directly), channelTypes.tsx (frontend channel-type
                                registry; its `icon` field is a lucide-react icon
