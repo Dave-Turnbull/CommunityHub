@@ -558,6 +558,8 @@ resources/
                                registry; its `icon` field is a lucide-react icon
                                component, not a string — see docs/
                                capabilities-and-channel-types.md),
+                               channelTypes.backend.json (generated snapshot
+                               of the backend registry — see docs/testing.md),
                                echo.ts (Reverb subscriptions; `typing` whisper via
                                `sendTyping`/`subscribe`'s listener; `subscribeRooms()`
                                is the one app-level subscription per room.{id} for

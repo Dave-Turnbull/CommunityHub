@@ -51,6 +51,19 @@ config separate from test config). Tests are co-located as `*.test.ts` /
   stub observes nothing on purpose — a test that wants to prove paging happens
   should call the load handler rather than fake an intersection.
 
+### Channel-type registry parity
+
+The backend `ChannelTypeRegistry` and the frontend `REGISTRY` must declare the
+same types with the same `label`, `order`, `category`, `description` and
+`capabilities`. `tests/Feature/Channels/ChannelTypeSnapshotTest.php` checks that
+`resources/js/services/channelTypes.backend.json` matches the backend, and
+`resources/js/services/channelTypes.parity.test.ts` compares that file with
+`REGISTRY`. The snapshot is generated, never hand-edited:
+
+```bash
+docker compose exec -e UPDATE_SNAPSHOTS=1 app php artisan test --filter=ChannelTypeSnapshotTest
+```
+
 **Manual/live verification (browser-driven changes, "verify this works").** No
 `chromium-cli`/Playwright/other browser-automation tool is set up in this repo or its
 sandbox — don't spend a turn checking for one each session, it isn't there. Go straight

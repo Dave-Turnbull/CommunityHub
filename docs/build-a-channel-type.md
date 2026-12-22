@@ -37,7 +37,7 @@ class GalleryChannelType implements ChannelType
     public function key(): string { return 'gallery'; }
     public function label(): string { return 'Gallery Channels'; }
     public function icon(): string { return '🖼'; }
-    public function order(): int { return 4; }
+    public function order(): int { return 7; }
     public function capabilities(): array { return ['text.read', 'text.send_images']; }
     public function defaultSettings(): array { return []; }
     public function category(): string { return 'standard'; }
@@ -119,7 +119,7 @@ gallery: {
     key: 'gallery',
     label: 'Gallery Channels',
     icon: Image,
-    order: 4,
+    order: 7,
     category: 'standard',
     description: 'Share and browse images.',
     capabilities: ['text.read', 'text.send_images'],
@@ -150,6 +150,19 @@ gallery: {
 
 `KNOWN_CHANNEL_TYPES` (the create-channel modal's type picker) picks the new
 entry up automatically, ordered by `order`. Nothing else to wire.
+
+The entry mirrors the backend class: `label`, `order`, `category`,
+`description` and `capabilities` must be identical on both sides (`icon` is the
+one independent field). Parity is tested through a committed snapshot of the
+backend registry, `resources/js/services/channelTypes.backend.json`. Regenerate
+it after any backend change to a channel type, and commit it:
+
+```bash
+docker compose exec -e UPDATE_SNAPSHOTS=1 app php artisan test --filter=ChannelTypeSnapshotTest
+```
+
+`ChannelTypeSnapshotTest` fails while the snapshot is stale, and
+`channelTypes.parity.test.ts` fails while `REGISTRY` disagrees with it.
 
 ## 4. Frontend: the Vitest test
 
