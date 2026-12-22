@@ -3,8 +3,8 @@
 namespace App\Events;
 
 use App\Models\Channel;
+use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -13,11 +13,17 @@ class ChannelCreated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public function __construct(public Channel $channel) {}
+    /** @param array<int, string>|null $userIds Only these users; null for everyone who can see the channel. */
+    public function __construct(
+        public Channel $channel,
+        public ?array $userIds = null,
+    ) {}
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel("room.{$this->channel->room_id}")];
+        return $this->userIds === null
+            ? $this->channel->broadcastAudience()
+            : User::privateChannels($this->userIds);
     }
 
     public function broadcastAs(): string { return 'ChannelCreated'; }

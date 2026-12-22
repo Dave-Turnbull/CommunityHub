@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Support\ChannelTypes\ChannelTypeRegistry;
 use App\Support\Permission;
 use App\Support\PermissionChecker;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Channel extends Model
 {
@@ -69,6 +71,47 @@ class Channel extends Model
             ->whereIn('id', $roleIds)
             ->whereHas('assignments', fn ($q) => $q->where('user_id', $user->id))
             ->exists();
+    }
+
+    /**
+     * Every room member isVisibleTo() accepts, resolved in one query.
+     *
+     * @return Collection<int, string>
+     */
+    public function viewerIds(): Collection
+    {
+        $members = RoomMember::where('room_id', $this->room_id);
+        $roleIds = $this->visibilityRoles()->pluck('roles.id');
+
+        if ($roleIds->isNotEmpty()) {
+            $members->whereIn('user_id', RoleAssignment::query()
+                ->select('user_id')
+                ->whereHas('role', fn ($role) => $role
+                    ->whereIn('id', $roleIds)
+                    ->orWhere(fn ($bypass) => $bypass
+                        ->where(fn ($scope) => $scope->whereNull('room_id')->orWhere('room_id', $this->room_id))
+                        ->whereHas('rolePermissions', fn ($q) => $q->whereIn('permission', [
+                            Permission::Administrator->value,
+                            Permission::SeeAllChannels->value,
+                        ])))));
+        }
+
+        return $members->pluck('user_id');
+    }
+
+    /**
+     * Where an event carrying this channel's data is broadcast: the room
+     * channel while unrestricted, otherwise each viewer's own channel.
+     *
+     * @return array<int, PrivateChannel>
+     */
+    public function broadcastAudience(): array
+    {
+        if (! $this->visibilityRoles()->exists()) {
+            return [new PrivateChannel("room.{$this->room_id}")];
+        }
+
+        return User::privateChannels($this->viewerIds());
     }
 
     /**

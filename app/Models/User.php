@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Mail\PasswordResetMail;
 use Illuminate\Auth\MustVerifyEmail;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -102,4 +103,13 @@ class User extends Authenticatable implements MustVerifyEmailContract
      */
     public function appNotifications(): HasMany { return $this->hasMany(Notification::class); }
     public function notificationPreferences(): HasMany { return $this->hasMany(NotificationPreference::class); }
+
+    /** @return array<int, PrivateChannel> */
+    public static function privateChannels(iterable $userIds): array
+    {
+        return collect($userIds)
+            ->map(fn (string $id) => new PrivateChannel("App.Models.User.{$id}"))
+            ->values()
+            ->all();
+    }
 }
