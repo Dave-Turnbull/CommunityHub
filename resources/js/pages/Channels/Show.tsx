@@ -16,6 +16,7 @@ import { SidebarToggleButton } from '@/components/layout/SidebarToggleButton'
 import { useChannelFocus } from '@/hooks/useChannelFocus'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
 import { useMarkRead } from '@/hooks/useMarkRead'
+import { ChannelCapabilityProvider } from '@/hooks/useRequireCapability'
 import { useChannels, useUI } from '@/stores'
 import { channelTypeDescriptor, isTextCapableChannelType } from '@/services/channelTypes'
 import type { ChannelPageProps, MainView } from '@/types'
@@ -26,7 +27,7 @@ const VIEW_ICONS: Partial<Record<MainView['type'], LucideIcon>> = {
 const VIEW_LABELS = { 'create-channel': 'Create channel', invite: 'Invite people', 'room-settings': 'Room settings' }
 
 export default function ChannelShow({
-    auth, rooms, room, channel: initialChannel, members, messages: initial, highlight_message_id, creatable_channel_types,
+    auth, rooms, room, channel: initialChannel, capabilities, members, messages: initial, highlight_message_id, creatable_channel_types,
     can_manage_roles, can_manage_channels, can_manage_channel_visibility, can_manage_members, can_ban_members, can_manage_room, can_delete_room,
     can_manage_notification_defaults,
     can_reapply_ceiling,
@@ -256,17 +257,19 @@ export default function ChannelShow({
 
                 {mainView.type === 'channel' && (
                     Content ? (
-                        <Content
-                            channel={channel}
-                            currentUser={auth.user}
-                            initialMessages={initial}
-                            initialHighlightMessageId={highlight_message_id}
-                            memberNames={memberNames}
-                            selfUsername={auth.user.username}
-                            mentionables={mentionables}
-                            customEmojiMap={customEmojiMap}
-                            customEmojis={custom_emojis}
-                        />
+                        <ChannelCapabilityProvider capabilities={capabilities}>
+                            <Content
+                                channel={channel}
+                                currentUser={auth.user}
+                                initialMessages={initial}
+                                initialHighlightMessageId={highlight_message_id}
+                                memberNames={memberNames}
+                                selfUsername={auth.user.username}
+                                mentionables={mentionables}
+                                customEmojiMap={customEmojiMap}
+                                customEmojis={custom_emojis}
+                            />
+                        </ChannelCapabilityProvider>
                     ) : (
                         <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
                             This channel type has no features enabled.

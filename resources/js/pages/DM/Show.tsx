@@ -9,11 +9,12 @@ import { SidebarToggleButton } from '@/components/layout/SidebarToggleButton'
 import { Avatar } from '@/components/ui/Avatar'
 import { useLayoutBreakpoints } from '@/hooks/useBreakpoint'
 import { useMarkRead } from '@/hooks/useMarkRead'
+import { ChannelCapabilityProvider } from '@/hooks/useRequireCapability'
 import { channelTypeDescriptor } from '@/services/channelTypes'
 import type { DMPageProps } from '@/types'
 
 export default function DMShow({
-    auth, rooms, conversations, conversation, messages: initial, highlight_message_id, recentCustomStatuses,
+    auth, rooms, conversations, conversation, capabilities, messages: initial, highlight_message_id, recentCustomStatuses,
 }: DMPageProps) {
     const [addingPeople, setAddingPeople] = useState(false)
     const { leftSidebarInline } = useLayoutBreakpoints()
@@ -92,15 +93,17 @@ export default function DMShow({
                 )}
 
                 {Content && (
-                    <Content
-                        conversation={conversation}
-                        currentUser={auth.user}
-                        initialMessages={initial}
-                        initialHighlightMessageId={highlight_message_id}
-                        memberNames={memberNames}
-                        selfUsername={auth.user.username}
-                        mentionables={mentionables}
-                    />
+                    <ChannelCapabilityProvider capabilities={capabilities}>
+                        <Content
+                            conversation={conversation}
+                            currentUser={auth.user}
+                            initialMessages={initial}
+                            initialHighlightMessageId={highlight_message_id}
+                            memberNames={memberNames}
+                            selfUsername={auth.user.username}
+                            mentionables={mentionables}
+                        />
+                    </ChannelCapabilityProvider>
                 )}
             </AppShell>
         </>
