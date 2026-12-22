@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { createInertiaApp, router } from '@inertiajs/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { VoiceAudioHost } from '@/components/voice/VoiceAudioHost'
-import { subscribePresence, subscribeRooms } from '@/services/echo'
+import { subscribePresence, subscribeRooms, subscribeUserChannels } from '@/services/echo'
 import { fetchThemePreference } from '@/services/api'
 import { setOpenRoomId } from '@/services/roomSync'
 import { applyThemeValues, DEFAULT_PRESET, resolveThemeValues } from '@/services/theme'
@@ -38,6 +38,16 @@ function syncPresence(userId: string | null) {
     stopPresence?.()
     presenceUserId = userId
     stopPresence = userId ? subscribePresence() : null
+}
+
+let stopUserChannels: (() => void) | null = null
+let userChannelsUserId: string | null = null
+
+function syncUserChannels(userId: string | null) {
+    if (userId === userChannelsUserId) return
+    stopUserChannels?.()
+    userChannelsUserId = userId
+    stopUserChannels = userId ? subscribeUserChannels(userId) : null
 }
 
 // Same dedupe-by-userId shape as syncPresence — fetches the signed-in user's
@@ -94,6 +104,7 @@ router.on('navigate', (event) => {
     const props = event.detail.page.props as unknown as SharedProps
     const userId = props.auth.user?.id ?? null
     syncPresence(userId)
+    syncUserChannels(userId)
     syncTheme(userId)
     syncRooms(props.rooms, userId)
     syncOpenRoom(event.detail.page.props as unknown as Record<string, unknown>)
@@ -115,6 +126,7 @@ createInertiaApp({
         const initialProps = props.initialPage.props as unknown as SharedProps
         const userId = initialProps.auth.user?.id ?? null
         syncPresence(userId)
+        syncUserChannels(userId)
         syncTheme(userId)
         syncRooms(initialProps.rooms, userId)
         syncOpenRoom(props.initialPage.props as unknown as Record<string, unknown>)

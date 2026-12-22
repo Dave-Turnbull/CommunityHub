@@ -16,7 +16,8 @@ import { DEFAULT_PRESET } from '@/services/theme'
 // the Inertia page's `room.channels` prop on every page load (always fresh
 // at that moment), then kept live by ChannelCreated/ChannelUpdated/
 // ChannelDeleted/ChannelsReordered broadcasts on the room.{roomId} private
-// channel — see services/echo.ts's subscribeRooms(). The creating/editing/
+// channel (restricted channels: each viewer's App.Models.User.{id} channel)
+// — see services/echo.ts's subscribeRooms()/subscribeUserChannels(). The creating/editing/
 // deleting/reordering user's own tab updates this store directly from the
 // HTTP response (the broadcast uses ->toOthers(), same convention as
 // useMessages). Every add/update/reorder keeps the list sorted by
