@@ -216,7 +216,7 @@ function FeedChannelTypeContent({
     )
 }
 
-const REGISTRY: Record<string, ChannelTypeDescriptor> = {
+export const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     announcement: {
         key: 'announcement',
         label: 'Announcements',

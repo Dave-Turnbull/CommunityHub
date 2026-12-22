@@ -1,0 +1,68 @@
+{
+    "announcement": {
+        "label": "Announcements",
+        "order": 0,
+        "category": "mod",
+        "description": "Post updates that only moderators can send.",
+        "capabilities": [
+            "text.all"
+        ]
+    },
+    "conversation": {
+        "label": "Conversations",
+        "order": 6,
+        "category": "standard",
+        "description": "A direct or group conversation.",
+        "capabilities": [
+            "text.all",
+            "voice.all"
+        ]
+    },
+    "feed": {
+        "label": "Feed",
+        "order": 4,
+        "category": "forum",
+        "description": "A social-media-style feed of short posts with comments and voting.",
+        "capabilities": [
+            "text.all",
+            "vote.all"
+        ]
+    },
+    "forum": {
+        "label": "Forums",
+        "order": 3,
+        "category": "forum",
+        "description": "Threaded posts with comments and voting.",
+        "capabilities": [
+            "text.all",
+            "vote.all"
+        ]
+    },
+    "message_and_comment": {
+        "label": "Message & Comment",
+        "order": 5,
+        "category": "chat",
+        "description": "A normal chat where every message can also collect comments.",
+        "capabilities": [
+            "text.all"
+        ]
+    },
+    "text": {
+        "label": "Message & Reply",
+        "order": 1,
+        "category": "chat",
+        "description": "Send messages, images, and files.",
+        "capabilities": [
+            "text.all"
+        ]
+    },
+    "voice": {
+        "label": "Voice Channels",
+        "order": 2,
+        "category": "standard",
+        "description": "Talk with voice in real time.",
+        "capabilities": [
+            "voice.all"
+        ]
+    }
+}
