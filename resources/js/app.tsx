@@ -6,10 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { VoiceAudioHost } from '@/components/voice/VoiceAudioHost'
 import { subscribePresence, subscribeRooms, subscribeUserChannels } from '@/services/echo'
 import { fetchThemePreference } from '@/services/api'
-import { setOpenRoomId } from '@/services/roomSync'
+import { setCallEnder, setOpenChannelId, setOpenRoomId } from '@/services/roomSync'
+import { leaveVoice } from '@/services/webrtc'
 import { applyThemeValues, DEFAULT_PRESET, resolveThemeValues } from '@/services/theme'
 import { useTheme } from '@/stores'
-import type { Room, SharedProps } from '@/types'
+import type { Channel, Room, SharedProps } from '@/types'
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -98,7 +99,10 @@ function syncRooms(rooms: Room[], userId: string | null) {
 function syncOpenRoom(props: Record<string, unknown>) {
     const room = props.room as Room | undefined
     setOpenRoomId(room?.id ?? null)
+    setOpenChannelId((props.channel as Channel | undefined)?.id ?? null)
 }
+
+setCallEnder(leaveVoice)
 
 router.on('navigate', (event) => {
     const props = event.detail.page.props as unknown as SharedProps

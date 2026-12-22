@@ -4,6 +4,7 @@ import { useChannels, useMessages, useNotifications, usePresence, useTyping } fr
 const roomSync = vi.hoisted(() => ({
     scheduleRoomSync: vi.fn(),
     handleRoomDeleted: vi.fn(),
+    handleChannelRemoved: vi.fn(),
 }))
 
 vi.mock('@/services/roomSync', () => roomSync)
@@ -283,6 +284,7 @@ describe('echo service', () => {
 
         listeners['.ChannelDeleted']({ room_id: 'room-1', channel_id: 'chan-1' })
         expect(useChannels.getState().channels['room-1']).toEqual([])
+        expect(roomSync.handleChannelRemoved).toHaveBeenCalledWith('room-1', 'chan-1')
     })
 
     it('subscribeUserChannels cleanup leaves the per-user channel', async () => {
@@ -330,6 +332,7 @@ describe('echo service', () => {
         listeners['.ChannelDeleted']({ channel_id: 'chan-1' })
 
         expect(useChannels.getState().channels['room-1']).toEqual([])
+        expect(roomSync.handleChannelRemoved).toHaveBeenCalledWith('room-1', 'chan-1')
     })
 
     it('dispatches ChannelsReordered by applying the new positions', async () => {

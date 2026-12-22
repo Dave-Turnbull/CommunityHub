@@ -2,7 +2,7 @@ import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { useChannels, useMessages, useNotifications, usePresence, useTyping } from '@/stores'
 import * as cache from '@/services/messageCache'
-import { handleRoomDeleted, scheduleRoomSync } from '@/services/roomSync'
+import { handleChannelRemoved, handleRoomDeleted, scheduleRoomSync } from '@/services/roomSync'
 import type { AppNotification, Channel, Message, ReactionSummary, UserStatus } from '@/types'
 
 declare global {
@@ -240,7 +240,10 @@ export function subscribeRooms(roomIds: string[], currentUserId: string | null):
         e.private(name)
             .listen('.ChannelCreated', (ev: { channel: Channel }) => store.addChannel(roomId, ev.channel))
             .listen('.ChannelUpdated', (ev: { channel: Channel }) => store.updateChannel(roomId, ev.channel))
-            .listen('.ChannelDeleted', (ev: { channel_id: string }) => store.removeChannel(roomId, ev.channel_id))
+            .listen('.ChannelDeleted', (ev: { channel_id: string }) => {
+                store.removeChannel(roomId, ev.channel_id)
+                handleChannelRemoved(roomId, ev.channel_id)
+            })
             .listen('.ChannelsReordered', (ev: { room_id: string; order: { id: string; position: number }[] }) =>
                 store.reorderChannels(ev.room_id, ev.order))
             .listen('.RoomMemberJoined', () => scheduleRoomSync(roomId))
@@ -271,8 +274,10 @@ export function subscribeUserChannels(userId: string): () => void {
     e.private(name)
         .listen('.ChannelCreated', (ev: { channel: Channel }) => store.addChannel(ev.channel.room_id, ev.channel))
         .listen('.ChannelUpdated', (ev: { channel: Channel }) => store.updateChannel(ev.channel.room_id, ev.channel))
-        .listen('.ChannelDeleted', (ev: { room_id: string; channel_id: string }) =>
-            store.removeChannel(ev.room_id, ev.channel_id))
+        .listen('.ChannelDeleted', (ev: { room_id: string; channel_id: string }) => {
+            store.removeChannel(ev.room_id, ev.channel_id)
+            handleChannelRemoved(ev.room_id, ev.channel_id)
+        })
 
     return () => e.leave(name)
 }
