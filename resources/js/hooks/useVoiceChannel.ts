@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { useRequireCapability } from '@/hooks/useRequireCapability'
 import { fetchVoiceDevicePreference } from '@/services/api'
 import { getClientId } from '@/services/clientId'
 import { rosterKey, subscribeVoiceRoster } from '@/services/voicePresence'
@@ -12,6 +13,8 @@ export function useVoiceChannel(
     currentUser: User,
     connectionMode: VoiceConnectionMode
 ) {
+    useRequireCapability('voice.join', 'useVoiceChannel')
+
     const userId = currentUser.id
     const key = rosterKey(scopeType, scopeId)
     const roster = useVoiceRoster((s) => s.rosters[key])
