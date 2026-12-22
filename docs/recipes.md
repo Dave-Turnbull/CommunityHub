@@ -82,7 +82,9 @@ existing path to reuse instead of building a parallel one.
   `services/channelTypes.tsx`'s `REGISTRY` (icon/label/order/category/description/
   capabilities, plus a `Content` component and a `SidebarItem` if it needs custom
   sidebar rendering; omit either to get an empty-state main pane / a plain link).
-  `KNOWN_CHANNEL_TYPES`'s ordering falls out automatically.
+  `KNOWN_CHANNEL_TYPES`'s ordering falls out automatically. Finally, regenerate the
+  backend registry snapshot — see
+  [testing.md](testing.md#channel-type-registry-parity).
 - **New built-in channel type needing a genuinely new Feature (not just
   text/voice):** first add the Feature — `App\Support\Capabilities\Feature` (see
   `docs/capabilities-and-channel-types.md` for the shape), register it in

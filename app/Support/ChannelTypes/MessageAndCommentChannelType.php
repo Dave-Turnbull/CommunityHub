@@ -16,7 +16,7 @@ class MessageAndCommentChannelType implements ChannelType
     public function key(): string { return 'message_and_comment'; }
     public function label(): string { return 'Message & Comment'; }
     public function icon(): string { return '💬'; }
-    public function order(): int { return 4; }
+    public function order(): int { return 5; }
     public function capabilities(): array { return ['text.all']; }
 
     public function defaultSettings(): array

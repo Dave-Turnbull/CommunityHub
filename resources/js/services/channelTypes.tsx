@@ -216,7 +216,7 @@ function FeedChannelTypeContent({
     )
 }
 
-const REGISTRY: Record<string, ChannelTypeDescriptor> = {
+export const REGISTRY: Record<string, ChannelTypeDescriptor> = {
     announcement: {
         key: 'announcement',
         label: 'Announcements',
@@ -284,7 +284,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
         key: 'feed',
         label: 'Feed',
         icon: Rss,
-        order: 3.5,
+        order: 4,
         category: 'forum',
         description: 'A social-media-style feed of short posts with comments and voting.',
         capabilities: ['text.all', 'vote.all'],
@@ -296,7 +296,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
         key: 'message_and_comment',
         label: 'Message & Comment',
         icon: MessageSquare,
-        order: 4,
+        order: 5,
         category: 'chat',
         description: 'A normal chat where every message can also collect comments.',
         capabilities: ['text.all'],
@@ -308,7 +308,7 @@ const REGISTRY: Record<string, ChannelTypeDescriptor> = {
         key: 'conversation',
         label: 'Conversations',
         icon: MessageSquare,
-        order: 5,
+        order: 6,
         category: 'standard',
         description: 'A direct or group conversation.',
         capabilities: ['text.all', 'voice.all'],

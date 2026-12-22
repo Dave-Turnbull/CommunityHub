@@ -169,7 +169,11 @@ channel-scoped equivalents do — conversations have no special-cased bypass.
 `key/label/icon/order/category/description/capabilities/isTextCapable`, plus optional
 `Content` and `SidebarItem` components.
 
-- `capabilities` mirrors the backend registration but is informational only today —
+`label`, `order`, `category`, `description` and `capabilities` mirror the backend
+registration, enforced by the parity tests (see
+[testing.md](testing.md#channel-type-registry-parity)).
+
+- `capabilities` is informational only today —
   there is no JS-side `FeatureRegistry`/group-expansion port (see
   [planned-work.md](planned-work.md)).
 - `isTextCapable` is hand-set per type and is what actually drives
