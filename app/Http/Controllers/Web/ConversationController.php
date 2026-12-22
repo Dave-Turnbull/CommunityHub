@@ -37,6 +37,7 @@ class ConversationController extends Controller
 
         return Inertia::render('DM/Show', [
             'conversation' => $conversation,
+            'capabilities' => $conversation->grantedCapabilities(),
             // Same service the client pages with — see ChannelController::show.
             'messages'     => TextMessageService::for($conversation)->list($user, around: $highlightMessageId),
             'highlight_message_id' => $highlightMessageId,

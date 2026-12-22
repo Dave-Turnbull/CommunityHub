@@ -86,6 +86,7 @@ function baseProps(): ChannelPageProps {
         flash: {},
         room,
         channel,
+        capabilities: ['text.read'],
         members: [],
         custom_emojis: [],
         messages: null,

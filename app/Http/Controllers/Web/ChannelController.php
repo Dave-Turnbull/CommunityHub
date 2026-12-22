@@ -84,6 +84,7 @@ class ChannelController extends Controller
         return Inertia::render('Channels/Show', [
             'room'                             => $room,
             'channel'                          => $channel,
+            'capabilities'                     => $channel->grantedCapabilities(),
             'members'                          => $members,
             'custom_emojis'                    => $room->customEmojis,
             'messages'                         => $messages,

@@ -35,6 +35,12 @@ class Conversation extends Model
         return 'conversation';
     }
 
+    /** @return string[] */
+    public function grantedCapabilities(): array
+    {
+        return ChannelTypeRegistry::capabilitiesFor($this->typeKey());
+    }
+
     public function hasCapability(string $capability): bool
     {
         return ChannelTypeRegistry::hasCapability($this->typeKey(), $capability);

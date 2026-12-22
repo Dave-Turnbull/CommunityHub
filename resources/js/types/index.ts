@@ -698,6 +698,10 @@ export interface SharedProps {
 export interface ChannelPageProps extends SharedProps {
     room: Room
     channel: Channel
+    // The channel type's resolved atomic capability keys ('text.read', never a
+    // group key like 'text.all'). A page prop rather than a Channel attribute so
+    // that replacing the channel from an API response can't drop it.
+    capabilities: string[]
     members: RoomMember[]
     custom_emojis: CustomEmoji[]
     // null for a voice channel — see ChannelController::show, MessageController's
@@ -748,6 +752,8 @@ export interface ChannelPageProps extends SharedProps {
 
 export interface DMPageProps extends SharedProps {
     conversation: Conversation
+    // See ChannelPageProps.capabilities.
+    capabilities: string[]
     messages: PaginatedMessages
     // See ChannelPageProps.highlight_message_id — same "go to message" mechanic.
     highlight_message_id: string | null
