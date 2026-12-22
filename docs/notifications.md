@@ -285,5 +285,5 @@ a new one.
 
 ## Adding a new category
 
-See `CLAUDE.md`'s "Adding things" recipe for the full two-halves checklist
+See [recipes.md](recipes.md)'s "New notification category" recipe for the full two-halves checklist
 (configurable vs. functional).

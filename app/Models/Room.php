@@ -100,8 +100,8 @@ class Room extends Model
 
     /**
      * Snapshots $creator's global-role ceiling capacity onto this room, once,
-     * at creation time — never recomputed live (see CLAUDE.md's `## Planned
-     * work` for the deferred "reapply current server defaults" idea). If
+     * at creation time — never recomputed live (see docs/roles-and-permissions.md's
+     * "Reapplying a room's ceiling" for the explicit reapply action). If
      * $creator holds any unrestricted global role (including Administrator,
      * or simply the default Member role — true for every user today, which
      * is what keeps this a zero-behavior-change rollout), the room stays

@@ -101,7 +101,7 @@ class ChannelPolicy
      * would then 403). Backs Web\ChannelController::show's channel.can_post
      * (what MessageInput's visibility is driven by); authorizeSend is the
      * actual enforcement boundary, this is only for the frontend affordance
-     * (see CLAUDE.md's "New permission-gated action").
+     * (see docs/recipes.md's "New permission-gated action").
      */
     public function post(User $user, Channel $channel): bool
     {

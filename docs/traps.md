@@ -225,7 +225,7 @@ old references/commit messages still resolve.
     Sanctum's stateless (bearer-token) guard, finds no token, and 401s — with the
     session cookie itself perfectly valid, which makes it look like the login didn't
     work when it did. Add `-H "Referer: http://localhost:8000/"` to any manual-curl
-    verification session (see `CLAUDE.md`'s "Manual/live verification" section) and
+    verification session (see [testing.md](testing.md)'s "Manual/live verification") and
     it resolves the same way a browser's request would.
 
 ## Frontend/CSS

@@ -184,4 +184,4 @@ Gallery, and confirm text sends are rejected while image uploads land.
 | A new atomic action on an existing primitive (polls on text, say) | A new **capability on an existing Feature** — case 1 in [capabilities-and-channel-types.md](capabilities-and-channel-types.md)'s "Extending this system"; needs a real enforcement site in that Feature's Service |
 | A genuinely new primitive (documents, structured data) | A new **Feature** — case 3 there, plus [service-layer.md](service-layer.md) for where its operations live; read [architecture-vision.md](architecture-vision.md)'s "Features are added reluctantly" first |
 | Per-channel tunable rules (max length, upload caps) | A **parameter** in `defaultSettings()`/`channels.settings`, enforced by the Service — see [architecture-vision.md](architecture-vision.md); note no built-in type reads settings yet, so yours establishes the pattern |
-| Installing a type without a deploy | The **plugin system** — not built; see `CLAUDE.md ## Planned work` before going anywhere near it |
+| Installing a type without a deploy | The **plugin system** — not built; see [planned-work.md](planned-work.md) before going anywhere near it |

@@ -3,7 +3,7 @@
 [← All docs](README.md)
 
 **Status: proposal only. Nothing here is implemented or approved.** Same rule as
-`CLAUDE.md`'s `## Planned work`: this needs an explicit go-ahead before any code, and
+[planned-work.md](planned-work.md): this needs an explicit go-ahead before any code, and
 isn't pre-approved by existing here. Written up as a requirements sketch so a future
 discussion/implementation doesn't start from scratch.
 

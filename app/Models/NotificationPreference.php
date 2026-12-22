@@ -23,9 +23,9 @@ class NotificationPreference extends Model
     }
 
     /**
-     * The only categories that exist today, at the user (global) level.
-     * Room-by-room and channel-by-channel categories/defaults are planned
-     * but not implemented — see CLAUDE.md "## Planned work".
+     * The categories that exist today, at the user (global) level. Room
+     * defaults and per-channel overrides layer on top — see
+     * docs/notifications.md's "Preference layers".
      */
     public const DEFAULTS = [
         'room_invite'    => ['email' => true,  'in_app' => true,  'push' => false],
